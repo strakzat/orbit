@@ -360,11 +360,20 @@ export type OrbitVariant =
 export type OrbitVariantValue = string | boolean | number | readonly string[];
 
 /** One released version out of a project's CHANGELOG.md: `parseChangelog()`, `readChangelog()`. */
+/** A section of a version: Added, Changed, …, or "" for a list right under the version. */
+export interface OrbitChangeSection {
+  title: string;
+  /** The changes before its first group. */
+  entries: string[];
+  /** Its `####` headings, a page or a feature each, with the changes under them. */
+  groups?: { title: string; entries: string[] }[];
+}
+
 export interface OrbitRelease {
   version: string;
   /** As the changelog has it: "2026-11-24". */
   date?: string;
-  sections: { title: string; entries: string[] }[];
+  sections: OrbitChangeSection[];
 }
 
 export interface OrbitShellProps {

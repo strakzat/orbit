@@ -1,4 +1,4 @@
-import type { OrbitRelease } from "../types";
+import type { OrbitChangeSection, OrbitRelease } from "../types";
 
 /** Keep a Changelog's sections. Only these show: what isn't recognised isn't known to be for the page. */
 export const CHANGE_SECTIONS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"] as const;
@@ -43,13 +43,16 @@ export type SkippedLine = (line: number, text: string) => void;
  * A CHANGELOG.md in the Keep a Changelog format as data, in the file's order. Strict, because what
  * isn't approved yet must not reach the page: only `## [version] - date` headings start a version,
  * only Keep a Changelog's sections and lists right under a version show, and anything else stays
- * hidden, up to the next heading. `onSkip` hears of every line hidden that wasn't meant to be (of a code
+ * hidden, up to the next heading. A `####` in a section is a group of it (a page, a feature), its
+ * list under its own title. `onSkip` hears of every line hidden that wasn't meant to be (of a code
  * block, the first): [Unreleased] and `### Internal` are, and go without a word.
  */
 export function parseChangelog(markdown: string, onSkip: SkippedLine = () => {}): OrbitRelease[] {
   const releases: OrbitRelease[] = [];
   let release: OrbitRelease | null = null;
   let title = "";
+  // The section's `####`, while its list is read.
+  let group: string | null = null;
   let hidden = false;
   // What is hidden now is meant to be: the intro, [Unreleased], Internal.
   let quiet = true;
@@ -66,7 +69,11 @@ export function parseChangelog(markdown: string, onSkip: SkippedLine = () => {})
   const entries = () => {
     let section = release!.sections.find((s) => s.title === title);
     if (!section) release!.sections.push((section = { title, entries: [] }));
-    return section.entries;
+    if (group === null) return section.entries;
+    const groups = (section.groups ??= []);
+    let found = groups.find((g) => g.title === group);
+    if (!found) groups.push((found = { title: group, entries: [] }));
+    return found.entries;
   };
   const amend = (change: (text: string) => string) => {
     const list = entries();
@@ -147,14 +154,22 @@ export function parseChangelog(markdown: string, onSkip: SkippedLine = () => {})
             : null;
         if (release) releases.push(release);
         title = "";
+        group = null;
         hidden = false;
         // The file's own title, before any version, isn't a version gone wrong.
         const isTitle = level === 1 && releases.length === 0 && !/\d+\.\d+/.test(name);
         quiet = !release && (isTitle || UNRELEASED.test(name));
         if (!release) skip();
+      } else if (release && level === 4 && title) {
+        // A group of the section, also after a summary that hid the rest of it.
+        group = name;
+        hidden = false;
       } else if (release) {
         const known = level === 3 && CHANGE_SECTIONS.find((s) => s.toLowerCase() === name.toLowerCase());
-        title = known || "";
+        if (level === 3) {
+          title = known || "";
+          group = null;
+        }
         hidden = !known;
         quiet = hidden && name.toLowerCase() === INTERNAL;
         if (hidden) skip();
@@ -218,8 +233,13 @@ export function compareVersions(a: string, b: string): number {
   return x.pre.localeCompare(y.pre, "en", { numeric: true });
 }
 
+/** A section's changes, those in its groups after its own, as one list. */
+export function sectionEntries(section: OrbitChangeSection): string[] {
+  return [...section.entries, ...(section.groups ?? []).flatMap((g) => g.entries)];
+}
+
 export function changeCount(release: OrbitRelease): number {
-  return release.sections.reduce((sum, section) => sum + section.entries.length, 0);
+  return release.sections.reduce((sum, section) => sum + sectionEntries(section).length, 0);
 }
 
 /** What a viewer has read: everything up to `since`, and the later versions they opened. */

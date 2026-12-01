@@ -5,7 +5,7 @@ import { usePaged } from "../hooks/use-paged";
 import { useRememberedScroll, type ScrollMemory } from "../hooks/use-remembered-scroll";
 import { ChevronLeftIcon, XIcon } from "../icons";
 import { fill } from "../labels";
-import { CHANGE_SECTIONS, changeCount, inlineParts, plainText, type InlinePart } from "../utils/changelog";
+import { CHANGE_SECTIONS, changeCount, inlineParts, plainText, sectionEntries, type InlinePart } from "../utils/changelog";
 import { cx } from "../utils/cx";
 import { formatDate } from "../utils/format";
 import { useStableId } from "../utils/use-stable-id";
@@ -20,12 +20,25 @@ function sectionTitle(title: string, labels: AnnotationLabels): string {
 /** "2 added, 1 fixed". Changes without a section are just changes. */
 function summary(release: OrbitRelease, labels: AnnotationLabels): string {
   return release.sections
-    .filter(({ entries }) => entries.length > 0)
-    .map(({ title, entries }) => {
-      const plain = entries.length === 1 ? labels.changesOne : labels.changes;
-      return `${entries.length} ${(title ? sectionTitle(title, labels) : plain).toLowerCase()}`;
+    .map((section) => ({ title: section.title, count: sectionEntries(section).length }))
+    .filter(({ count }) => count > 0)
+    .map(({ title, count }) => {
+      const plain = count === 1 ? labels.changesOne : labels.changes;
+      return `${count} ${(title ? sectionTitle(title, labels) : plain).toLowerCase()}`;
     })
     .join(", ");
+}
+
+/** A list of changes; nothing for none, as a section may have only groups. */
+function changeList(entries: string[]): React.ReactNode {
+  if (entries.length === 0) return null;
+  return React.createElement(
+    "ul",
+    { className: "orbit-changes__list" },
+    ...entries.map((entry, key) =>
+      React.createElement("li", { key, className: "orbit-changes__item" }, ...inline(inlineParts(entry)))
+    )
+  );
 }
 
 /** React elements, never HTML: a changelog is text, whatever is in it. */
@@ -96,7 +109,7 @@ function ReleaseCard({ release, isNew, onOpen }: ReleaseCardProps) {
     React.createElement(
       "p",
       { className: "orbit-card__body orbit-changes__preview" },
-      plainText(release.sections.find((s) => s.entries.length > 0)?.entries[0] ?? "")
+      plainText(release.sections.map(sectionEntries).find((entries) => entries.length > 0)?.[0] ?? "")
     ),
     React.createElement(
       "div",
@@ -279,7 +292,7 @@ export function ChangesPane({ id, releases, unreadVersions, onRead, onClose, mem
               ),
               release.date && React.createElement("p", { className: "orbit-changes__date" }, formatDate(release.date))
             ),
-            ...release.sections.filter((s) => s.entries.length > 0).map((section) =>
+            ...release.sections.filter((s) => sectionEntries(s).length > 0).map((section) =>
               React.createElement(
                 "section",
                 { key: section.title, className: "orbit-changes__section" },
@@ -290,13 +303,17 @@ export function ChangesPane({ id, releases, unreadVersions, onRead, onClose, mem
                       sectionTitle(section.title, labels)
                     )
                   : null,
-                React.createElement(
-                  "ul",
-                  { className: "orbit-changes__list" },
-                  ...section.entries.map((entry, key) =>
-                    React.createElement("li", { key, className: "orbit-changes__item" }, ...inline(inlineParts(entry)))
+                changeList(section.entries),
+                ...(section.groups ?? [])
+                  .filter((g) => g.entries.length > 0)
+                  .map((g, key) =>
+                    React.createElement(
+                      "div",
+                      { key, className: "orbit-changes__group" },
+                      React.createElement("h5", { className: "orbit-changes__group-title" }, ...inline(inlineParts(g.title))),
+                      changeList(g.entries)
+                    )
                   )
-                )
               )
             )
           )
