@@ -1,5 +1,13 @@
 # Changelog
 
+## 4.15.0
+
+- **Changes groups a section by page.** A `####` under Added, Changed or another section is a group of
+  it, a page or a feature each, with its list under its own title: `### Added`, then `#### Overview` and
+  its changes. A section's `groups` hold them, and `sectionEntries()` (`@strakzat/orbit/server`) gives all
+  of a section's changes as one list; the count on the rail includes them. Before, a `####` hid everything
+  under it. A `#### Internal` or `#### [Unreleased]` stays hidden, as one level up.
+
 ## 4.14.1
 
 - **Variants, Changes and the panel open where you left them.** Close one to see what is behind it,

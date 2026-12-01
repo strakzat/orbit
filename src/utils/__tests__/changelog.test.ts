@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { changeCount, compareVersions, inlineParts, parseChangelog, plainText, unreadReleases } from "../changelog";
+import {
+  changeCount,
+  compareVersions,
+  inlineParts,
+  parseChangelog,
+  plainText,
+  sectionEntries,
+  unreadReleases,
+} from "../changelog";
 
 const FILE = `# Changelog
 
@@ -121,11 +129,52 @@ describe("lists", () => {
   });
 });
 
+describe("groups", () => {
+  const sections = (body: string) => parseChangelog(`## 1.0.0\n\n${body}`)[0].sections;
+
+  it("are a section's #### headings, each with its list", () => {
+    expect(sections("### Added\n\n- first\n\n#### Overzicht\n\n- a\n- b\n  over a line\n\n#### **Consulten**\n- c")).toEqual([
+      {
+        title: "Added",
+        entries: ["first"],
+        groups: [
+          { title: "Overzicht", entries: ["a", "b over a line"] },
+          { title: "**Consulten**", entries: ["c"] },
+        ],
+      },
+    ]);
+  });
+
+  it("start again in the next section, and gather a heading written twice", () => {
+    const [added, changed] = sections("### Added\n#### A\n- a\n### Changed\n- x\n#### A\n- b\n#### A\n- c");
+    expect(added.groups).toEqual([{ title: "A", entries: ["a"] }]);
+    expect(changed).toEqual({ title: "Changed", entries: ["x"], groups: [{ title: "A", entries: ["b", "c"] }] });
+  });
+
+  it("count as changes, and show after a summary", () => {
+    const [release] = parseChangelog("## 1.0.0\n### Added\nSummary\n- hidden\n#### A\n- a\n##### Deeper\n- hidden\n#### B\n- b");
+    expect(release.sections[0].groups).toEqual([
+      { title: "A", entries: ["a"] },
+      { title: "B", entries: ["b"] },
+    ]);
+    expect(changeCount(release)).toBe(2);
+  });
+
+  it("are not a heading in an item", () => {
+    expect(sections("### Added\n- a\n    #### Details\n    - x")).toEqual([{ title: "Added", entries: ["a"] }]);
+  });
+
+  it("stay hidden under Internal, and right under a version", () => {
+    expect(changeCount(parseChangelog("## 1.0.0\n### Internal\n#### A\n- x")[0])).toBe(0);
+    expect(changeCount(parseChangelog("## 1.0.0\n- a\n#### A\n- x")[0])).toBe(1);
+  });
+});
+
 describe("anything else", () => {
   const read = (body: string) => {
     const skipped: number[] = [];
     const releases = parseChangelog(body, (line) => skipped.push(line));
-    const shown = releases.flatMap((r) => r.sections.flatMap((s) => s.entries));
+    const shown = releases.flatMap((r) => r.sections.flatMap(sectionEntries));
     return { shown, skipped };
   };
   const V = "## 1.0.0\n- a\n";
@@ -136,6 +185,12 @@ describe("anything else", () => {
     ["### **Internal**\n- x", [3]],
     ["### Constructor\n- x", [3]],
     ["### Internal\n- x\n#### More\n- x", [5]],
+    ["#### Group\n- x", [3]],
+    ["### Added\n#### Internal\n- x", []],
+    ["### Added\n#### [Unreleased]\n- x", [4]],
+    ["### Added\n####\n- x", [4]],
+    ["### Added\n```\n### Internal\n```sh\nx\n```\n#### Setup\n- x", [4]],
+    ["### Added\n#### Group\nSummary\n- x", [5]],
     ["### Internal\n- x\n  - x\n\n  x", []],
     ["\nUnreleased\n----------\n### Added\n- x", [4]],
     ["Unreleased\n===\n- x", [3]],

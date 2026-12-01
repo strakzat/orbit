@@ -1673,6 +1673,26 @@ const PANEL = `
   font-weight: 600;
 }
 
+.orbit-changes__group {
+  margin-top: var(--orbit-space-4);
+}
+
+.orbit-changes__title + .orbit-changes__group {
+  margin-top: var(--orbit-space-3);
+}
+
+.orbit-changes__group-title {
+  margin-bottom: var(--orbit-space-1);
+  color: var(--orbit-text-tertiary);
+  font-size: var(--orbit-text-sm);
+  font-weight: 500;
+}
+
+.orbit-changes__group-title .orbit-changes__bold {
+  color: inherit;
+  font-weight: inherit;
+}
+
 .orbit-changes__list {
   display: flex;
   flex-direction: column;
