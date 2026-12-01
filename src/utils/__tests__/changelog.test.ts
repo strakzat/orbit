@@ -160,6 +160,10 @@ describe("groups", () => {
     expect(changeCount(release)).toBe(2);
   });
 
+  it("are not a heading in an item", () => {
+    expect(sections("### Added\n- a\n    #### Details\n    - x")).toEqual([{ title: "Added", entries: ["a"] }]);
+  });
+
   it("stay hidden under Internal, and right under a version", () => {
     expect(changeCount(parseChangelog("## 1.0.0\n### Internal\n#### A\n- x")[0])).toBe(0);
     expect(changeCount(parseChangelog("## 1.0.0\n- a\n#### A\n- x")[0])).toBe(1);
@@ -182,6 +186,10 @@ describe("anything else", () => {
     ["### Constructor\n- x", [3]],
     ["### Internal\n- x\n#### More\n- x", [5]],
     ["#### Group\n- x", [3]],
+    ["### Added\n#### Internal\n- x", []],
+    ["### Added\n#### [Unreleased]\n- x", [4]],
+    ["### Added\n####\n- x", [4]],
+    ["### Added\n```\n### Internal\n```sh\nx\n```\n#### Setup\n- x", [4]],
     ["### Added\n#### Group\nSummary\n- x", [5]],
     ["### Internal\n- x\n  - x\n\n  x", []],
     ["\nUnreleased\n----------\n### Added\n- x", [4]],

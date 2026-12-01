@@ -1688,6 +1688,11 @@ const PANEL = `
   font-weight: 500;
 }
 
+.orbit-changes__group-title .orbit-changes__bold {
+  color: inherit;
+  font-weight: inherit;
+}
+
 .orbit-changes__list {
   display: flex;
   flex-direction: column;

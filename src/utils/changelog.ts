@@ -13,7 +13,8 @@ const VERSION = new RegExp(
 );
 // "[Unreleased]", on its own or as a link.
 const UNRELEASED = /^\[?unreleased\]?(?:\([^)]*\))?$/i;
-// At any indent: in a list it would be an item's, which nothing here shows either.
+// At any indent: in a list it would be an item's, which nothing here shows either (a group's `####`
+// is read only up to three spaces in).
 const HEADING = /^\s*(#{1,6})(?:\s|$)/;
 // A line between versions: ---, ***, _ _ _.
 const RULE = /^([-*_])(?: ?\1){2,}$/;
@@ -29,6 +30,11 @@ function readHeading(line: string): { level: number; name: string } | null {
   const words = line.trim().split(/\s+/).slice(1);
   if (words.length && /^#+$/.test(words[words.length - 1])) words.pop();
   return { level: marks.length, name: words.join(" ") };
+}
+
+/** A `####` that may show as a group: one with a name, and not what is hidden one level up. */
+function isGroup(name: string): boolean {
+  return name !== "" && name.toLowerCase() !== INTERNAL && !UNRELEASED.test(name);
 }
 
 /** A nested item or a next paragraph, folded into its item. */
@@ -95,6 +101,11 @@ export function parseChangelog(markdown: string, onSkip: SkippedLine = () => {})
       if (!level) return;
       hidden = true;
       if (level <= 2) release = null;
+      // Perhaps another section began: only a heading outside it shows anything again.
+      if (level <= 3) {
+        title = "";
+        group = null;
+      }
       quiet = releases.length === 0;
       itemIndent = null;
       skip();
@@ -160,7 +171,7 @@ export function parseChangelog(markdown: string, onSkip: SkippedLine = () => {})
         const isTitle = level === 1 && releases.length === 0 && !/\d+\.\d+/.test(name);
         quiet = !release && (isTitle || UNRELEASED.test(name));
         if (!release) skip();
-      } else if (release && level === 4 && title) {
+      } else if (release && level === 4 && title && indent <= 3 && isGroup(name)) {
         // A group of the section, also after a summary that hid the rest of it.
         group = name;
         hidden = false;
