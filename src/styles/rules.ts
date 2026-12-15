@@ -926,6 +926,8 @@ const CHROME = `
   align-items: center;
   justify-content: space-between;
   gap: var(--orbit-space-6);
+  /* Tight round the title, so the hint sits close under it; 24px tall, the least a target may be (WCAG 2.5.8). */
+  min-height: 24px;
   padding: 0 var(--orbit-space-3);
   border-radius: var(--orbit-radius-full);
   /* The title as every other variant's: a choice's or a slider's, over its control. */
