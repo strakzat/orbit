@@ -758,8 +758,9 @@ const CHROME = `
 }
 
 .orbit-variants__title {
-  color: var(--orbit-text-tertiary);
-  font-size: var(--orbit-text-xs);
+  color: var(--orbit-text-secondary);
+  font-size: var(--orbit-text-md);
+  font-weight: 500;
 }
 
 .orbit-variants__hint {
@@ -931,14 +932,15 @@ const CHROME = `
   padding: 0 var(--orbit-space-3);
   border-radius: var(--orbit-radius-full);
   /* The title as every other variant's: a choice's or a slider's, over its control. */
-  color: var(--orbit-text-tertiary);
-  font-size: var(--orbit-text-xs);
+  color: var(--orbit-text-secondary);
+  font-size: var(--orbit-text-md);
+  font-weight: 500;
   line-height: var(--orbit-leading-normal);
   text-align: start;
 }
 
 .orbit-switch:hover {
-  color: var(--orbit-text-secondary);
+  color: var(--orbit-text-primary);
 }
 
 .orbit-switch__track {

@@ -2,9 +2,10 @@
 
 ## 4.15.1
 
-- **A switch's title reads as every other variant's.** In Variants and the profile a switch's title is
-  small and grey, as a choice's or a slider's over its control, instead of larger than them. Its hint sits
-  right under the title and stops beside the switch, instead of running on under it.
+- **Every variant's title is the same size.** In Variants and the profile a choice's and a slider's
+  title are as large as a switch's, instead of small and grey above their control, so they read at one
+  level. A switch's hint sits right under its title and stops beside the switch, instead of running on
+  under it.
 
 ## 4.15.0
 
