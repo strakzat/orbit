@@ -758,8 +758,9 @@ const CHROME = `
 }
 
 .orbit-variants__title {
-  color: var(--orbit-text-tertiary);
-  font-size: var(--orbit-text-xs);
+  color: var(--orbit-text-secondary);
+  font-size: var(--orbit-text-md);
+  font-weight: 500;
 }
 
 .orbit-variants__hint {
@@ -770,9 +771,9 @@ const CHROME = `
   line-height: var(--orbit-leading-normal);
 }
 
-/* Under a switch, whose row carries its own padding. */
+/* Under a switch's title, beside its track: it stops where the track's column starts. */
 .orbit-variants__hint--switch {
-  margin-top: calc(var(--orbit-space-1-5) * -1);
+  padding-right: calc(var(--orbit-space-3) + 36px + var(--orbit-space-6));
 }
 
 /* A shortcut, a chip per key: the profile's hint under the pins switch. */
@@ -926,11 +927,15 @@ const CHROME = `
   align-items: center;
   justify-content: space-between;
   gap: var(--orbit-space-6);
-  padding: var(--orbit-space-1-5) var(--orbit-space-3);
+  /* Tight round the title, so the hint sits close under it; 24px tall, the least a target may be (WCAG 2.5.8). */
+  min-height: 24px;
+  padding: 0 var(--orbit-space-3);
   border-radius: var(--orbit-radius-full);
+  /* The title as every other variant's: a choice's or a slider's, over its control. */
   color: var(--orbit-text-secondary);
   font-size: var(--orbit-text-md);
   font-weight: 500;
+  line-height: var(--orbit-leading-normal);
   text-align: start;
 }
 

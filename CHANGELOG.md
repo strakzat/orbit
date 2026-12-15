@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.15.1
+
+- **Every variant's title is the same size.** In Variants and the profile a choice's and a slider's
+  title are as large as a switch's, instead of small and grey above their control, so they read at one
+  level. A switch's hint sits right under its title and stops beside the switch, instead of running on
+  under it.
+
 ## 4.15.0
 
 - **Changes groups a section by page.** A `####` under Added, Changed or another section is a group of
