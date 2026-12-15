@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.15.1
+
+- **A switch's title reads as every other variant's.** In Variants and the profile a switch's title is
+  small and grey, as a choice's or a slider's over its control, instead of larger than them. Its hint sits
+  right under the title and stops beside the switch, instead of running on under it.
+
 ## 4.15.0
 
 - **Changes groups a section by page.** A `####` under Added, Changed or another section is a group of

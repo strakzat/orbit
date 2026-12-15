@@ -770,9 +770,9 @@ const CHROME = `
   line-height: var(--orbit-leading-normal);
 }
 
-/* Under a switch, whose row carries its own padding. */
+/* Under a switch's title, beside its track: it stops where the track's column starts. */
 .orbit-variants__hint--switch {
-  margin-top: calc(var(--orbit-space-1-5) * -1);
+  padding-right: calc(var(--orbit-space-3) + 36px + var(--orbit-space-6));
 }
 
 /* A shortcut, a chip per key: the profile's hint under the pins switch. */
@@ -926,16 +926,17 @@ const CHROME = `
   align-items: center;
   justify-content: space-between;
   gap: var(--orbit-space-6);
-  padding: var(--orbit-space-1-5) var(--orbit-space-3);
+  padding: 0 var(--orbit-space-3);
   border-radius: var(--orbit-radius-full);
-  color: var(--orbit-text-secondary);
-  font-size: var(--orbit-text-md);
-  font-weight: 500;
+  /* The title as every other variant's: a choice's or a slider's, over its control. */
+  color: var(--orbit-text-tertiary);
+  font-size: var(--orbit-text-xs);
+  line-height: var(--orbit-leading-normal);
   text-align: start;
 }
 
 .orbit-switch:hover {
-  color: var(--orbit-text-primary);
+  color: var(--orbit-text-secondary);
 }
 
 .orbit-switch__track {
