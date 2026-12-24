@@ -207,6 +207,7 @@ The Feedback database needs these properties (Dutch names, exactly):
 | `Antwoord` | Text | Reply shown back to the client |
 | `PR` | URL | Link to the feedback PR |
 | `Reactie op` | Relation (this database) | On a reply: the comment or reply it answers. Only needed with `comments.replies`: without the column a reply is refused. Make it two-way and Notion fills in the other side, `Reacties` |
+| `Emoji` | Text | The emoji people gave, a line each: `👍 Jasper · 7f3a…`. Only needed with `comments.emoji` |
 | `Varianten` | Text | The variants the feedback was given in, a line each. Only needed once the project has variants: without the column Notion refuses a comment that carries them |
 
 `npx orbit-feedback init --check` validates all of this.
@@ -527,6 +528,18 @@ says whether it is there).
 - A handler of your own passes `parentId` on to `buildNotionCommentProperties`. `createCommentsHandler`
   already does.
 - Deleting a comment moves every reply to it to Notion's trash too, whoever wrote them.
+
+### Emoji
+
+`comments={{ …, emoji: true }}` lets everyone give a comment or a reply one of six emoji. Add the text
+column `Emoji` to the Notion database first.
+
+- It is a line in that column, not a row: who gave it, and an id. The id comes from a key that stays in the
+  viewer's browser, so only that browser can take the emoji back. Another device counts as someone else.
+- `PATCH /api/comments` with `{ id, emoji, on, name, key }`. `createCommentsHandler` does it; a route that
+  names its methods, as in Next.js, has to pass PATCH on too.
+- Notion can't add to a text, so of two people in the same second one emoji can get lost.
+- An annotation takes none: it has no row in Notion.
 
 ### The screenshot with each comment
 

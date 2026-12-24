@@ -2415,9 +2415,9 @@ const COMMENTS = `
   font-variant-numeric: tabular-nums;
 }
 
-/* The bin on the viewer's own comment: there when the comment is pointed at or holds the focus,
+/* The smiley, and the bin on the viewer's own comment: there when the comment is pointed at or holds the focus,
    always on a touch screen, which has no pointing. */
-.orbit-comment__delete {
+.orbit-comment__action {
   align-self: center;
   width: 24px;
   height: 24px;
@@ -2429,18 +2429,24 @@ const COMMENTS = `
     color var(--orbit-duration-fast) var(--orbit-ease);
 }
 
-.orbit-comment__delete::before {
+.orbit-comment__action::before {
   inset: -8px;
 }
 
-.orbit-comment:hover .orbit-comment__delete,
-.orbit-comment:focus-within .orbit-comment__delete,
-.orbit-comment__delete--open {
+/* Side by side, neither reaches over the other. */
+.orbit-comment__emoji-add::before,
+.orbit-comment__emoji-add ~ .orbit-comment__delete::before {
+  inset: -8px -2px;
+}
+
+.orbit-comment:hover .orbit-comment__action,
+.orbit-comment:focus-within .orbit-comment__action,
+.orbit-comment__action--open {
   opacity: 1;
 }
 
 @media (hover: none) {
-  .orbit-comment__delete {
+  .orbit-comment__action {
     opacity: 1;
   }
 }
@@ -2578,8 +2584,92 @@ const COMMENTS = `
 }
 
 /* A reply has no status to push its bin to the end of the row. */
-.orbit-comment--reply .orbit-comment__delete {
+.orbit-comment--reply .orbit-comment__delete,
+.orbit-comment__head .orbit-comment__emoji-add {
   margin-left: auto;
+}
+
+.orbit-comment__head .orbit-comment__emoji-add ~ .orbit-status,
+.orbit-comment__head .orbit-comment__emoji-add ~ .orbit-comment__delete {
+  margin-left: 0;
+}
+
+/* Over the head of its own comment, so no edge of the thread can cut it off. */
+.orbit-emoji-picker {
+  position: absolute;
+  top: -8px;
+  right: -4px;
+  z-index: 2;
+  display: flex;
+  gap: 2px;
+  padding: var(--orbit-space-1);
+  border-radius: var(--orbit-radius-full);
+  background: var(--orbit-spotlight-tag);
+  box-shadow: var(--orbit-shadow-pane);
+  animation: orbit-enter var(--orbit-duration-fast) var(--orbit-ease);
+}
+
+.orbit-emoji-picker:focus {
+  outline: none;
+}
+
+.orbit-emoji-picker__option {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--orbit-radius-full);
+  font-size: 18px;
+  line-height: 32px;
+  text-align: center;
+  transition: background-color var(--orbit-duration-fast) var(--orbit-ease);
+}
+
+.orbit-emoji-picker__option:hover,
+.orbit-emoji-picker__option[aria-pressed="true"] {
+  background: color-mix(in oklab, var(--orbit-spotlight-tag-text) 16%, transparent);
+}
+
+.orbit-comment__emoji {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--orbit-space-1);
+  margin-top: var(--orbit-space-2);
+}
+
+.orbit-emoji-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--orbit-space-1);
+  height: 26px;
+  padding: 0 var(--orbit-space-2);
+  border-radius: var(--orbit-radius-full);
+  background: var(--orbit-glass-chip);
+  color: var(--orbit-text-secondary);
+  font-size: var(--orbit-text-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--orbit-duration-fast) var(--orbit-ease);
+}
+
+.orbit-emoji-chip:hover {
+  background: var(--orbit-bg-secondary_hover);
+}
+
+/* The viewer's own: a ring, so it doesn't lean on a shade. */
+.orbit-emoji-chip[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--orbit-text-quaternary);
+  color: var(--orbit-text-primary);
+}
+
+.orbit-emoji-chip__sign {
+  font-size: 14px;
+}
+
+.orbit-emoji-tip {
+  display: block;
+  min-width: 0;
+  max-width: 260px;
+  color: var(--orbit-spotlight-tag-text);
+  font-family: var(--orbit-font-body);
 }
 
 .orbit-comment__replies {

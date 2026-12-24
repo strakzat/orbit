@@ -62,7 +62,9 @@ export function AnnotationPopover({
   usePinMorph(ref, pinId);
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      // Handled already: by a tooltip, the emoji or a dialog in it. With React's root on the document,
+      // as in Next.js, they can't stop the key from getting here.
+      if (event.key === "Escape" && !event.defaultPrevented) onClose();
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);

@@ -191,6 +191,12 @@ export const UserIcon = createIcon([
   ["path", { d: "M20 21c0-1.396 0-2.093-.172-2.661a4 4 0 0 0-2.667-2.667C16.593 15.5 15.896 15.5 14.5 15.5h-5c-1.396 0-2.093 0-2.661.172a4 4 0 0 0-2.667 2.667C4 18.907 4 19.604 4 21M16.5 7.5a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0Z" }],
 ]);
 
+/** face-smile: an emoji to a comment. */
+export const SmileIcon = createIcon([
+  ["circle", { cx: 12, cy: 12, r: 10 }],
+  ["path", { d: "M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01" }],
+]);
+
 /** chevron-down: a select's arrow. */
 export const ChevronDownIcon = createIcon([["path", { d: "m6 9 6 6 6-6" }]]);
 

@@ -29,6 +29,7 @@ export const PROPS = {
   pr: "PR",
   varianten: "Varianten",
   reactieOp: "Reactie op",
+  emoji: "Emoji",
 } as const;
 
 function auth() {

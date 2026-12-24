@@ -178,6 +178,13 @@ export interface AnnotationLabels {
   /** On a card in the panel: how many replies there are, one or more. */
   replyCountOne: string;
   replyCount: string;
+  /** The smiley on a comment, and the outcome for a screen reader. */
+  emojiAdd: string;
+  emojiAdded: string;
+  emojiRemoved: string;
+  emojiError: string;
+  /** The viewer among the names of who gave an emoji. */
+  emojiYou: string;
   commentSending: string;
   commentNotSent: string;
   commentRetry: string;
@@ -450,6 +457,12 @@ export interface AnnotationContextValue {
   allReplies: Comment[];
   /** How many replies go when this comment is deleted, also those `comments.replies: false` hides. */
   replyCount: (commentId: string) => number;
+  /** The emoji on a comment, the viewer's own clicks included before the API has them. */
+  emojiOf: (comment: Comment) => CommentEmoji[];
+  /** The `by` of the viewer's own emoji. */
+  emojiId: string;
+  /** Gives or takes back the viewer's emoji: there at once, and gone again if it throws. */
+  setEmoji: (commentId: string, emoji: string, on: boolean) => Promise<void>;
   /** Replies the viewer has not read yet, not their own. Empty unless `comments.replies` is on. */
   unseenReplyIds: Set<string>;
   /** What was typed in a thread and not sent, by composer. Kept until the page is left. */
@@ -557,6 +570,15 @@ export interface AnnotationProviderProps {
 /** Every status in Notion, in the order feedback goes through them. */
 export type CommentStatus = "Open" | "In behandeling" | "In review" | "Opgelost" | "Afgewezen";
 
+/** One emoji of one viewer on a comment. */
+export interface CommentEmoji {
+  emoji: string;
+  /** Who, as they were called then. */
+  name: string;
+  /** The browser it came from: an id the API makes, so a name nobody owns can't take it away. */
+  by: string;
+}
+
 export interface Comment {
   id: string;
   /** A reply: the comment, or the reply, it answers. Its own `status` says nothing. */
@@ -579,6 +601,8 @@ export interface Comment {
    * comment shows on every page the component is on, and `annotationId` is the component's selector.
    */
   component?: string;
+  /** Emoji given to it, with `comments.emoji` on. */
+  emoji?: CommentEmoji[];
   /** Only in the browser that wrote it, until the API's list has it. */
   delivery?: "sending" | "sent" | "failed";
   /** Why, with `delivery: "failed"`. */
@@ -624,6 +648,11 @@ export interface CommentsConfig {
    * `Reactie op` in the Notion database, and without it a reply is refused.
    */
   replies?: boolean;
+  /**
+   * Lets everyone give a comment or a reply an emoji. Off by default: it needs the text column
+   * `Emoji` in the Notion database, and an API that takes PATCH.
+   */
+  emoji?: boolean;
 }
 
 export interface AnnotationConfig {

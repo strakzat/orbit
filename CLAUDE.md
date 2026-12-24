@@ -79,6 +79,7 @@ interface CommentsConfig {
   apiBase: string;         // Leeg string = window.location.origin
   project: string;         // Project identifier voor API calls
   screenshot?: boolean | ScreenshotCapture; // standaard aan (gebundelde html-to-image); false of eigen renderer
+  emoji?: boolean;         // emoji op een comment; standaard uit, vraagt de Notion-kolom "Emoji"
   replies?: boolean;       // reageren op een comment; standaard uit, vraagt de Notion-relatie "Reactie op"
 }
 ```
@@ -160,6 +161,7 @@ src/
 │   ├── feedback-toasts.tsx            — De meldingen voor feedback die niet verstuurd is (Sonner)
 │   ├── confirm-dialog.tsx             — De vraag vóór verwijderen, als modale dialoog
 │   ├── comment-form.tsx               — De composer: één regel met verstuurknop, groeit met de tekst
+│   ├── comment-emoji.tsx              — Emoji op een comment: de smiley met de keuze, en wat er gegeven is
 │   ├── component-chip.tsx             — Paarse chip: icoon + naam van een component
 │   ├── variants-chip.tsx              — "Varianten toegepast" op een comment, tooltip in document.body
 │   ├── instance-comments.tsx          — In de thread van een component: de comments op z'n instances
@@ -171,6 +173,8 @@ src/
 ├── hooks/
 │   ├── use-comments.ts                — Fetch + submit comments voor specifiek annotationId (polls 30s)
 │   ├── use-reply.ts                   — Een reactie versturen, via de outbox
+│   ├── use-emoji-key.ts               — De sleutel waarmee een emoji van deze browser is, per project
+│   ├── use-tip.ts                     — Een tooltip in document.body, gemeten onder z'n knop
 │   ├── use-variant.ts                 — useVariant(): een variant bewaard voor de tab en uit een link
 │   ├── use-viewer.ts                  — Naam, taal en pins van de kijker, in localStorage
 │   ├── use-seen.ts                    — Wat de kijker per thread gelezen heeft, in localStorage
@@ -191,6 +195,7 @@ src/
     ├── route-matching.ts              — Route matching, breadcrumb en navigatie
     ├── changelog.ts                   — CHANGELOG.md naar data, versies vergelijken, inline markdown
     ├── variants.ts                    — Groepen, standaardwaarden, beschrijving en link-serialisatie van varianten
+    ├── emoji.ts                       — De set, de kolom Emoji lezen en schrijven; ook voor de server
     ├── threads.ts                     — Een thread als één lijst, wat er met een verwijderde comment verdwijnt, isOpen()
     ├── post-comment.ts                — De POST van een comment of reactie, met timeout
     ├── send-failure.ts                — Waarom een comment niet verstuurd is, en de zin voor de kijker
@@ -269,12 +274,24 @@ Opt-in met `comments.replies`. We zeggen "comment" en "reactie". Uit blijft alle
 - **Verwijderen neemt de hele thread mee,** ook de reacties van anderen: een gesprek zonder begin leest niemand. Met reacties heet het Thread verwijderen, en de vraag zegt hoeveel er meegaan (`deleteReplies` op `CommentCard`); één reactie weghalen is Reactie verwijderen en neemt niets mee: wat er in Notion onder hing, verhuist naar de comment. `replyCount()` telt ook met `replies` uit, want reacties van toen het aanstond gaan ook mee. De server archiveert van onder naar boven, de comment als laatste (`archiveThread()`): stopt het halverwege, dan is de rest nog te vinden om het opnieuw te proberen. Is de thread weg, dan gaat de focus naar de knop op de rail, of in het paneel naar de tab. `announce()` op de context meldt het, want de thread is er niet meer.
 - **Automatisering.** Een reactie heeft geen status, dus `queryOpen()` ziet hem nooit als punt. Elk punt krijgt z'n gesprek als `reacties`. De CLI filtert nooit op `Reactie op`: Notion weigert een filter op een kolom die er niet is.
 
+## Emoji op een comment
+
+Opt-in met `comments.emoji`. Op een comment of reactie in een thread, niet in de lijst van het paneel en niet op een annotatie (die heeft geen rij) of een oud `Antwoord`.
+
+- **De set** staat in `EMOJIS` (`utils/emoji.ts`): zes, zonder ✅, want dat leest als de status.
+- **Opslag.** Een regel per emoji in de tekstkolom `Emoji` op de rij van de comment: `👍 Klant A · 7f3a…`. Geen rij per emoji: dat vult de Feedback-database. Wat iemand zelf in de kolom typt, blijft staan.
+- **Van wie.** Een browser heeft per project een geheime sleutel (`useEmojiKey()`, `@strakzat/orbit:emoji`) die alleen naar de API gaat. De server maakt er het id achter de regel van (HMAC) en geeft het terug als `viewerId`: iedereen ziet het id, alleen wie de sleutel heeft haalt de emoji weg.
+- **De server leest de rij, en schrijft hem terug.** Notion kan niet aan een tekst toevoegen, dus van twee mensen in dezelfde seconde kan er één wegvallen. Eén browser stuurt ze na elkaar. Hij controleert eerst of de rij van dit project is.
+- **Meteen zichtbaar.** `emojiOf(comment)` legt de klikken van de kijker over elke lijst (die van de provider en die van `useComments` pollen los van elkaar) en laat ze na een minuut los, of meteen als het mislukt. In de tour blijft het daarbij.
+- **De keuze** (`EmojiPicker`) ligt over de kop van z'n comment, niet eronder: daar knipte de rand van de thread hem af.
+
 ## API endpoints (verwacht door consuming project)
 
 ```
 GET  {apiBase}/api/comments?project={project}                         → Comment[]
 GET  {apiBase}/api/comments?project={project}&annotationId={id}       → Comment[]
 POST {apiBase}/api/comments  body: { project, annotationId, auteur, comment, pagina, label, varianten?, component?, screenshot?, parentId? }  → Comment & { deleteToken }, of bij een fout { error, code? }
+PATCH  {apiBase}/api/comments  body: { project, id, emoji, on, name, key }                      → { id, emoji, viewerId }
 DELETE {apiBase}/api/comments  body: { project, id, token }                                     → { id }
 ```
 
@@ -492,7 +509,7 @@ De naamgeving volgt de semantische laag van Untitled UI (`bg-primary`, `text-ter
 - Geen externe dependencies buiten de React peer dep. Wat Orbit van buiten gebruikt (html-to-image, Sonner, en de lettertypes Inter en Geist Mono) zit gebundeld in `dist`, met de licenties in `THIRD-PARTY-NOTICES.md`.
 - `useAnnotationsSafe()` geeft safe defaults wanneer buiten AnnotationProvider — voorkomt crashes bij optioneel gebruik.
 - `useAnnotationStyles()` staat in élk geëxporteerd component, niet alleen in de provider, omdat `useAnnotationsSafe()` gebruik buiten de provider toestaat. Een refcount zorgt dat de sheet één keer bestaat.
-- Het paneel staat vast rechtsonder boven de rail. In localStorage staat alleen de kijker: naam, taal, pins en of hij de rondleiding zag, wat hij per thread gelezen heeft, welke versies hij las, en de comments die hij schreef.
+- Het paneel staat vast rechtsonder boven de rail. In localStorage staat alleen de kijker: naam, taal, pins en of hij de rondleiding zag, wat hij per thread gelezen heeft, welke versies hij las, de comments die hij schreef, en de sleutel van z'n emoji.
 - Comments worden door de provider gepolled, één keer voor alles, elke 30 seconden zolang comments aanstaan — ook als het paneel dicht is, voor de teller op de rail. Een verborgen tab slaat over; na een fout wordt het twee minuten later opnieuw geprobeerd.
 
 ## Checks

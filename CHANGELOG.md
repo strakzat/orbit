@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.17.0
+
+- **Give a comment or a reply an emoji:** 👍 ❤️ 🎉 😄 👀 🙏. The smiley on a comment in a thread opens them;
+  what was given is under the text, with who in a tooltip, and a click on it adds yours or takes it back.
+  They count nowhere as feedback and give no unread dot.
+- Turn it on with `comments.emoji: true`, after adding the text column `Emoji` to the Notion database
+  (`npx orbit-feedback init --check` says whether it is there). `createCommentsHandler` takes the new
+  PATCH; a Next.js route has to export it too.
+
 ## 4.16.0
 
 - **Reply to a comment or an annotation.** Turn it on with `comments.replies: true`. A thread is now about
