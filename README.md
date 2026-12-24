@@ -128,9 +128,7 @@ that endpoint; deploy it (e.g. on Vercel), setting the three Notion variables th
 
 ```js
 // api/comments.js
-import { createCommentsHandler
-  isLostReply,
-} from "@strakzat/orbit/server";
+import { createCommentsHandler } from "@strakzat/orbit/server";
 
 export default createCommentsHandler();
 ```
@@ -480,6 +478,7 @@ keep doing so as Orbit adds them:
 import {
   buildNotionCommentChildren,
   buildNotionCommentProperties,
+  isLostReply,
   parseNotionComment,
 } from "@strakzat/orbit/server";
 ```
