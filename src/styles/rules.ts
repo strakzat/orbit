@@ -2129,15 +2129,24 @@ const CARD = `
 }
 
 .orbit-card--row .orbit-card__head {
+  flex-wrap: wrap;
   align-items: baseline;
+  row-gap: 0;
   margin-bottom: 0;
 }
 
+/* Without room for both, who and when go under the title. */
 .orbit-card--row .orbit-card__title {
+  flex: 1 1 140px;
   font-size: var(--orbit-text-sm);
 }
 
 .orbit-card--row .orbit-meta {
+  flex-shrink: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--orbit-text-quaternary);
   font-size: var(--orbit-text-xs);
 }
@@ -2186,7 +2195,7 @@ const COMMENTS = `
   transition: background-color var(--orbit-duration-fast) var(--orbit-ease);
 }
 
-.orbit-comment--row:hover,
+.orbit-comment--short:hover,
 .orbit-comment--active {
   background: var(--orbit-glass-film);
 }
@@ -2235,7 +2244,7 @@ const COMMENTS = `
   outline-offset: -3px;
 }
 
-/* One line: the pill keeps its size and the text gives way. */
+/* One line: the element gives way first, then the pill. */
 .orbit-place {
   display: flex;
   align-items: center;
@@ -2245,10 +2254,11 @@ const COMMENTS = `
 
 .orbit-place__chip {
   display: inline-flex;
-  flex: none;
+  min-width: 0;
 }
 
 .orbit-place__text {
+  flex-shrink: 100;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2428,7 +2438,7 @@ const COMMENTS = `
 }
 
 /* A comment in the panel list stays clamped: it is the entry, not the thread. */
-.orbit-comment--row .orbit-comment__text {
+.orbit-comment--short .orbit-comment__text {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;

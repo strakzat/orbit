@@ -95,8 +95,12 @@ export function CommentCard({
   const variantLines = parseVariantLines(comment.varianten);
   const changedVariants = variantLines.filter((line) => line.changed);
   const onlyText = !variantLines.some((line) => line.id);
-  // An old `Antwoord` is a reply too, also where replies are off.
-  const replyTotal = replies?.count ?? (comment.antwoord ? 1 : 0);
+  // In the list a comment is short, as its thread has the rest. One without an element (a row made by
+  // hand in Notion) has no thread to open: the list is the only place to read it, so it says it all.
+  const short = !!inList && !!onSelect;
+  const showsAnswer = !!comment.antwoord && !short && (!!inList || !commentsConfig?.replies);
+  // An old `Antwoord` is a reply too, also where replies are off. Not counted where it is written out.
+  const replyTotal = (replies?.count ?? (comment.antwoord ? 1 : 0)) - (inList && showsAnswer ? 1 : 0);
   const words = comment.parentId
     ? { action: labels.replyDelete, title: labels.replyDeleteConfirm, body: labels.commentDeleteBody }
     : deleteReplies > 0
@@ -133,6 +137,7 @@ export function CommentCard({
       className: cx(
         "orbit-comment",
         inList && "orbit-comment--row",
+        short && "orbit-comment--short",
         isActive && "orbit-comment--active",
         comment.parentId && "orbit-comment--reply"
       ),
@@ -250,7 +255,7 @@ export function CommentCard({
         ),
 
       // The variants it was written in, when they differ from where the prototype starts.
-      !inList && (changedVariants.length > 0 || (variantLines.length > 0 && onlyText))
+      !short && (changedVariants.length > 0 || (variantLines.length > 0 && onlyText))
         ? React.createElement(VariantsChip, {
             label: onlyText ? labels.variants : labels.variantsApplied,
             lines: (onlyText ? variantLines : changedVariants).map((line) => line.text),
@@ -284,7 +289,7 @@ export function CommentCard({
         ),
 
       // With replies on, it is the first of them: in the thread, and in the count.
-      comment.antwoord && !inList && !commentsConfig?.replies
+      showsAnswer
         ? React.createElement(
             "div",
             { className: "orbit-comment__reply" },

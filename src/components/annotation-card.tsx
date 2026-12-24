@@ -34,7 +34,12 @@ export function AnnotationCard({
   const titleId = useStableId("orbit-card-title");
   const type = annotation.type ?? "documentation";
   const Icon = TYPE_ICONS[type];
-  const place = !hidePage && annotation.target !== "global" ? placeTrail(annotation.target, "", labels.placeHome) : "";
+  // The query stays, unlike on a comment: in a target it is part of the route ("?panel=planning").
+  const query = annotation.target.split("?")[1];
+  const place =
+    !hidePage && annotation.target !== "global"
+      ? placeTrail(annotation.target, query ? `?${query}` : "", labels.placeHome)
+      : "";
 
   return React.createElement(
     "div",
@@ -80,7 +85,12 @@ export function AnnotationCard({
         )
       ),
       React.createElement("p", { className: "orbit-card__body" }, annotation.body),
-      place && React.createElement("div", { className: "orbit-card__foot" }, place)
+      place &&
+        React.createElement(
+          "div",
+          { className: "orbit-card__foot", title: annotation.target },
+          React.createElement("span", { className: "orbit-place__text" }, place)
+        )
     )
   );
 }
