@@ -11,7 +11,7 @@ interface Size {
   height: number;
 }
 
-/** How the page lies in the window: `x` and `y` from the window's top left, in its pixels. */
+/** How the page lies: `x` and `y` from the window's top left, in its pixels. */
 export interface PreviewPlacement {
   scale: number;
   x: number;
@@ -20,30 +20,24 @@ export interface PreviewPlacement {
 
 /** Around the element, so it's seen in its surroundings. */
 const ROOM = 48;
-/** Around the whole page. */
-const MARGIN = 16;
-
 /**
- * Where the page goes in the preview's window. Without an element, all of it. With one, the element
- * in the middle and never larger than it is, the page to the window's edges as long as it reaches.
+ * Where the page goes for its element to be in the middle of the window, never larger than it is. The
+ * page reaches the window's edges as long as there is enough of it.
  */
-export function placePreview(window: Size, page: Size, el: PreviewBox | null): PreviewPlacement {
-  const whole = Math.min((window.width - MARGIN * 2) / page.width, (window.height - MARGIN * 2) / page.height, 1);
-  const scale = el
-    ? Math.max(
-        whole,
-        Math.min(1, (window.width - ROOM * 2) / Math.max(el.width, 1), (window.height - ROOM * 2) / Math.max(el.height, 1))
-      )
-    : whole;
+export function placePreview(window: Size, page: Size, el: PreviewBox): PreviewPlacement {
+  const scale = Math.max(
+    Math.min(window.width / page.width, window.height / page.height, 1),
+    Math.min(1, (window.width - ROOM * 2) / Math.max(el.width, 1), (window.height - ROOM * 2) / Math.max(el.height, 1))
+  );
   const along = (room: number, size: number, middle: number) => {
     const scaled = size * scale;
-    if (!el || scaled <= room) return (room - scaled) / 2;
+    if (scaled <= room) return (room - scaled) / 2;
     return Math.min(0, Math.max(room - scaled, room / 2 - middle * scale));
   };
   return {
     scale,
-    x: along(window.width, page.width, el ? el.left + el.width / 2 : 0),
-    y: along(window.height, page.height, el ? el.top + el.height / 2 : 0),
+    x: along(window.width, page.width, el.left + el.width / 2),
+    y: along(window.height, page.height, el.top + el.height / 2),
   };
 }
 

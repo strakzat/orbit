@@ -1813,8 +1813,19 @@ const PANEL = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  background: var(--orbit-bg-primary);
+  border-radius: 0 0 24px 24px;
   color: var(--orbit-text-primary);
+}
+
+/* The panels' glass over the page. In the split view each pane has its own, and the page shows
+   beside them. */
+.orbit-overview--board,
+.orbit-overview:not(.orbit-overview--board) > .orbit-panel__header,
+.orbit-split__list,
+.orbit-split__thread {
+  background: var(--orbit-glass-pane);
+  -webkit-backdrop-filter: var(--orbit-glass-blur);
+  backdrop-filter: var(--orbit-glass-blur);
 }
 
 .orbit-overview > .orbit-panel__header {
@@ -1885,6 +1896,23 @@ const PANEL = `
   margin: var(--orbit-space-4) var(--orbit-space-4) var(--orbit-space-1);
 }
 
+.orbit-split__thread {
+  position: relative;
+}
+
+.orbit-root .orbit-split__open {
+  position: absolute;
+  top: 8px;
+  right: var(--orbit-space-3);
+  z-index: 1;
+}
+
+/* Nothing to show beside it yet: glass all over. */
+.orbit-split:not(.orbit-split--open) .orbit-split__thread {
+  grid-area: 1 / 2 / -1 / -1;
+  border: 0;
+}
+
 .orbit-split__pick {
   margin: auto;
 }
@@ -1898,7 +1926,7 @@ const PANEL = `
   display: flex;
 }
 
-.orbit-split__thread .orbit-popover__bar {
+.orbit-split--from-board .orbit-popover__bar {
   padding-right: var(--orbit-space-4);
 }
 
@@ -1937,7 +1965,7 @@ const PANEL = `
 
 /* What is left to do is the track. */
 .orbit-overview__bar > [data-orbit-status="open"] {
-  background: var(--orbit-bg-quaternary);
+  background: color-mix(in srgb, var(--orbit-text-primary) 16%, transparent);
 }
 
 .orbit-overview__amount {
@@ -1977,6 +2005,7 @@ const PANEL = `
 
 .orbit-overview__bar-row .orbit-search {
   flex: 0 1 280px;
+  margin-left: auto;
 }
 
 .orbit-overview__bar-row .orbit-overview__progress {
@@ -2056,45 +2085,21 @@ const PANEL = `
   -webkit-line-clamp: 4;
 }
 
-/* The page in a window beside the thread (page-preview.tsx), on the dots of a component's playground. */
+/* What the panes leave open of the page behind them (page-preview.tsx). */
 .orbit-preview {
-  display: flex;
-  flex-direction: column;
+  position: relative;
   min-width: 0;
   min-height: 0;
-  padding: 0 var(--orbit-space-4) var(--orbit-space-4);
-}
-
-.orbit-preview__head {
-  display: flex;
-  flex: none;
-  align-items: center;
-  gap: var(--orbit-space-2);
-  height: 56px;
-}
-
-.orbit-preview__page {
-  flex: 1;
-  min-width: 0;
   overflow: hidden;
-  color: var(--orbit-text-tertiary);
-  font-size: var(--orbit-text-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.orbit-preview__window {
-  flex: 1;
-  min-height: 0;
-  border-radius: var(--orbit-radius-2xl);
-  background: radial-gradient(var(--orbit-bg-quaternary) 1px, transparent 1px) center / 16px 16px var(--orbit-bg-secondary);
-  box-shadow: var(--orbit-glass-edge);
-}
-
-.orbit-preview__note:not(:empty) {
-  padding-top: var(--orbit-space-3);
-  color: var(--orbit-text-tertiary);
-  font-size: var(--orbit-text-sm);
+.orbit-preview__ring {
+  position: absolute;
+  border-radius: var(--orbit-spotlight-radius, var(--orbit-radius-xs));
+  outline: 1px solid var(--orbit-spotlight-ring);
+  box-shadow: 0 0 0 200vmax var(--orbit-scrim);
+  transition: all 320ms var(--orbit-ease);
+  animation: orbit-ring-in 320ms var(--orbit-ease);
 }
 
 @keyframes orbit-ring-in {
@@ -2103,32 +2108,27 @@ const PANEL = `
   }
 }
 
-/* The frame, laid over that window: over the overview, which it is behind otherwise. */
+.orbit-preview__note:not(:empty) {
+  position: absolute;
+  bottom: var(--orbit-space-4);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  transform: translateX(-50%);
+  padding: var(--orbit-space-2) var(--orbit-space-4);
+  border-radius: var(--orbit-radius-2xl);
+  background: var(--orbit-bg-secondary);
+  box-shadow: var(--orbit-glass-edge);
+  color: var(--orbit-text-secondary);
+  font-size: var(--orbit-text-sm);
+}
+
 .orbit-frame[data-orbit-preview] {
-  z-index: calc(var(--orbit-z-base) + var(--orbit-z-toolbar) + 1);
   transform-origin: 0 0;
   border-radius: 0;
   transition:
     transform 320ms var(--orbit-ease),
     clip-path 320ms var(--orbit-ease);
-}
-
-.orbit-preview__light {
-  position: fixed;
-  z-index: calc(var(--orbit-z-base) + var(--orbit-z-toolbar) + 1);
-  overflow: hidden;
-  border-radius: 12px;
-  pointer-events: none;
-  transition: all 320ms var(--orbit-ease);
-}
-
-.orbit-preview__ring {
-  position: absolute;
-  border-radius: var(--orbit-radius-xs);
-  outline: 1px solid var(--orbit-spotlight-ring);
-  box-shadow: 0 0 0 200vmax var(--orbit-scrim);
-  transition: all 320ms var(--orbit-ease);
-  animation: orbit-ring-in 320ms var(--orbit-ease);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2147,7 +2147,7 @@ const PANEL = `
     grid-row: 1 / 3;
   }
 
-  .orbit-split:not(.orbit-split--bare) .orbit-split__thread {
+  .orbit-split--open:not(.orbit-split--bare) .orbit-split__thread {
     grid-row: 2;
     border-top: 1px solid var(--orbit-glass-hairline);
     border-right: 0;

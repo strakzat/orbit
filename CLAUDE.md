@@ -150,7 +150,7 @@ src/
 │   ├── tour-corona.ts                 — De sterren die loslaten van wat een stap aanwijst
 │   ├── annotation-panel.tsx           — Side panel: annotation list + feedback list + filters + search
 │   ├── overview.tsx                   — Het overzicht: het paneel vergroot: een postvak, en feedback als bord
-│   ├── page-preview.tsx               — De pagina zelf, verkleind in een venster naast de thread
+│   ├── page-preview.tsx               — De pagina zelf, geschoven tot haar element naast de thread staat
 │   ├── annotation-card.tsx            — Annotation card in panel
 │   ├── annotation-marker.tsx          — Wrapper component: ring + badges + popover
 │   ├── annotation-popover.tsx         — Gedeelde popover (marker, auto-marker én inspector); ThreadSections
@@ -202,7 +202,7 @@ src/
     ├── popover-position.ts            — Smart popover positioning (fixed + absolute varianten)
     ├── route-matching.ts              — Route matching, waar iets staat en navigatie
     ├── overview.ts                    — Annotaties en feedback per pagina, en de link naar het overzicht
-    ├── preview.ts                     — Hoe de pagina in het venster van het voorbeeld ligt
+    ├── preview.ts                     — Waar de pagina heen schuift voor het voorbeeld
     ├── changelog.ts                   — CHANGELOG.md naar data, versies vergelijken, inline markdown
     ├── variants.ts                    — Groepen, standaardwaarden, beschrijving en link-serialisatie van varianten
     ├── notion-text.ts                 — Tekst in stukken die Notion aanneemt; voor de server en de CLI
@@ -338,11 +338,11 @@ Als `apiBase` leeg is, wordt `window.location.origin` gebruikt.
 
 Vergroten in de kop van beide panelen opent `Overview` (`overview.tsx`): dezelfde volledige pagina, op de tab van dat paneel.
 
-- **Een postvak.** Links de lijst, die blijft staan; ernaast de thread (`ThreadPage` met `beside`) en de pagina waar hij over gaat. Onder 1100px staat de pagina boven de thread, onder 768px is het de lijst of de thread, met Terug, zonder pagina. Niets gekozen: de huidige pagina, en niets telt als gelezen. ↑ en ↓ gaan van rij naar rij.
-- **Het voorbeeld is de pagina zelf** (`page-preview.tsx`, `placePreview()` in `utils/preview.ts`): geen kopie, iframe of screenshot, maar `.orbit-frame`, met `transform` en `clip-path` verkleind en over het venster gelegd (`data-orbit-preview`). Dus ingelogd, in de varianten van de thread, en niets laadt dubbel. Het frame houdt z'n breedte, dus de layout verandert niet. Element zet het element in het midden, nooit groter dan het is; Hele pagina past alles erin. Bij weggaan krijgt het frame z'n stijl terug. Niet `scrollIntoView()` in het frame: dat scrolt de shell mee. Wat in het frame meet, meet verkleind (`compose()` in `screenshot.ts` rekent terug). Het licht erop ligt in `document.body`, want het frame ligt over het overzicht. Met `frame={false}` is er geen voorbeeld.
+- **Een postvak.** Links de lijst, die blijft staan; ernaast de thread (`ThreadPage` met `beside`) en de pagina waar hij over gaat. Onder 1100px staat de pagina boven de thread, onder 768px is het de lijst of de thread, met Terug, zonder pagina. Niets gekozen: glas over alles, zonder voorbeeld, en niets telt als gelezen. ↑ en ↓ gaan van rij naar rij.
+- **Het voorbeeld is de pagina zelf** (`page-preview.tsx`, `placePreview()` in `utils/preview.ts`): geen kopie, iframe of screenshot, maar `.orbit-frame`, dat achter het overzicht ligt. De kop, de lijst en de thread zijn glas erover; de kolom van het voorbeeld is open. Het frame schuift (`transform`, `data-orbit-preview`) tot het element in het midden van die opening staat, nooit groter dan het is, en krimpt alleen als het element er niet in past. Dus ingelogd, in de varianten van de thread, en niets laadt dubbel. Het frame houdt z'n breedte, dus de layout verandert niet. Waar de pagina niet reikt, loopt haar eigen achtergrondkleur door (`groundOf()`, een `box-shadow`), en `clip-path` houdt haar van de rail. Zonder element staat de pagina gewoon op haar plek. Bij weggaan krijgt het frame z'n stijl terug. Niet `scrollIntoView()` in het frame: dat scrolt de shell mee. Wat in het frame meet, meet verschoven of verkleind (`compose()` in `screenshot.ts` rekent terug). Met `frame={false}` is er geen voorbeeld.
 - **Openen op de pagina** (`onOpenThread`) leest de thread in het kleine paneel, naast het element (`asked` in `annotation-panel.tsx`). Terug en Escape gaan dan naar het overzicht, met dezelfde thread open.
 - **Bord** (alleen feedback): een kolom per status, In review en Afgewezen alleen als er iets in staat. Alleen lezen: de API van de klant schrijft geen status. Een kaart opent hetzelfde postvak; Terug en Escape gaan naar het bord.
-- **Altijd donker, zoals Radial Studio** (`STUDIO` in `tokens.ts`): bijna zwart zonder kleurzweem, ook in een licht project.
+- **Altijd donker glas, zoals Radial Studio** (`STUDIO` in `tokens.ts`): bijna zwart zonder kleurzweem, 88% dicht zoals de panelen, ook in een licht project.
 - **Het is het paneel, groter.** `panelExpanded` op de context hoort bij `panelOpen` en `panelView`, dus de knoppen op de rail wisselen van tab, en `C`, het profiel en sluiten werken zoals altijd. Varianten en Wijzigingen openen verkleint het. Het kleine paneel is zolang weg (`PanelList` geeft niets terug), maar houdt z'n filters en plek.
 - **Niet modaal, wel de pagina eronder uit.** De rail blijft werken, dus geen `aria-modal`. `OrbitShell` zet `inert` op het frame en er zijn geen pins. Zonder frame kan dat niet: komt de focus op de pagina, dan verkleint het.
 - **Groepen** (`utils/overview.ts`): Overal eerst (globale annotaties, feedback op een component of zonder pagina), dan de pagina's op route.

@@ -5,16 +5,16 @@
 - **An overview of the whole prototype.** Both panels have an Enlarge button: the panel grows over the whole frame, with
   everything on every page, grouped by page. It reads as a mailbox: the list stays on the left, with the open thread and
   the page it is about beside it. Escape or Minimize brings it back to its corner.
-- **The page beside the thread is the real one,** made smaller and lit on the element: signed in, in the variants the
-  feedback was written in. Show the element or the whole page, or open the thread on the page itself.
+- **The page beside the thread is the real one,** moved until the element is in view and lit: signed in, in the variants
+  the feedback was written in. A button opens the thread on the page itself.
 - **Feedback as a board,** a column for each status. It has how much is done, and a count on each status.
-- The overview is always dark, in the look of Radial Studio, also in a project with the light theme.
+- The overview is dark glass over the page, in the look of Radial Studio, also in a project with the light theme.
 - **A link to it:** `?orbit.overview=feedback` or `=annotations`, or Copy link in the overview. Someone's first visit
   has the tour first. `overview` is no longer available as the id of a `useVariant()` variant.
 - With `frame={false}` there is no preview: the page can't be moved there.
 - New labels: `overview`, `overviewEnlarge`, `overviewMinimize`, `overviewEverywhere`, `overviewDone`, `overviewFeedback`,
-  `overviewList`, `overviewBoard`, `overviewLayout`, `overviewPick`, `overviewNone`, `preview`, `previewElement`,
-  `previewPage`, `previewOpen`, `previewMissing`. New on the context: `panelExpanded`, `setPanelExpanded`.
+  `overviewList`, `overviewBoard`, `overviewLayout`, `overviewPick`, `overviewNone`, `preview`, `previewOpen`,
+  `previewMissing`. New on the context: `panelExpanded`, `setPanelExpanded`.
 
 ## 4.19.0
 

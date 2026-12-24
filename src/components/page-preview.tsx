@@ -1,15 +1,11 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { useAnnotations } from "../context/use-annotations";
-import { ORBIT_UI_ATTR } from "../constants";
-import { ExternalLinkIcon } from "../icons";
-import { cx } from "../utils/cx";
 import { ringRadius } from "../utils/pick-element";
 import { placePreview, shownPart, type PreviewBox } from "../utils/preview";
-import { placeTrail } from "../utils/route-matching";
 
 const RING_PAD = 4;
-const PAGE_RADIUS = 12;
+// The frame's own, at its foot (.orbit-frame).
+const FRAME_RADIUS = 24;
 // A page renders a moment after it was gone to: until then nothing is missing.
 const MISSING_AFTER_MS = 800;
 
@@ -18,10 +14,6 @@ interface PagePreviewProps {
   frame: HTMLElement;
   /** What the open thread is about, once it's on the page. */
   el: HTMLElement | null;
-  /** A thread is open, so there is an element to show. */
-  isAbout: boolean;
-  /** Reads the thread on the page itself. */
-  onOpenPage?: () => void;
 }
 
 /** Scrolls `el` to the middle of every box in the frame it scrolls in. Not `scrollIntoView`, which
@@ -43,33 +35,43 @@ function bringToMiddle(el: HTMLElement, frame: HTMLElement) {
   }
 }
 
+/** The colour the page is painted on, for where it doesn't reach: of its outer boxes, the innermost with one. */
+function groundOf(frame: HTMLElement): string {
+  let ground = getComputedStyle(frame).backgroundColor;
+  const width = frame.offsetWidth * 0.9;
+  for (let box = frame.firstElementChild; box instanceof HTMLElement && box.offsetWidth >= width; box = box.firstElementChild) {
+    const color = getComputedStyle(box).backgroundColor;
+    if (/^rgb\(/.test(color)) ground = color;
+  }
+  return ground;
+}
+
+function release(frame: HTMLElement) {
+  frame.removeAttribute("data-orbit-preview");
+  for (const name of ["transform", "clip-path", "box-shadow"]) frame.style.removeProperty(name);
+}
+
 /**
- * The project's own page in a window beside the thread, on the element the thread is about. Not a
- * copy: the frame itself, which lies behind the overview, made smaller and laid over this window. So
- * it is what the viewer has, signed in and in the thread's variants, and nothing loads twice.
+ * The project's own page beside the thread, on the element the thread is about. Not a copy: the frame
+ * itself, behind the overview, whose panes are glass and leave this part of it open. It is moved until
+ * the element is in the middle of the opening. So it is what the viewer has, signed in and in the
+ * thread's variants, and nothing loads twice.
  */
-export function PagePreview({ frame, el, isAbout, onOpenPage }: PagePreviewProps) {
+export function PagePreview({ frame, el }: PagePreviewProps) {
   const { labels, currentRoute } = useAnnotations();
   const windowRef = useRef<HTMLDivElement>(null);
-  const [isWhole, setIsWhole] = useState(false);
-  const [lit, setLit] = useState<{ area: PreviewBox; ring: PreviewBox | null; radius?: string } | null>(null);
+  const [ring, setRing] = useState<(PreviewBox & { "--orbit-spotlight-radius": string }) | null>(null);
   const [isMissing, setIsMissing] = useState(false);
 
   useEffect(() => {
     setIsMissing(false);
-    if (!isAbout || el) return;
+    if (el) return;
     const timer = window.setTimeout(() => setIsMissing(true), MISSING_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [isAbout, el, currentRoute]);
+  }, [el, currentRoute]);
 
   // The frame is the shell's: it gets its place back when the preview goes.
-  useLayoutEffect(() => {
-    return () => {
-      frame.removeAttribute("data-orbit-preview");
-      frame.style.transform = "";
-      frame.style.clipPath = "";
-    };
-  }, [frame]);
+  useLayoutEffect(() => () => release(frame), [frame]);
 
   useLayoutEffect(() => {
     let request = 0;
@@ -77,17 +79,10 @@ export function PagePreview({ frame, el, isAbout, onOpenPage }: PagePreviewProps
       request = 0;
       const box = windowRef.current?.getBoundingClientRect();
       const shell = frame.parentElement?.getBoundingClientRect();
-      // A narrow window has no room for it: then it isn't laid out, and the frame stays behind.
-      if (!box?.width || !shell || !frame.offsetWidth) {
-        frame.removeAttribute("data-orbit-preview");
-        frame.style.transform = "";
-        frame.style.clipPath = "";
-        setLit(null);
-        return;
-      }
       const page = { width: frame.offsetWidth, height: frame.offsetHeight };
       let about: PreviewBox | null = null;
-      if (el?.isConnected) {
+      // A narrow window has no room for it: then it isn't laid out, and the page stays where it is.
+      if (box?.width && shell && page.width && el?.isConnected) {
         // Measured as the frame lies now, also halfway its move.
         const now = frame.getBoundingClientRect();
         const scale = now.width / page.width || 1;
@@ -102,41 +97,36 @@ export function PagePreview({ frame, el, isAbout, onOpenPage }: PagePreviewProps
           page
         );
       }
-      const { scale, x, y } = placePreview(box, page, isWhole ? null : about);
-      const area = {
-        left: Math.max(x, 0),
-        top: Math.max(y, 0),
-        width: Math.min(x + page.width * scale, box.width) - Math.max(x, 0),
-        height: Math.min(y + page.height * scale, box.height) - Math.max(y, 0),
-      };
+      if (!about || !box || !shell) {
+        release(frame);
+        setRing(null);
+        return;
+      }
+      const { scale, x, y } = placePreview(box, page, about);
+      // From where the frame is without the move.
+      const left = box.left - shell.left - frame.offsetLeft + x;
+      const top = box.top - shell.top - frame.offsetTop + y;
       if (!frame.hasAttribute("data-orbit-preview")) {
         // Where it is now, written so the move has a start.
-        frame.style.clipPath = "inset(0px 0px 0px 0px round 0px)";
+        frame.style.clipPath = `inset(0px 0px 0px 0px round 0 0 ${FRAME_RADIUS}px ${FRAME_RADIUS}px)`;
         frame.style.transform = "translate(0px, 0px) scale(1)";
         frame.setAttribute("data-orbit-preview", "");
         frame.getBoundingClientRect();
       }
-      const inset = [
-        (area.top - y) / scale,
-        page.width - (area.left + area.width - x) / scale,
-        page.height - (area.top + area.height - y) / scale,
-        (area.left - x) / scale,
-      ].map((n) => `${Math.max(n, 0)}px`);
-      frame.style.clipPath = `inset(${inset.join(" ")} round ${PAGE_RADIUS / scale}px)`;
-      frame.style.transform = `translate(${box.left - shell.left - frame.offsetLeft + x}px, ${
-        box.top - shell.top - frame.offsetTop + y
-      }px) scale(${scale})`;
+      // Its place in the shell stays filled, and nothing of it gets over the rail: what the page
+      // leaves open there is painted in its own ground.
+      const inset = [-top, left + page.width * scale - page.width, top + page.height * scale - page.height, -left];
+      frame.style.clipPath = `inset(${inset.map((n) => `${n / scale}px`).join(" ")} round 0 0 ${FRAME_RADIUS / scale}px ${FRAME_RADIUS / scale}px)`;
+      frame.style.boxShadow = `0 0 0 ${Math.ceil(Math.max(page.width, page.height) / scale)}px ${groundOf(frame)}`;
+      frame.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
       const next = {
-        area: { ...area, left: area.left + box.left, top: area.top + box.top },
-        ring: about && {
-          left: about.left * scale + x - area.left - RING_PAD,
-          top: about.top * scale + y - area.top - RING_PAD,
-          width: about.width * scale + RING_PAD * 2,
-          height: about.height * scale + RING_PAD * 2,
-        },
-        radius: el ? ringRadius(el, RING_PAD) : undefined,
+        left: about.left * scale + x - RING_PAD,
+        top: about.top * scale + y - RING_PAD,
+        width: about.width * scale + RING_PAD * 2,
+        height: about.height * scale + RING_PAD * 2,
+        "--orbit-spotlight-radius": ringRadius(el!, RING_PAD),
       };
-      setLit((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
+      setRing((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     };
     const again = () => {
       if (!request) request = requestAnimationFrame(place);
@@ -159,63 +149,12 @@ export function PagePreview({ frame, el, isAbout, onOpenPage }: PagePreviewProps
       window.removeEventListener("resize", again);
       if (request) cancelAnimationFrame(request);
     };
-  }, [frame, el, isWhole, currentRoute]);
-
-  const zoom = (whole: boolean, text: string) =>
-    React.createElement(
-      "button",
-      {
-        type: "button",
-        className: cx("orbit-tab", isWhole === whole && "orbit-tab--active"),
-        "aria-pressed": isWhole === whole,
-        onClick: () => setIsWhole(whole),
-      },
-      text
-    );
+  }, [frame, el, currentRoute]);
 
   return React.createElement(
-    React.Fragment,
-    null,
-    React.createElement(
-      "section",
-      { className: "orbit-preview", "aria-label": labels.preview },
-      React.createElement(
-        "div",
-        { className: "orbit-preview__head" },
-        React.createElement("span", { className: "orbit-preview__page" }, placeTrail(currentRoute, "", labels.placeHome)),
-        el &&
-          React.createElement(
-            "div",
-            { className: "orbit-pills", role: "group", "aria-label": labels.preview },
-            zoom(false, labels.previewElement),
-            zoom(true, labels.previewPage)
-          ),
-        onOpenPage &&
-          React.createElement(
-            "button",
-            {
-              type: "button",
-              className: "orbit-icon-button",
-              title: labels.previewOpen,
-              "aria-label": labels.previewOpen,
-              onClick: onOpenPage,
-            },
-            React.createElement(ExternalLinkIcon, { size: 16 })
-          )
-      ),
-      React.createElement("div", { ref: windowRef, className: "orbit-preview__window" }),
-      React.createElement("p", { className: "orbit-preview__note", role: "status" }, isMissing ? labels.previewMissing : "")
-    ),
-    // Over the frame, which is over the overview: so not in it.
-    lit &&
-      createPortal(
-        React.createElement(
-          "div",
-          { className: "orbit-root orbit-preview__light", style: lit.area, "aria-hidden": true, [ORBIT_UI_ATTR]: "" },
-          lit.ring &&
-            React.createElement("div", { className: "orbit-preview__ring", style: { ...lit.ring, borderRadius: lit.radius } })
-        ),
-        document.body
-      )
+    "section",
+    { ref: windowRef, className: "orbit-preview", "aria-label": labels.preview },
+    ring && React.createElement("div", { className: "orbit-preview__ring", style: ring as React.CSSProperties, "aria-hidden": true }),
+    React.createElement("p", { className: "orbit-preview__note", role: "status" }, isMissing ? labels.previewMissing : "")
   );
 }

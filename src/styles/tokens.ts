@@ -497,7 +497,7 @@ const STUDIO: Vars = {
   "--orbit-border-primary": "#343436",
   "--orbit-border-secondary": "#1F1F21",
   "--orbit-border-input": "#4A4A4D",
-  "--orbit-glass-pane": "rgba(20, 20, 21, 0.92)",
+  "--orbit-glass-pane": "rgba(4, 4, 5, 0.88)",
   "--orbit-status-open-bg": "#29292B",
   "--orbit-status-open-fg": "#E6E6E8",
   "--orbit-type-documentation-bg": "#29292B",

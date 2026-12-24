@@ -55,8 +55,6 @@ export interface AnnotationLabels {
   /** A column of the board without feedback. */
   overviewNone: string;
   preview: string;
-  previewElement: string;
-  previewPage: string;
   previewOpen: string;
   previewMissing: string;
   /** The rail's button for what changed, and the pane's name. */

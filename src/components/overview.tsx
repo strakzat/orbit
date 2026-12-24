@@ -5,7 +5,7 @@ import { useThreadElement } from "../hooks/use-thread-element";
 import { useRememberedScroll, scrollFor, type ScrollMemory } from "../hooks/use-remembered-scroll";
 import { useRowReplies } from "../hooks/use-row-replies";
 import { TYPE_ICONS, ORBIT_UI_ATTR } from "../constants";
-import { CheckIcon, LinkIcon, MinimizeIcon, SearchIcon, XIcon } from "../icons";
+import { CheckIcon, ExternalLinkIcon, LinkIcon, MinimizeIcon, SearchIcon, XIcon } from "../icons";
 import { fill } from "../labels";
 import { STATUS_SLUGS } from "../styles/tokens";
 import { cx } from "../utils/cx";
@@ -465,6 +465,18 @@ export function Overview({ onOpenThread }: OverviewProps) {
               : thread.label || thread.component || viewName
             : viewName,
         },
+        thread &&
+          React.createElement(
+            "button",
+            {
+              type: "button",
+              className: "orbit-icon-button orbit-split__open",
+              title: labels.previewOpen,
+              "aria-label": labels.previewOpen,
+              onClick: () => onOpenThread(panelView, thread),
+            },
+            React.createElement(ExternalLinkIcon, { size: 16 })
+          ),
         thread
           ? React.createElement(ThreadPage, {
               key: thread.kind === "annotation" ? `a:${thread.annotation.id}` : `f:${thread.id}`,
@@ -482,20 +494,14 @@ export function Overview({ onOpenThread }: OverviewProps) {
             })
           : React.createElement("p", { className: "orbit-empty orbit-split__pick" }, labels.overviewPick)
       ),
-      frame &&
-        React.createElement(PagePreview, {
-          frame,
-          el: threadEl,
-          isAbout: !!thread,
-          onOpenPage: thread ? () => onOpenThread(panelView, thread) : undefined,
-        })
+      frame && thread && React.createElement(PagePreview, { frame, el: threadEl })
     );
 
   return React.createElement(
     "div",
     {
       ref,
-      className: "orbit-root orbit-overview",
+      className: cx("orbit-root orbit-overview", showsBoard && "orbit-overview--board"),
       // Not modal: the rail under it still works.
       role: "dialog",
       "aria-label": commentsConfig ? labels.panelTitle : labels.panelTitleAnnotations,
@@ -573,7 +579,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
       )
     ),
     showsBoard
-      ? React.createElement(React.Fragment, null, React.createElement("div", { className: "orbit-overview__bar-row" }, searchField, progress), board())
+      ? React.createElement(React.Fragment, null, React.createElement("div", { className: "orbit-overview__bar-row" }, progress, searchField), board())
       : split()
   );
 }
