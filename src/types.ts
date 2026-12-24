@@ -404,12 +404,14 @@ export interface AnnotationContextValue {
   /** Shows or hides the pins, and keeps that as the viewer's choice. */
   setAnnotationMode: (value: boolean) => void;
   panelOpen: boolean;
+  /** Opening the panel stops the inspector: the two are never on together. */
   setPanelOpen: (value: boolean) => void;
   activeAnnotationId: string | null;
   setActiveAnnotationId: (id: string | null) => void;
   hoveredAnnotationId: string | null;
   setHoveredAnnotationId: (id: string | null) => void;
   inspectorActive: boolean;
+  /** Starting the inspector closes the panel. */
   setInspectorActive: (value: boolean) => void;
   currentAnnotations: Annotation[];
   allAnnotations: Annotation[];

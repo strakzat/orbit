@@ -16,7 +16,7 @@ import { useOwnComments } from "../hooks/use-own-comments";
 import { useAnnotationStyles } from "../styles/inject";
 import { applyRuntimeTokens } from "../styles/brand";
 import { matchRoute, navigateTo } from "../utils/route-matching";
-import { Inspector } from "../components/inspector";
+import { Inspector, INSPECTOR_TOGGLE_ATTR } from "../components/inspector";
 import { FeedbackToasts } from "../components/feedback-toasts";
 import { FeedbackMarkers } from "../components/feedback-markers";
 import { AutoAnnotationMarkers } from "../components/auto-annotation-markers";
@@ -99,7 +99,7 @@ export function AnnotationProvider({
   // The pins on the page, annotations and feedback: the viewer's choice, else the project's. Apart
   // from the panel, which opens and closes without them.
   const annotationMode = viewer.showMarkers ?? settings.defaultVisible;
-  const [panelOpen, setPanelOpen] = useState(false);
+  const [panelOpen, setPanelOpenState] = useState(false);
   const [activeAnnotationId, setActiveAnnotationId] = useState<string | null>(null);
 
   const setAnnotationMode = useCallback(
@@ -113,9 +113,20 @@ export function AnnotationProvider({
   const annotationModeRef = useRef(annotationMode);
   annotationModeRef.current = annotationMode;
   const [hoveredAnnotationId, setHoveredAnnotationId] = useState<string | null>(null);
-  const [inspectorActive, setInspectorActive] = useState(false);
+  const [inspectorActive, setInspectorActiveState] = useState(false);
   const inspectorActiveRef = useRef(inspectorActive);
   inspectorActiveRef.current = inspectorActive;
+
+  // Reading the list or placing feedback, never both: turning one on turns the other off. Here
+  // rather than on the rail, so the shortcut and the tour follow it too. Off leaves the other be.
+  const setPanelOpen = useCallback((open: boolean) => {
+    setPanelOpenState(open);
+    if (open) setInspectorActiveState(false);
+  }, []);
+  const setInspectorActive = useCallback((active: boolean) => {
+    setInspectorActiveState(active);
+    if (active) setPanelOpenState(false);
+  }, []);
   const [contextStack, setContextStack] = useState<string[]>([]);
 
   // The tour. While it runs, the context holds its samples instead of the project's data.
@@ -133,7 +144,7 @@ export function AnnotationProvider({
     setPanelOpen(false);
     setInspectorActive(false);
     setActiveAnnotationId(null);
-  }, []);
+  }, [setPanelOpen, setInspectorActive]);
 
   const startTour = useCallback(() => {
     leaveEverything();
@@ -234,8 +245,10 @@ export function AnnotationProvider({
       threadForRouteRef.current = id;
       navigateTo(pagina);
     }
+    // Reading a thread is not placing feedback either.
+    setInspectorActive(false);
     setActiveAnnotationId(id);
-  }, []);
+  }, [setInspectorActive]);
 
   // Keyboard shortcut: Cmd+. / Ctrl+. shows or hides the pins, as the profile's switch does.
   useEffect(() => {
@@ -264,11 +277,16 @@ export function AnnotationProvider({
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.repeat || e.isComposing) return;
       if (e.defaultPrevented || isTyping(e.target) || touringRef.current) return;
       e.preventDefault();
-      setInspectorActive((prev) => !prev);
+      // The panel closes with the focus in it: to the button that ends the mode, not to the top of
+      // the page.
+      if (document.activeElement?.closest(".orbit-panel")) {
+        document.querySelector<HTMLElement>(`[${INSPECTOR_TOGGLE_ATTR}]`)?.focus();
+      }
+      setInspectorActive(!inspectorActiveRef.current);
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [settings.keyboardShortcut, commentsOn]);
+  }, [settings.keyboardShortcut, commentsOn, setInspectorActive]);
 
   // Shift + R: resolved feedback's pins on or off, as the profile's switch does. Figma has no key
   // for its "Show resolved comments"; R for resolved, with Shift so a bare R stays the page's.
