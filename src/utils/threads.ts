@@ -10,14 +10,14 @@ export const answerId = (commentId: string) => `${commentId}+antwoord`;
 
 /**
  * What there is to show, every reply directly under the comment it is about: a row in Notion can
- * answer another reply, but here a thread is one list. What hangs under something deleted goes with
- * it, and so does a reply whose comment isn't there. Without `replies` there are only comments.
+ * answer another reply, but here a thread is one list. The replies to a deleted comment go with it;
+ * a deleted reply goes alone. A reply whose comment isn't there is not shown.
  */
 export function visibleComments(
   comments: readonly Comment[],
-  { replies, deletedIds }: { replies: boolean; deletedIds: ReadonlySet<string> }
+  deletedIds: ReadonlySet<string>
 ): Comment[] {
-  const byId = new Map(comments.filter((c) => !deletedIds.has(c.id)).map((c) => [c.id, c]));
+  const byId = new Map(comments.map((c) => [c.id, c]));
   const rootOf = (reply: Comment): Comment | undefined => {
     // Two rows in Notion can answer each other: then there is no comment to end at.
     const passed = new Set<string>();
@@ -27,16 +27,17 @@ export function visibleComments(
       passed.add(at.id);
       at = byId.get(at.parentId);
     }
-    return at;
+    return at && !deletedIds.has(at.id) ? at : undefined;
   };
 
   const shown: Comment[] = [];
   for (const c of byId.values()) {
+    if (deletedIds.has(c.id)) continue;
     if (!c.parentId) {
       shown.push(c);
       continue;
     }
-    const root = replies ? rootOf(c) : undefined;
+    const root = rootOf(c);
     if (!root) continue;
     // It is where its comment is, also when a row made in Notion doesn't say so.
     shown.push(

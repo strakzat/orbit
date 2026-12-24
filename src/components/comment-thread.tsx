@@ -7,13 +7,11 @@ import type { Comment } from "../types";
 
 /** A comment or a reply in a thread, with its bin if the viewer wrote it. */
 export function ThreadComment({ comment, onDeleted }: { comment: Comment; onDeleted?: () => void }) {
-  const { labels, commentsConfig, allReplies, isOwnComment, deleteComment, discardComment, announce } =
+  const { labels, commentsConfig, replyCount, isOwnComment, deleteComment, discardComment, announce } =
     useAnnotationsSafe();
   const failed = comment.delivery === "failed";
-  // Its replies go with it, an old `Antwoord` among them.
-  const replies = commentsConfig?.replies
-    ? allReplies.filter((c) => c.parentId === comment.id).length + (comment.antwoord ? 1 : 0)
-    : 0;
+  // Its replies go with it, an old `Antwoord` among them where that is shown as one.
+  const replies = replyCount(comment.id) + (commentsConfig?.replies && comment.antwoord ? 1 : 0);
 
   return React.createElement(CommentCard, {
     comment,

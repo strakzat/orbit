@@ -2,7 +2,7 @@ import { SendFailureError, failureFromResponse } from "./send-failure";
 import type { Comment } from "../types";
 
 // A Notion upload takes seconds, not this: past it, the viewer hears about it.
-const SEND_TIMEOUT_MS = 30_000;
+export const SEND_TIMEOUT_MS = 30_000;
 
 type CommentBody = { project: string } & Pick<
   Comment,

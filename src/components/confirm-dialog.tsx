@@ -56,6 +56,8 @@ export function ConfirmDialog({
         ref,
         className: "orbit-root orbit-dialog orbit-glass-pane",
         role: "alertdialog",
+        // A click on its text keeps the focus in here, and so the keys.
+        tabIndex: -1,
         lang: language,
         "aria-labelledby": titleId,
         "aria-describedby": bodyId,

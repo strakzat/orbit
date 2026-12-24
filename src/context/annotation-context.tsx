@@ -23,6 +23,7 @@ import { AutoAnnotationMarkers } from "../components/auto-annotation-markers";
 import { useAllComments } from "../hooks/use-all-comments";
 import { applyVariant, describeVariants as describe, holdsValue, threadVariants } from "../utils/variants";
 import { visibleComments } from "../utils/threads";
+import { SEND_TIMEOUT_MS } from "../utils/post-comment";
 import { tourAnchors, tourSample, type TourAnchor } from "../utils/tour";
 
 /** The names of the components on the page now. */
@@ -532,11 +533,15 @@ export function AnnotationProvider({
   const withReplies = !!commentsConfig?.replies;
   // Comments and replies in one list, as the API gives them. Only the tour and this provider read
   // it: everything else gets the two apart, so nothing counts a reply as feedback.
-  const realComments = useMemo(() => {
+  const threadedComments = useMemo(() => {
     const fetched = new Set(fetchedComments.map((c) => c.id));
     const comments = [...fetchedComments, ...outbox.filter((c) => !fetched.has(c.id))];
-    return visibleComments(comments, { replies: withReplies, deletedIds: deletedCommentIds });
-  }, [fetchedComments, outbox, deletedCommentIds, withReplies]);
+    return visibleComments(comments, deletedCommentIds);
+  }, [fetchedComments, outbox, deletedCommentIds]);
+  const realComments = useMemo(
+    () => (withReplies ? threadedComments : threadedComments.filter((c) => !c.parentId)),
+    [withReplies, threadedComments]
+  );
   const threadIdOf = useCallback(
     (c: Comment) => {
       if (!withReplies) return c.annotationId ?? c.id;
@@ -576,11 +581,15 @@ export function AnnotationProvider({
     async (id: string, onAccepted?: () => void) => {
       const token = ownTokens[id];
       if (!token) throw new Error("Not a comment of this viewer's");
+      // The dialog waits for the answer over an inert page, so there has to be one.
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
       const res = await fetch(`${apiBase || window.location.origin}/api/comments`, {
         method: "DELETE",
+        signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ project, id, token }),
-      });
+      }).finally(() => clearTimeout(timeout));
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       onAccepted?.();
       setDeletedCommentIds((prev) => new Set(prev).add(id));
@@ -657,6 +666,12 @@ export function AnnotationProvider({
     return { allComments: all.filter((c) => !c.parentId), allReplies: all.filter((c) => c.parentId) };
   }, [sample, tourComments, realComments]);
 
+  // Also with replies off: deleting a comment takes replies from when they were on.
+  const replyCount = useCallback(
+    (id: string) => (touring ? allReplies : threadedComments).filter((c) => c.parentId === id).length,
+    [touring, allReplies, threadedComments]
+  );
+
   // Typed and not sent, so closing the panel or placing feedback doesn't throw it away. A ref: only
   // a composer that opens reads it. Not in the tour, whose samples can sit on a real thread's element.
   const draftsRef = useRef(new Map<string, string>());
@@ -704,6 +719,7 @@ export function AnnotationProvider({
       project,
       allComments,
       allReplies,
+      replyCount,
       unseenReplyIds,
       getDraft,
       setDraft,
@@ -764,6 +780,7 @@ export function AnnotationProvider({
       project,
       allComments,
       allReplies,
+      replyCount,
       unseenReplyIds,
       getDraft,
       setDraft,

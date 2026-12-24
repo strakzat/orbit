@@ -24,6 +24,7 @@ const NOOP_CONTEXT: AnnotationContextValue = {
   project: "",
   allComments: [],
   allReplies: [],
+  replyCount: () => 0,
   unseenReplyIds: new Set(),
   getDraft: () => "",
   setDraft: () => {},

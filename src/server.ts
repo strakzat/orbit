@@ -346,13 +346,17 @@ export async function handleCommentsRequest(
     if (!sameToken(token, await commentDeleteToken(id, secret!))) {
       return { status: 403, body: { error: "Only the writer of a comment can delete it" } };
     }
-    // Its whole thread goes. The replies first: stopped halfway, the comment is still there to try again.
-    const thread = await repliesUnder(id, databaseId, headers);
-    if ("error" in thread) return thread.error;
-    // A few at a time: Notion takes about three requests a second.
-    for (let start = 0; start < thread.ids.length; start += 3) {
-      const results = await Promise.all(thread.ids.slice(start, start + 3).map((reply) => archive(reply, headers)));
-      const failed = results.find((result) => result !== null);
+    const first = await repliesTo([id], databaseId, headers);
+    if ("error" in first) return first.error;
+    if (first.ids.length > 0) {
+      const about = await commentOf(id, headers);
+      if ("error" in about) return about.error;
+      // A reply goes alone. What answers it, a row made in Notion, moves to the comment: the viewer
+      // reads it as the next reply in the list, and without its relation it would be new feedback.
+      const { parentId } = about;
+      const failed = parentId
+        ? await each(first.ids, (reply) => patchPage(reply, moveTo(parentId), headers))
+        : await archiveThread(id, first.ids, databaseId, headers);
       if (failed) return failed;
     }
     return (await archive(id, headers)) ?? { status: 200, body: { id } };
@@ -366,32 +370,88 @@ const notionError = (error: any, status: number): CommentsApiResponse => ({
   body: { error: error.message ?? `Notion ${status}`, code: error.code },
 });
 
-/** To Notion's trash, as its own delete does: there for 30 days. Null when it worked. */
-async function archive(id: string, headers: Record<string, string>): Promise<CommentsApiResponse | null> {
+async function patchPage(id: string, body: object, headers: Record<string, string>): Promise<CommentsApiResponse | null> {
   const response = await fetch(`${NOTION_BASE}/pages/${encodeURIComponent(id)}`, {
     method: "PATCH",
     headers,
-    body: JSON.stringify({ archived: true }),
+    body: JSON.stringify(body),
   });
   return response.ok ? null : notionError(await response.json().catch(() => ({})), response.status);
 }
 
-/** Every reply under a comment, also one that answers another reply: a row made in Notion can. */
-async function repliesUnder(
+/** To Notion's trash, as its own delete does: there for 30 days. Null when it worked. */
+const archive = (id: string, headers: Record<string, string>) => patchPage(id, { archived: true }, headers);
+
+const moveTo = (parentId: string) => ({ properties: { [REPLY_COLUMN]: { relation: [{ id: parentId }] } } });
+
+/** A few at a time: Notion takes about three requests a second. Stops at the first that fails. */
+async function each(
+  ids: string[],
+  run: (id: string) => Promise<CommentsApiResponse | null>
+): Promise<CommentsApiResponse | null> {
+  for (let start = 0; start < ids.length; start += 3) {
+    const results = await Promise.all(ids.slice(start, start + 3).map(run));
+    const failed = results.find((result) => result !== null);
+    if (failed) return failed;
+  }
+  return null;
+}
+
+/**
+ * Every reply under a comment, the deepest first and each level before the one above it: stopped
+ * halfway, whatever is left can still be found from the comment to try again.
+ */
+async function archiveThread(
   id: string,
+  replies: string[],
+  databaseId: string,
+  headers: Record<string, string>
+): Promise<CommentsApiResponse | null> {
+  const seen = new Set([id, ...replies]);
+  const levels = [replies];
+  for (let level = replies; level.length > 0; ) {
+    const next = await repliesTo(level, databaseId, headers);
+    if ("error" in next) return next.error;
+    // Two rows can answer each other.
+    level = next.ids.filter((reply) => !seen.has(reply));
+    for (const reply of level) seen.add(reply);
+    levels.push(level);
+  }
+  for (const level of levels.reverse()) {
+    const failed = await each(level, (reply) => archive(reply, headers));
+    if (failed) return failed;
+  }
+  return null;
+}
+
+/** The comment a page replies to, if it is a reply. */
+async function commentOf(
+  id: string,
+  headers: Record<string, string>
+): Promise<{ parentId?: string } | { error: CommentsApiResponse }> {
+  const response = await fetch(`${NOTION_BASE}/pages/${encodeURIComponent(id)}`, { headers });
+  const page: any = await response.json().catch(() => ({}));
+  if (!response.ok) return { error: notionError(page, response.status) };
+  return { parentId: page.properties?.[REPLY_COLUMN]?.relation?.[0]?.id };
+}
+
+/** The replies directly to any of these. */
+async function repliesTo(
+  parents: string[],
   databaseId: string,
   headers: Record<string, string>
 ): Promise<{ ids: string[] } | { error: CommentsApiResponse }> {
-  const found = new Set([id]);
-  // A set takes what is added while it is walked, so this ends at the last reply without one.
-  for (const parent of found) {
+  const found = new Set<string>();
+  // Notion takes a hundred conditions in one filter.
+  for (let start = 0; start < parents.length; start += 100) {
+    const some = parents.slice(start, start + 100);
     let cursor: string | undefined;
     do {
       const response = await fetch(`${NOTION_BASE}/databases/${databaseId}/query`, {
         method: "POST",
         headers,
         body: JSON.stringify({
-          filter: { property: REPLY_COLUMN, relation: { contains: parent } },
+          filter: { or: some.map((id) => ({ property: REPLY_COLUMN, relation: { contains: id } })) },
           page_size: 100,
           ...(cursor ? { start_cursor: cursor } : {}),
         }),
@@ -406,7 +466,6 @@ async function repliesUnder(
       cursor = data.has_more ? data.next_cursor : undefined;
     } while (cursor);
   }
-  found.delete(id);
   return { ids: [...found] };
 }
 

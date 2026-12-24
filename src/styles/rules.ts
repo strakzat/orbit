@@ -2477,6 +2477,10 @@ const COMMENTS = `
   border-radius: var(--orbit-radius-2xl);
 }
 
+.orbit-dialog:focus {
+  outline: none;
+}
+
 .orbit-dialog::backdrop {
   background: var(--orbit-scrim);
 }

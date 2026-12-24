@@ -266,7 +266,9 @@ export function mockCommentsApi(): Plugin {
               res.end(JSON.stringify({ error: "Only the writer of a comment can delete it" }));
               return;
             }
-            // As the real API: every reply under it goes along.
+            // As the real API: a comment takes every reply along, a reply goes alone.
+            const { parentId } = comments[index];
+            if (parentId) for (const c of comments) if (c.parentId === id) c.parentId = parentId;
             const gone = new Set([id]);
             for (const parent of gone) for (const c of comments) if (c.parentId === parent) gone.add(c.id);
             comments.splice(0, comments.length, ...comments.filter((c) => !gone.has(c.id)));

@@ -195,7 +195,7 @@ describe("handleCommentsRequest", () => {
 
     const result = await handleCommentsRequest({ method: "DELETE", body: { id: "page-1", token } }, options);
     expect(result).toEqual({ status: 200, body: { id: "page-1" } });
-    expect(sent(fetch, 0).filter).toEqual({ property: "Reactie op", relation: { contains: "page-1" } });
+    expect(sent(fetch, 0).filter).toEqual({ or: [{ property: "Reactie op", relation: { contains: "page-1" } }] });
     expect(fetch.mock.calls[1][0]).toBe("https://api.notion.com/v1/pages/page-1");
     expect(fetch.mock.calls[1][1]).toMatchObject({ method: "PATCH" });
     expect(sent(fetch, 1)).toEqual({ archived: true });
@@ -206,7 +206,8 @@ describe("handleCommentsRequest", () => {
     const fetch = vi.fn(async (url?: string, init?: RequestInit) => {
       if (!url?.endsWith("/query")) return json({});
       const { filter } = JSON.parse(init!.body as string);
-      return json({ results: (under[filter.relation.contains] ?? []).map((id) => ({ id })) });
+      const asked = filter.or.flatMap((c: any) => under[c.relation.contains] ?? []);
+      return json({ results: asked.map((id: string) => ({ id })) });
     });
     vi.stubGlobal("fetch", fetch);
 
@@ -215,7 +216,24 @@ describe("handleCommentsRequest", () => {
 
     expect(result).toEqual({ status: 200, body: { id: "page-1" } });
     const archived = fetch.mock.calls.filter(([, init]) => init?.method === "PATCH").map(([url]) => url!.split("/").pop());
-    expect(archived).toEqual(["r1", "r2", "r3", "page-1"]);
+    expect(archived).toEqual(["r3", "r1", "r2", "page-1"]);
+  });
+
+  it("DELETE of a reply moves what answers it to the comment", async () => {
+    const fetch = vi.fn(async (url?: string, init?: RequestInit) => {
+      if (url?.endsWith("/query")) return json({ results: [{ id: "r2" }] });
+      return json(init?.method === "PATCH" ? {} : notionPage({ "Reactie op": { relation: [{ id: "root" }] } }));
+    });
+    vi.stubGlobal("fetch", fetch);
+    const token = await commentDeleteToken("r1", "key");
+    const result = await handleCommentsRequest({ method: "DELETE", body: { id: "r1", token } }, options);
+
+    expect(result.status).toBe(200);
+    const patched = fetch.mock.calls.filter(([, init]) => init?.method === "PATCH");
+    expect(patched.map(([url, init]) => [url!.split("/").pop(), JSON.parse(init!.body as string)])).toEqual([
+      ["r2", { properties: { "Reactie op": { relation: [{ id: "root" }] } } }],
+      ["r1", { archived: true }],
+    ]);
   });
 
   it("DELETE leaves the comment when a reply won't go, so it can be tried again", async () => {
@@ -228,7 +246,7 @@ describe("handleCommentsRequest", () => {
     const token = await commentDeleteToken("page-1", "key");
     const result = await handleCommentsRequest({ method: "DELETE", body: { id: "page-1", token } }, options);
     expect(result).toMatchObject({ status: 502, body: { code: "rate_limited" } });
-    expect(fetch.mock.calls.some(([url]) => url?.endsWith("/pages/page-1"))).toBe(false);
+    expect(fetch.mock.calls.some(([url, init]) => url?.endsWith("/page-1") && init?.method === "PATCH")).toBe(false);
   });
 
   it("DELETE archives in a database without replies, and stops when it can't tell", async () => {

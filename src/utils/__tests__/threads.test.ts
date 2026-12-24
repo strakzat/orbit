@@ -37,32 +37,24 @@ describe("visibleComments", () => {
   const list = [comment("a", { varianten: "Rol: x" }), reply("b", "a"), reply("c", "b"), comment("d")];
 
   it("hangs every reply on the comment itself, however deep its row is", () => {
-    const shown = visibleComments(list, { replies: true, deletedIds: none });
+    const shown = visibleComments(list, none);
     expect(shown.map((c) => c.parentId)).toEqual([undefined, "a", "a", undefined]);
   });
 
   it("puts a reply where its comment is, also when its row doesn't say", () => {
-    const [, hung] = visibleComments([comment("a", { annotationId: "x", pagina: "/p" }), reply("b", "a")], {
-      replies: true,
-      deletedIds: none,
-    });
+    const [, hung] = visibleComments([comment("a", { annotationId: "x", pagina: "/p" }), reply("b", "a")], none);
     expect(hung).toMatchObject({ annotationId: "x", pagina: "/p" });
   });
 
-  it("drops what hangs under something deleted", () => {
-    expect(ids(visibleComments(list, { replies: true, deletedIds: new Set(["a"]) }))).toEqual(["d"]);
-    expect(ids(visibleComments(list, { replies: true, deletedIds: new Set(["b"]) }))).toEqual(["a", "d"]);
-    expect(ids(visibleComments(list, { replies: true, deletedIds: new Set(["c"]) }))).toEqual(["a", "b", "d"]);
-  });
-
-  it("shows only comments without replies", () => {
-    expect(ids(visibleComments(list, { replies: false, deletedIds: none }))).toEqual(["a", "d"]);
-    expect(ids(visibleComments(list, { replies: false, deletedIds: new Set(["a"]) }))).toEqual(["d"]);
+  it("drops the replies to a deleted comment, and a deleted reply alone", () => {
+    expect(ids(visibleComments(list, new Set(["a"])))).toEqual(["d"]);
+    expect(ids(visibleComments(list, new Set(["b"])))).toEqual(["a", "c", "d"]);
+    expect(ids(visibleComments(list, new Set(["c"])))).toEqual(["a", "b", "d"]);
   });
 
   it("leaves out a reply to nothing, and survives two that answer each other", () => {
     const loop = [comment("a"), reply("b", "gone"), reply("c", "d"), reply("d", "c")];
-    expect(ids(visibleComments(loop, { replies: true, deletedIds: none }))).toEqual(["a"]);
+    expect(ids(visibleComments(loop, none))).toEqual(["a"]);
   });
 });
 

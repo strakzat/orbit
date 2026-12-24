@@ -448,6 +448,8 @@ export interface AnnotationContextValue {
   allComments: Comment[];
   /** The replies, on any comment. Empty unless `comments.replies` is on. */
   allReplies: Comment[];
+  /** How many replies go when this comment is deleted, also those `comments.replies: false` hides. */
+  replyCount: (commentId: string) => number;
   /** Replies the viewer has not read yet, not their own. Empty unless `comments.replies` is on. */
   unseenReplyIds: Set<string>;
   /** What was typed in a thread and not sent, by composer. Kept until the page is left. */

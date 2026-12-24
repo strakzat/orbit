@@ -177,7 +177,7 @@ export function useComments({
     // Oldest first, as a thread reads, from the context's newest-first list.
     if (touring) return inThread(known.reverse());
     // What the page's own list has and this one not yet: on its way, or just sent from here.
-    const fetchedNow = visibleComments(comments, { replies: withReplies, deletedIds: deletedCommentIds });
+    const fetchedNow = visibleComments(comments, deletedCommentIds).filter((c) => withReplies || !c.parentId);
     const fetched = new Set(fetchedNow.map((c) => c.id));
     // A comment deleted here leaves at once, not on the next poll.
     return inThread([...fetchedNow, ...known.filter((c) => !fetched.has(c.id))]);
