@@ -123,7 +123,10 @@ export function AnnotationProvider({
   // rather than on the rail, so the shortcut and the tour follow it too. Off leaves the other be.
   const setPanelOpen = useCallback((open: boolean) => {
     setPanelOpenState(open);
-    if (open) setInspectorActiveState(false);
+    if (!open) return;
+    setInspectorActiveState(false);
+    // One place to read: the thread on a pin closes. A pin clicked after this opens over the page again.
+    setActiveAnnotationId(null);
   }, []);
   const setInspectorActive = useCallback((active: boolean) => {
     setInspectorActiveState(active);
@@ -570,7 +573,7 @@ export function AnnotationProvider({
   const apiBase = commentsConfig?.apiBase;
   const project = commentsConfig?.project ?? "";
   const deleteComment = useCallback(
-    async (id: string) => {
+    async (id: string, onAccepted?: () => void) => {
       const token = ownTokens[id];
       if (!token) throw new Error("Not a comment of this viewer's");
       const res = await fetch(`${apiBase || window.location.origin}/api/comments`, {
@@ -579,7 +582,10 @@ export function AnnotationProvider({
         body: JSON.stringify({ project, id, token }),
       });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      onAccepted?.();
       setDeletedCommentIds((prev) => new Set(prev).add(id));
+      // A reply still on its way, or failed, has nothing to hang on any more.
+      setOutbox((prev) => prev.filter((c) => c.parentId !== id));
       forgetOwnComment(id);
       void refreshComments();
     },

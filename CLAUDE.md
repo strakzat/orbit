@@ -65,7 +65,6 @@ interface Comment {
   comment: string;         // Feedback tekst
   status: "Open" | "In behandeling" | "In review" | "Opgelost" | "Afgewezen";
   parentId?: string;       // Een reactie: het id van de comment waaronder hij hoort
-  deleted?: boolean;       // Verwijderd terwijl er reacties op staan: zijn plek blijft, zonder tekst en naam
   antwoord: string | null; // Admin reply
   aangemaakt: string;      // ISO date
   pagina?: string;         // Route waar feedback is geplaatst (window.location.pathname)
@@ -118,7 +117,7 @@ Bestands- en mapnamen zijn `kebab-case`, componentnamen `PascalCase` — `Annota
 src/
 ├── index.ts                          — Public exports
 ├── types.ts                          — Alle TypeScript types
-├── limits.ts                         — MAX_COMMENT_LENGTH en SUPPORT_EMAIL, zonder React: ook voor de server; DELETED_NAME
+├── limits.ts                         — MAX_COMMENT_LENGTH en SUPPORT_EMAIL, zonder React: ook voor de server
 ├── constants.ts                      — Defaults, type-iconen (géén kleuren)
 ├── version.ts                        — ORBIT_VERSION: door de build gezet uit package.json
 ├── labels.ts                         — LABELS per taal (nl, en), fill() voor {templates}, resolveLabels()
@@ -159,6 +158,7 @@ src/
 │   ├── comment-card.tsx               — Eén comment (thread én panel-lijst)
 │   ├── failure-text.tsx               — Waarom een comment niet verstuurd is, met ons adres als link
 │   ├── feedback-toasts.tsx            — De meldingen voor feedback die niet verstuurd is (Sonner)
+│   ├── confirm-dialog.tsx             — De vraag vóór verwijderen, als modale dialoog
 │   ├── comment-form.tsx               — De composer: één regel met verstuurknop, groeit met de tekst
 │   ├── component-chip.tsx             — Paarse chip: icoon + naam van een component
 │   ├── variants-chip.tsx              — "Varianten toegepast" op een comment, tooltip in document.body
@@ -191,7 +191,7 @@ src/
     ├── route-matching.ts              — Route matching, breadcrumb en navigatie
     ├── changelog.ts                   — CHANGELOG.md naar data, versies vergelijken, inline markdown
     ├── variants.ts                    — Groepen, standaardwaarden, beschrijving en link-serialisatie van varianten
-    ├── threads.ts                     — Een thread als één lijst, wat er van een verwijderde comment blijft, isOpen()
+    ├── threads.ts                     — Een thread als één lijst, wat er met een verwijderde comment verdwijnt, isOpen()
     ├── post-comment.ts                — De POST van een comment of reactie, met timeout
     ├── send-failure.ts                — Waarom een comment niet verstuurd is, en de zin voor de kijker
     ├── screenshot.ts                  — De screenshot bij feedback: vastleggen, bijsnijden, element omlijnen
@@ -215,7 +215,7 @@ Hover en klik geven hetzelfde antwoord (`utils/pick-element.ts`): wat oplicht, k
 
 **De knop zegt hoe je stopt.** Zolang de inspector aanstaat, groeit er rechts in Feedback plaatsen een × bij, met de tooltip "Stoppen (C of Esc)". `.orbit-rail__close` is altijd gerenderd: z'n kolom gaat van `minmax(0, 0fr)` naar `minmax(0, 1fr)`, zodat de knop vloeiend breder wordt in plaats van te springen, en de × draait erin (`opacity`, `transform`), 200 ms `--orbit-ease`. Dicht is hij precies zo breed als zonder ×.
 
-**Feedback plaatsen en het paneel sluiten elkaar uit.** `setInspectorActive(true)` sluit het paneel, `setPanelOpen(true)` stopt de inspector, ook met een half getypte ballon open. Dat staat in de provider, niet op de rail, zodat het ook geldt voor `C` en de rondleiding; `openThreadOnPage()` stopt de inspector ook. Uitzetten raakt het andere niet. Stond de focus in het paneel, dan zet `C` hem op Feedback plaatsen.
+**Feedback plaatsen en het paneel sluiten elkaar uit.** `setInspectorActive(true)` sluit het paneel, `setPanelOpen(true)` stopt de inspector, ook met een half getypte ballon open. `setPanelOpen(true)` sluit ook de thread die op een pin openstaat: één plek om te lezen. Een pin aanklikken met het paneel open opent z'n thread wel. Dat staat in de provider, niet op de rail, zodat het ook geldt voor `C` en de rondleiding; `openThreadOnPage()` stopt de inspector ook. Uitzetten raakt het andere niet. Stond de focus in het paneel, dan zet `C` hem op Feedback plaatsen.
 
 **Tijdens het kiezen geen andere markers.** Zolang de inspector aanstaat, tonen `AnnotationMarker`, `AutoAnnotationMarkers` en `FeedbackMarkers` niets, ook als de pins aanstaan: de spotlight gaat over het ene element waar de feedback op komt. Enter is genoeg: ballon én inspector sluiten meteen, pin en teller staan er meteen, en de status-regio meldt "Feedback geplaatst.". Screenshot en POST lopen erachter (`sendComment` in `useComments`, `sendFeedback()` op de context), want op productie duurt dat seconden en daarop wachten maakte de modus traag. Tot de API hem heeft staat de comment in een `outbox` in de provider, gemengd in `allComments` met `delivery` (`sending`, `sent`, `failed`), en in z'n thread; verstuurd blijft hij daar tot de lijst hem heeft, of hooguit een minuut. Mislukt het, dan is de ballon al weg, dus komt er een melding (`FeedbackToasts`). Zolang er iets niet verstuurd is, vraagt de browser of je de pagina wilt verlaten.
 
@@ -266,7 +266,7 @@ Opt-in met `comments.replies`. We zeggen "comment" en "reactie". Uit blijft alle
 - **Onthouden.** Wat getypt en niet verstuurd is, blijft per thread in de provider (`getDraft`, `setDraft`, `draftKey` op `CommentForm`) tot de pagina weggaat. Niet in de tour.
 - **Oud `Antwoord`** is de eerste reactie, van Strakzat (`labels.replyAnswerAuthor`), zonder tijd, want die weet Notion niet.
 - **Ongelezen.** `unseenReplyIds` geeft de feedbackpin een witte stip, en de kaart in het paneel een stip bij "2 reacties". Alleen reacties, niet nieuwe comments: anders stond bij een nieuwe kijker overal een stip. Opgeloste feedback met een ongelezen reactie heeft weer een pin en een kaart, wat de filters ook zeggen: "het gebeurt nog steeds" mag niet uit beeld landen.
-- **Verwijderen met reacties eronder.** De server vraagt eerst of er reacties zijn. Zo ja, dan maakt hij de rij leeg (tekst, naam, `Antwoord`, screenshot) en heet hij `Comment verwijderd` (`DELETED_NAME`); de `Status` blijft, want het gesprek kan nog open zijn. In de thread staat dan "Comment verwijderd" met de reacties eronder; verdwijnt de laatste reactie, dan verdwijnt die plek ook, met de thread: de focus gaat dan naar de knop op de rail, of in het paneel naar de tab. `announce()` op de context meldt het, want de thread is er niet meer.
+- **Verwijderen neemt de hele thread mee,** ook de reacties van anderen: een gesprek zonder begin leest niemand. Met reacties heet het Thread verwijderen, en de vraag zegt hoeveel er meegaan (`deleteReplies` op `CommentCard`); één reactie weghalen is Reactie verwijderen. De server archiveert eerst de reacties en dan pas de comment (`repliesUnder()`): stopt het halverwege, dan staat de comment er nog om het opnieuw te proberen. Is de thread weg, dan gaat de focus naar de knop op de rail, of in het paneel naar de tab. `announce()` op de context meldt het, want de thread is er niet meer.
 - **Automatisering.** Een reactie heeft geen status, dus `queryOpen()` ziet hem nooit als punt. Elk punt krijgt z'n gesprek als `reacties`. De CLI filtert nooit op `Reactie op`: Notion weigert een filter op een kolom die er niet is.
 
 ## API endpoints (verwacht door consuming project)
@@ -278,7 +278,7 @@ POST {apiBase}/api/comments  body: { project, annotationId, auteur, comment, pag
 DELETE {apiBase}/api/comments  body: { project, id, token }                                     → { id }
 ```
 
-**Je eigen comment verwijderen.** De POST geeft een `deleteToken` terug: een HMAC van het page-id (`commentDeleteToken()`, met `ORBIT_SECRET` of anders de Notion-key), dus de server bewaart niets. De browser die schreef bewaart hem (`useOwnComments()`, `@strakzat/orbit:own`, per project); `isOwnComment`, `rememberOwnComment`, `deleteComment` en `deletedCommentIds` staan op de context. Alleen in een thread (`CommentThread`), niet in de lijst van het paneel: een prullenbak in de kop, zichtbaar bij hover of focus (altijd zonder hover), die eerst in de kaart vraagt (Annuleren krijgt de focus, Escape annuleert zonder de thread te sluiten). Verwijderd verdwijnt hij meteen overal (`deletedCommentIds` filtert de lijsten tot de API hem niet meer geeft), de focus blijft in de thread en de status-regio zegt "Comment verwijderd.". DELETE archiveert de Notion-page (30 dagen in de prullenbak), of maakt hem leeg als er reacties op staan. Niet op naam: een naam typt iedereen.
+**Je eigen comment verwijderen.** De POST geeft een `deleteToken` terug: een HMAC van het page-id (`commentDeleteToken()`, met `ORBIT_SECRET` of anders de Notion-key), dus de server bewaart niets. De browser die schreef bewaart hem (`useOwnComments()`, `@strakzat/orbit:own`, per project); `isOwnComment`, `rememberOwnComment`, `deleteComment` en `deletedCommentIds` staan op de context. Alleen in een thread (`CommentThread`), niet in de lijst van het paneel: een prullenbak in de kop, zichtbaar bij hover of focus (altijd zonder hover), die eerst vraagt in een dialoog midden in het venster (`ConfirmDialog`, een native `<dialog>` met `showModal()`, dus alles erachter is inert; Annuleren krijgt de focus; Escape, × en een klik ernaast annuleren zonder de thread te sluiten). `deleteComment(id, onAccepted)` sluit de dialoog vlak voor de comment verdwijnt, want achter een open dialoog kan niets de focus krijgen. Verwijderd verdwijnt hij meteen overal (`deletedCommentIds` filtert de lijsten tot de API hem niet meer geeft), de focus blijft in de thread en de status-regio zegt "Comment verwijderd.". DELETE archiveert de Notion-page met de reacties erop (30 dagen in de prullenbak). Niet op naam: een naam typt iedereen.
 
 Als `apiBase` leeg is, wordt `window.location.origin` gebruikt.
 
@@ -448,7 +448,7 @@ Overschrijf ze op `:root` of op een ancestor. Hernoemen is breaking, dus dat geb
 | Popover | `POPOVER_MAX_HEIGHT` in `marker-geometry.ts`; `popover-position.ts` klemt dat af op de ruimte die er werkelijk is |
 | Focus | `--orbit-outline-focus-ring` |
 | Brand | `--orbit-brand` en de afgeleiden `--orbit-bg-brand-solid`, `-solid_hover`, `--orbit-bg-brand-primary`, `--orbit-border-brand`, `--orbit-text-brand-secondary`, `--orbit-text-primary_on-brand` |
-| Status | `--orbit-bg-{error,warning,success}-primary`, `--orbit-border-{…}`, `--orbit-text-{…}-primary` |
+| Status | `--orbit-bg-{error,warning,success}-primary`, `--orbit-border-{…}`, `--orbit-text-{…}-primary`; `--orbit-bg-error-solid`, `-solid_hover` en `--orbit-text-on-error-solid` voor de knop die verwijdert |
 | Feedback | `--orbit-bg-feedback`, `--orbit-border-feedback`, `--orbit-text-feedback`, `--orbit-bg-feedback-solid` |
 | Overlay | `--orbit-overlay-fill`, `-fill-strong`, `--orbit-overlay-ring` |
 | Spotlight | `--orbit-scrim`, `--orbit-spotlight-ring`, `--orbit-spotlight-glow`, `--orbit-spotlight-edge`, `--orbit-spotlight-tag`, `-tag-text` |

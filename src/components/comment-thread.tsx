@@ -7,21 +7,29 @@ import type { Comment } from "../types";
 
 /** A comment or a reply in a thread, with its bin if the viewer wrote it. */
 export function ThreadComment({ comment, onDeleted }: { comment: Comment; onDeleted?: () => void }) {
-  const { labels, isOwnComment, deleteComment, discardComment, announce } = useAnnotationsSafe();
+  const { labels, commentsConfig, allReplies, isOwnComment, deleteComment, discardComment, announce } =
+    useAnnotationsSafe();
   const failed = comment.delivery === "failed";
+  // Its replies go with it, an old `Antwoord` among them.
+  const replies = commentsConfig?.replies
+    ? allReplies.filter((c) => c.parentId === comment.id).length + (comment.antwoord ? 1 : 0)
+    : 0;
 
   return React.createElement(CommentCard, {
     comment,
+    deleteReplies: replies,
     onDelete:
-      comment.deleted || !(failed || isOwnComment(comment.id))
-        ? undefined
-        : async () => {
+      failed || isOwnComment(comment.id)
+        ? async (closeDialog: () => void) => {
             // Never sent, so nothing to ask the API: it only leaves this page.
-            if (failed) discardComment(comment.id);
-            else await deleteComment(comment.id);
-            announce(labels.commentDeleted);
+            if (failed) {
+              closeDialog();
+              discardComment(comment.id);
+            } else await deleteComment(comment.id, closeDialog);
+            announce(comment.parentId ? labels.replyDeleted : replies ? labels.threadDeleted : labels.commentDeleted);
             onDeleted?.();
-          },
+          }
+        : undefined,
   });
 }
 

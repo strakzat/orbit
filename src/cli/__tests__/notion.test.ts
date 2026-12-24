@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DELETED_NAME } from "../../limits";
 import { queryOpen } from "../notion";
 
 const text = (value: string) => ({ rich_text: value ? [{ plain_text: value }] : [] });
@@ -42,8 +41,8 @@ describe("queryOpen", () => {
     expect(fetch.mock.calls.map(([, init]) => init.body).join()).not.toContain("Reactie op");
   });
 
-  it("skips a comment its writer deleted, and asks for no replies without comments", async () => {
-    const fetch = notion([row("a", "", { Naam: { title: [{ plain_text: DELETED_NAME }] } })]);
+  it("asks for no replies without comments", async () => {
+    const fetch = notion([]);
     expect(await queryOpen("proj")).toEqual([]);
     expect(fetch).toHaveBeenCalledTimes(1);
   });

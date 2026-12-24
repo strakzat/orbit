@@ -10,16 +10,14 @@ export const answerId = (commentId: string) => `${commentId}+antwoord`;
 
 /**
  * What there is to show, every reply directly under the comment it is about: a row in Notion can
- * answer another reply, but here a thread is one list. A deleted comment goes, unless someone
- * replied to it: then its place stays as `deleted`, without its text or name. A deleted reply always
- * goes, and so does one whose comment isn't there. Without `replies` there are only comments.
+ * answer another reply, but here a thread is one list. What hangs under something deleted goes with
+ * it, and so does a reply whose comment isn't there. Without `replies` there are only comments.
  */
 export function visibleComments(
   comments: readonly Comment[],
   { replies, deletedIds }: { replies: boolean; deletedIds: ReadonlySet<string> }
 ): Comment[] {
-  const byId = new Map(comments.map((c) => [c.id, c]));
-  const isDeleted = (c: Comment) => !!c.deleted || deletedIds.has(c.id);
+  const byId = new Map(comments.filter((c) => !deletedIds.has(c.id)).map((c) => [c.id, c]));
   const rootOf = (reply: Comment): Comment | undefined => {
     // Two rows in Notion can answer each other: then there is no comment to end at.
     const passed = new Set<string>();
@@ -32,29 +30,22 @@ export function visibleComments(
     return at;
   };
 
-  const flat: Comment[] = [];
-  const answered = new Set<string>();
-  for (const c of comments) {
+  const shown: Comment[] = [];
+  for (const c of byId.values()) {
     if (!c.parentId) {
-      flat.push(c);
+      shown.push(c);
       continue;
     }
-    const root = replies && !isDeleted(c) ? rootOf(c) : undefined;
+    const root = replies ? rootOf(c) : undefined;
     if (!root) continue;
-    answered.add(root.id);
     // It is where its comment is, also when a row made in Notion doesn't say so.
-    flat.push(
+    shown.push(
       c.parentId === root.id && c.annotationId === root.annotationId
         ? c
         : { ...c, parentId: root.id, annotationId: root.annotationId, pagina: root.pagina, component: root.component }
     );
   }
-
-  return flat
-    .filter((c) => !isDeleted(c) || answered.has(c.id))
-    .map((c) =>
-      isDeleted(c) ? { ...c, deleted: true, auteur: "", comment: "", antwoord: null, varianten: undefined } : c
-    );
+  return shown;
 }
 
 /**

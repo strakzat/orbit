@@ -58,7 +58,7 @@ export function useSeen(
     const unseenReplies = new Set<string>();
     if (!seen) return { unseen, unseenReplies };
     for (const comment of comments) {
-      if (!comment.annotationId || comment.deleted || comment.delivery) continue;
+      if (!comment.annotationId || comment.delivery) continue;
       if (seen[comment.annotationId]?.includes(keyOf(comment))) continue;
       const own = comment.id in ownIds || (!!viewerName && comment.auteur === viewerName);
       if (!own) unseen.add(comment.annotationId);

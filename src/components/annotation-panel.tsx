@@ -481,9 +481,7 @@ export function AnnotationPanel() {
             isActive:
               activeAnnotationId !== null &&
               (c.annotationId === activeAnnotationId || threadIdOf(c) === activeAnnotationId),
-            activateLabel: c.deleted
-              ? labels.commentDeletedPlace
-              : c.label
+            activateLabel: c.label
               ? fill(labels.feedbackFromOn, { name: c.auteur, label: c.label })
               : fill(labels.feedbackFrom, { name: c.auteur }),
             // Same model as an annotation card: the thread is the panel's next page.

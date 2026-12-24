@@ -201,36 +201,34 @@ describe("handleCommentsRequest", () => {
     expect(sent(fetch, 1)).toEqual({ archived: true });
   });
 
-  it("DELETE empties a comment with replies, screenshot included, and keeps the row", async () => {
-    const fetch = vi.fn(async (url?: string, _init?: RequestInit) =>
-      json(
-        url?.endsWith("/query")
-          ? { results: [notionPage({})] }
-          : url?.includes("/children")
-            ? { results: [{ id: "shot", type: "image" }, { id: "note", type: "paragraph" }] }
-            : {}
-      )
-    );
+  it("DELETE takes the whole thread, the replies first and the comment last", async () => {
+    const under: Record<string, string[]> = { "page-1": ["r1", "r2"], r1: ["r3"] };
+    const fetch = vi.fn(async (url?: string, init?: RequestInit) => {
+      if (!url?.endsWith("/query")) return json({});
+      const { filter } = JSON.parse(init!.body as string);
+      return json({ results: (under[filter.relation.contains] ?? []).map((id) => ({ id })) });
+    });
     vi.stubGlobal("fetch", fetch);
 
     const token = await commentDeleteToken("page-1", "key");
     const result = await handleCommentsRequest({ method: "DELETE", body: { id: "page-1", token } }, options);
 
     expect(result).toEqual({ status: 200, body: { id: "page-1" } });
-    const { archived, properties } = sent(fetch, 1);
-    expect(archived).toBeUndefined();
-    expect(properties.Comment).toEqual({ rich_text: [] });
-    expect(properties.Auteur).toEqual({ rich_text: [] });
-    // Its status is ours, not the writer's: the conversation can still be open.
-    expect(properties).not.toHaveProperty("Status");
-    const deleted = fetch.mock.calls.filter(([, init]) => init?.method === "DELETE").map(([url]) => url);
-    expect(deleted).toEqual(["https://api.notion.com/v1/blocks/shot"]);
+    const archived = fetch.mock.calls.filter(([, init]) => init?.method === "PATCH").map(([url]) => url!.split("/").pop());
+    expect(archived).toEqual(["r1", "r2", "r3", "page-1"]);
+  });
 
-    const page = notionPage({
-      Naam: { title: [{ plain_text: properties.Naam.title[0].text.content }] },
-      Comment: { rich_text: [] },
+  it("DELETE leaves the comment when a reply won't go, so it can be tried again", async () => {
+    const fetch = vi.fn(async (url?: string, init?: RequestInit) => {
+      if (url?.endsWith("/r1")) return json({ message: "Slow down", code: "rate_limited" }, 429);
+      const asksRoot = url?.endsWith("/query") && String(init?.body).includes("page-1");
+      return json({ results: asksRoot ? [{ id: "r1" }] : [] });
     });
-    expect(parseNotionComment(page).deleted).toBe(true);
+    vi.stubGlobal("fetch", fetch);
+    const token = await commentDeleteToken("page-1", "key");
+    const result = await handleCommentsRequest({ method: "DELETE", body: { id: "page-1", token } }, options);
+    expect(result).toMatchObject({ status: 502, body: { code: "rate_limited" } });
+    expect(fetch.mock.calls.some(([url]) => url?.endsWith("/pages/page-1"))).toBe(false);
   });
 
   it("DELETE archives in a database without replies, and stops when it can't tell", async () => {

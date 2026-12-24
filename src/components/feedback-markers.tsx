@@ -210,7 +210,6 @@ export function FeedbackMarkers() {
       if (el && threadId !== activeAnnotationId && outOfArea(el.getBoundingClientRect(), area)) continue;
       // The thread's first comment, whatever order the API gave them in.
       const first = comments
-        .filter((c) => !c.deleted)
         .reduce<Comment | null>((a, b) => (a && a.aangemaakt <= b.aangemaakt ? a : b), null);
 
       const index = el ? onElement.get(el) ?? 0 : 0;

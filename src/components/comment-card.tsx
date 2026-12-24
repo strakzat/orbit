@@ -1,10 +1,12 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useAnnotationsSafe } from "../context/use-annotations-safe";
 import { cx } from "../utils/cx";
 import { avatarColor, initials, relativeTime } from "../utils/format";
 import { fill } from "../labels";
 import { isComponentWide } from "../utils/route-matching";
 import { canRetry } from "../utils/send-failure";
+import { ConfirmDialog } from "./confirm-dialog";
 import { FailureText } from "./failure-text";
 import { StatusPill } from "./status-pill";
 import { TrashIcon } from "../icons";
@@ -29,7 +31,9 @@ export interface CommentCardProps {
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
   /** The viewer's own comment, in a thread: it can be deleted, after a question. */
-  onDelete?: () => Promise<void>;
+  onDelete?: (closeDialog: () => void) => Promise<void>;
+  /** How many replies go with it, which makes it a thread to delete. */
+  deleteReplies?: number;
   /** In the panel's list: how many replies there are, and whether the viewer has one to read. */
   replies?: { count: number; unseen: boolean };
 }
@@ -49,16 +53,15 @@ export function CommentCard({
   onMouseEnter,
   onMouseLeave,
   onDelete,
+  deleteReplies = 0,
   replies,
 }: CommentCardProps) {
   const { labels, retryComment, commentsConfig } = useAnnotationsSafe();
-  // Deleting asks first, in the card: Annuleren, or Verwijderen.
+  // Deleting asks first, in a dialog.
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
   const trashRef = useRef<HTMLButtonElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  const askedRef = useRef(false);
   // A whole component is on many pages: the one it was written on says little.
   const pagina = hidePages || isComponentWide(comment) ? undefined : comment.pagina;
   // What sets this comment apart: the variants on their default say nothing. Written without ids,
@@ -66,23 +69,31 @@ export function CommentCard({
   const variantLines = parseVariantLines(comment.varianten);
   const changedVariants = variantLines.filter((line) => line.changed);
   const onlyText = !variantLines.some((line) => line.id);
-  useEffect(() => {
-    // The question takes the focus, on the safe answer; dismissed, the focus goes back to the bin.
-    if (confirming) cancelRef.current?.focus();
-    else if (askedRef.current) trashRef.current?.focus();
-    askedRef.current = confirming;
-  }, [confirming]);
+  const words = comment.parentId
+    ? { action: labels.replyDelete, title: labels.replyDeleteConfirm, body: labels.commentDeleteBody }
+    : deleteReplies > 0
+      ? {
+          action: labels.threadDelete,
+          title: labels.threadDeleteConfirm,
+          body: deleteReplies === 1 ? labels.threadDeleteBodyOne : fill(labels.threadDeleteBody, { count: deleteReplies }),
+        }
+      : { action: labels.commentDelete, title: labels.commentDeleteConfirm, body: labels.commentDeleteBody };
 
-  const cancel = () => {
-    setConfirming(false);
-    setDeleteFailed(false);
+  // Gone from the page before the focus moves: behind an open dialog nothing can take it.
+  const close = () => {
+    flushSync(() => {
+      setConfirming(false);
+      setDeleting(false);
+      setDeleteFailed(false);
+    });
+    trashRef.current?.focus();
   };
   const confirmDelete = async () => {
     if (!onDelete || deleting) return;
     setDeleting(true);
     setDeleteFailed(false);
     try {
-      await onDelete();
+      await onDelete(close);
     } catch {
       setDeleteFailed(true);
       setDeleting(false);
@@ -95,8 +106,7 @@ export function CommentCard({
         "orbit-comment",
         onSelect && "orbit-comment--clickable",
         isActive && "orbit-comment--active",
-        comment.parentId && "orbit-comment--reply",
-        comment.deleted && "orbit-comment--deleted"
+        comment.parentId && "orbit-comment--reply"
       ),
       onMouseEnter,
       onMouseLeave,
@@ -129,7 +139,7 @@ export function CommentCard({
     React.createElement(
       "span",
       { className: "orbit-avatar", "data-orbit-avatar": avatarColor(comment.auteur), "aria-hidden": true },
-      comment.deleted ? React.createElement(TrashIcon, { size: 12 }) : initials(comment.auteur)
+      initials(comment.auteur)
     ),
 
     React.createElement(
@@ -142,7 +152,7 @@ export function CommentCard({
         React.createElement(
           "span",
           { className: "orbit-comment__author" },
-          comment.deleted ? labels.commentDeletedPlace : comment.auteur
+          comment.auteur
         ),
         React.createElement(
           "span",
@@ -163,15 +173,15 @@ export function CommentCard({
               type: "button",
               className: cx("orbit-icon-button", "orbit-comment__delete", confirming && "orbit-comment__delete--open"),
               onClick: () => setConfirming(true),
-              "aria-label": labels.commentDelete,
-              "aria-expanded": confirming,
-              title: labels.commentDelete,
+              "aria-label": words.action,
+              "aria-haspopup": "dialog",
+              title: words.action,
             },
             React.createElement(TrashIcon, { size: 14 })
           )
       ),
 
-      !comment.deleted && React.createElement("div", { className: "orbit-comment__text" }, comment.comment),
+      React.createElement("div", { className: "orbit-comment__text" }, comment.comment),
 
       // In a component's thread the head says which component: each comment says which instance.
       isComponentWide(comment) && !showLabel
@@ -196,7 +206,7 @@ export function CommentCard({
           "button",
           {
             type: "button",
-            className: "orbit-comment__confirm-button orbit-comment__retry",
+            className: "orbit-comment__button orbit-comment__retry",
             onClick: () => retryComment(comment.id),
           },
           labels.commentRetry
@@ -240,41 +250,17 @@ export function CommentCard({
           )
         : null,
 
-      // Deleted with replies under it, the card stays, and the question has been answered.
       confirming &&
-        !comment.deleted &&
-        React.createElement(
-          "div",
-          {
-            className: "orbit-comment__confirm",
-            role: "group",
-            "aria-label": labels.commentDeleteConfirm,
-            // Escape answers the question, rather than closing the thread around it.
-            onKeyDown: (e: React.KeyboardEvent) => {
-              if (e.key !== "Escape") return;
-              e.stopPropagation();
-              cancel();
-            },
-          },
-          React.createElement("span", { className: "orbit-comment__confirm-text" }, labels.commentDeleteConfirm),
-          React.createElement(
-            "button",
-            { ref: cancelRef, type: "button", className: "orbit-comment__confirm-button", onClick: cancel },
-            labels.commentDeleteCancel
-          ),
-          React.createElement(
-            "button",
-            {
-              type: "button",
-              className: "orbit-comment__confirm-button orbit-comment__confirm-button--danger",
-              onClick: confirmDelete,
-              disabled: deleting,
-            },
-            labels.commentDeleteSubmit
-          ),
-          deleteFailed &&
-            React.createElement("p", { className: "orbit-error orbit-comment__confirm-error", role: "alert" }, labels.commentDeleteError)
-        ),
+        React.createElement(ConfirmDialog, {
+          title: words.title,
+          body: words.body,
+          confirmLabel: labels.commentDeleteSubmit,
+          cancelLabel: labels.commentDeleteCancel,
+          busy: deleting,
+          error: deleteFailed ? labels.commentDeleteError : undefined,
+          onConfirm: confirmDelete,
+          onCancel: close,
+        })
     )
   );
 }

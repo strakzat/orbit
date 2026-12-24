@@ -3,7 +3,7 @@
  * Import from "@strakzat/orbit/server"
  */
 
-import { DELETED_NAME, MAX_COMMENT_LENGTH } from "./limits";
+import { MAX_COMMENT_LENGTH } from "./limits";
 import type { Comment } from "./types";
 
 export { parseChangelog, sectionEntries } from "./utils/changelog";
@@ -235,8 +235,8 @@ function sameToken(a: string, b: string): boolean {
 /**
  * The comments API, framework-free: GET lists the project's comments (one element's with
  * `?annotationId=`), POST creates one with every field Orbit sends, DELETE moves one to Notion's
- * trash for whoever wrote it, or empties it when there are replies to it. `createCommentsHandler` wraps it for Node; call this directly from
- * a runtime with its own request shape.
+ * trash for whoever wrote it, with every reply to it. `createCommentsHandler` wraps it for Node; call
+ * this directly from a runtime with its own request shape.
  */
 export async function handleCommentsRequest(
   request: CommentsApiRequest,
@@ -346,70 +346,68 @@ export async function handleCommentsRequest(
     if (!sameToken(token, await commentDeleteToken(id, secret!))) {
       return { status: 403, body: { error: "Only the writer of a comment can delete it" } };
     }
-    // With replies under it, it keeps its place, so they keep theirs.
-    const replies = await fetch(`${NOTION_BASE}/databases/${databaseId}/query`, {
-      method: "POST",
-      headers,
-      body: JSON.stringify({ filter: { property: REPLY_COLUMN, relation: { contains: id } }, page_size: 1 }),
-    });
-    const found: any = await replies.json().catch(() => ({}));
-    // A database without the column has no replies. Any other failure is not an answer.
-    if (!replies.ok && !String(found.message).includes(REPLY_COLUMN)) {
-      return { status: 502, body: { error: found.message ?? `Notion ${replies.status}`, code: found.code } };
+    // Its whole thread goes. The replies first: stopped halfway, the comment is still there to try again.
+    const thread = await repliesUnder(id, databaseId, headers);
+    if ("error" in thread) return thread.error;
+    // A few at a time: Notion takes about three requests a second.
+    for (let start = 0; start < thread.ids.length; start += 3) {
+      const results = await Promise.all(thread.ids.slice(start, start + 3).map((reply) => archive(reply, headers)));
+      const failed = results.find((result) => result !== null);
+      if (failed) return failed;
     }
-    if (replies.ok && found.results?.length) return emptyComment(id, headers);
-    // Archived, as Notion's own delete does: still in the database's trash, for 30 days.
-    const response = await fetch(`${NOTION_BASE}/pages/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify({ archived: true }),
-    });
-    if (!response.ok) {
-      const error: any = await response.json().catch(() => ({}));
-      return { status: 502, body: { error: error.message ?? `Notion ${response.status}` } };
-    }
-    return { status: 200, body: { id } };
+    return (await archive(id, headers)) ?? { status: 200, body: { id } };
   }
 
   return { status: 405, body: { error: "Method not allowed" }, headers: { Allow: "GET, POST, DELETE" } };
 }
 
-/**
- * Deletes a comment that has replies: its text, name and screenshot go, the row stays for the
- * replies to hang on, and `parseNotionComment` gives it as `deleted`.
- */
-async function emptyComment(id: string, headers: Record<string, string>): Promise<CommentsApiResponse> {
-  const page = encodeURIComponent(id);
-  const response = await fetch(`${NOTION_BASE}/pages/${page}`, {
+const notionError = (error: any, status: number): CommentsApiResponse => ({
+  status: 502,
+  body: { error: error.message ?? `Notion ${status}`, code: error.code },
+});
+
+/** To Notion's trash, as its own delete does: there for 30 days. Null when it worked. */
+async function archive(id: string, headers: Record<string, string>): Promise<CommentsApiResponse | null> {
+  const response = await fetch(`${NOTION_BASE}/pages/${encodeURIComponent(id)}`, {
     method: "PATCH",
     headers,
-    body: JSON.stringify({
-      properties: {
-        Naam: { title: textObjects(DELETED_NAME) },
-        Auteur: { rich_text: [] },
-        Comment: { rich_text: [] },
-        Antwoord: { rich_text: [] },
-      },
-    }),
+    body: JSON.stringify({ archived: true }),
   });
-  if (!response.ok) {
-    const error: any = await response.json().catch(() => ({}));
-    return { status: 502, body: { error: error.message ?? `Notion ${response.status}` } };
+  return response.ok ? null : notionError(await response.json().catch(() => ({})), response.status);
+}
+
+/** Every reply under a comment, also one that answers another reply: a row made in Notion can. */
+async function repliesUnder(
+  id: string,
+  databaseId: string,
+  headers: Record<string, string>
+): Promise<{ ids: string[] } | { error: CommentsApiResponse }> {
+  const found = new Set([id]);
+  // A set takes what is added while it is walked, so this ends at the last reply without one.
+  for (const parent of found) {
+    let cursor: string | undefined;
+    do {
+      const response = await fetch(`${NOTION_BASE}/databases/${databaseId}/query`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          filter: { property: REPLY_COLUMN, relation: { contains: parent } },
+          page_size: 100,
+          ...(cursor ? { start_cursor: cursor } : {}),
+        }),
+      });
+      const data: any = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        // A database without the column has no replies. Any other failure is not an answer.
+        if (String(data.message).includes(REPLY_COLUMN)) return { ids: [] };
+        return { error: notionError(data, response.status) };
+      }
+      for (const page of data.results ?? []) found.add(page.id);
+      cursor = data.has_more ? data.next_cursor : undefined;
+    } while (cursor);
   }
-  // The comment is gone for everyone by now: a screenshot that won't go is only worth a warning.
-  try {
-    const list = await fetch(`${NOTION_BASE}/blocks/${page}/children?page_size=100`, { headers });
-    const blocks: any = await list.json();
-    if (!list.ok) throw new Error(blocks.message);
-    for (const block of blocks.results ?? []) {
-      if (block.type !== "image") continue;
-      const gone = await fetch(`${NOTION_BASE}/blocks/${block.id}`, { method: "DELETE", headers });
-      if (!gone.ok) throw new Error(`Notion ${gone.status}`);
-    }
-  } catch (err) {
-    console.warn("[@strakzat/orbit] De screenshot van een verwijderde comment staat nog in Notion:", err);
-  }
-  return { status: 200, body: { id } };
+  found.delete(id);
+  return { ids: [...found] };
 }
 
 /**
@@ -418,8 +416,7 @@ async function emptyComment(id: string, headers: Record<string, string>): Promis
  */
 export function isLostReply(page: any): boolean {
   const { Status, Naam, [REPLY_COLUMN]: parent } = page.properties;
-  const name = getPlainText(Naam);
-  return !Status?.select && !parent?.relation?.length && (name.startsWith(REPLY_MARK) || name === DELETED_NAME);
+  return !Status?.select && !parent?.relation?.length && getPlainText(Naam).startsWith(REPLY_MARK);
 }
 
 type NodeRequest = import("http").IncomingMessage & { body?: unknown; query?: Record<string, unknown> };
@@ -459,14 +456,12 @@ async function readBody(req: NodeRequest): Promise<unknown> {
  * Use this in your GET /api/comments handler.
  */
 export function parseNotionComment(page: any): Comment {
-  const comment = getPlainText(page.properties["Comment"]);
   return {
     id: page.id,
     parentId: page.properties[REPLY_COLUMN]?.relation?.[0]?.id,
-    deleted: (!comment && getPlainText(page.properties["Naam"]) === DELETED_NAME) || undefined,
     annotationId: getPlainText(page.properties["Annotatie ID"]),
     auteur: getPlainText(page.properties["Auteur"]),
-    comment,
+    comment: getPlainText(page.properties["Comment"]),
     label: getPlainText(page.properties["Label"]),
     status: page.properties["Status"]?.select?.name ?? "Open",
     aangemaakt: page.properties["Aangemaakt"]?.created_time ?? page.created_time,

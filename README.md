@@ -526,7 +526,7 @@ says whether it is there).
   `parentId`, always the comment's id: a row in Notion that answers a reply shows in the same list.
 - A handler of your own passes `parentId` on to `buildNotionCommentProperties`. `createCommentsHandler`
   already does.
-- Deleting a comment with replies empties the row instead of archiving it, so the replies stay.
+- Deleting a comment moves every reply to it to Notion's trash too, whoever wrote them.
 
 ### The screenshot with each comment
 

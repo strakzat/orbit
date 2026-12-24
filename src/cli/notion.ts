@@ -1,5 +1,4 @@
 import type { CommentStatus, FeedbackItem, Reactie } from "./types";
-import { DELETED_NAME } from "../limits";
 import { requireEnv, sleep } from "./util";
 
 const NOTION_VERSION = "2022-06-28";
@@ -128,11 +127,7 @@ export async function queryOpen(
   const pages = await queryPages(project, {
     or: statuses.map((s) => ({ property: PROPS.status, select: { equals: s } })),
   });
-  // Deleted by its writer, and only still there for the replies: nothing to pick up.
-  const isDeleted = (page: any) =>
-    !richText(page.properties?.[PROPS.comment]) &&
-    (page.properties?.[PROPS.naam]?.title ?? []).map((t: any) => t.plain_text).join("") === DELETED_NAME;
-  const items = pages.filter((page) => !isDeleted(page)).map((page) => pageToItem(page, project));
+  const items = pages.map((page) => pageToItem(page, project));
   if (items.length === 0) return items;
 
   // On the missing status rather than on `Reactie op`: Notion refuses a filter on a column that

@@ -7,7 +7,6 @@ interface MockComment {
   comment: string;
   status: "Open" | "In behandeling" | "In review" | "Opgelost" | "Afgewezen";
   parentId?: string;
-  deleted?: boolean;
   antwoord: string | null;
   aangemaakt: string;
   pagina: string;
@@ -267,12 +266,10 @@ export function mockCommentsApi(): Plugin {
               res.end(JSON.stringify({ error: "Only the writer of a comment can delete it" }));
               return;
             }
-            // As the real API: with replies to it, it keeps its place without its text.
-            if (comments.some((c) => c.parentId === id)) {
-              Object.assign(comments[index], { deleted: true, auteur: "", comment: "", antwoord: null });
-            } else {
-              comments.splice(index, 1);
-            }
+            // As the real API: every reply under it goes along.
+            const gone = new Set([id]);
+            for (const parent of gone) for (const c of comments) if (c.parentId === parent) gone.add(c.id);
+            comments.splice(0, comments.length, ...comments.filter((c) => !gone.has(c.id)));
             res.end(JSON.stringify({ id }));
           });
           return;

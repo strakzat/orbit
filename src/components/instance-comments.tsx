@@ -17,7 +17,7 @@ interface InstanceCommentsProps {
  */
 export function InstanceComments({ component, onOpen }: InstanceCommentsProps) {
   const { allComments, labels } = useAnnotationsSafe();
-  const comments = allComments.filter((c) => c.component === component && !isComponentWide(c) && !c.deleted);
+  const comments = allComments.filter((c) => c.component === component && !isComponentWide(c));
   if (comments.length === 0) return null;
 
   return React.createElement(

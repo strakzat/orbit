@@ -156,8 +156,17 @@ export interface AnnotationLabels {
   commentDeleteSubmit: string;
   commentDeleteError: string;
   commentDeleted: string;
-  /** What stays of a deleted comment that has replies. */
-  commentDeletedPlace: string;
+  /** The dialog's text for a comment or a reply alone; the rest of its words are per kind. */
+  commentDeleteBody: string;
+  /** A comment with replies is a thread, and goes with all of them. */
+  threadDelete: string;
+  threadDeleteConfirm: string;
+  threadDeleteBodyOne: string;
+  threadDeleteBody: string;
+  threadDeleted: string;
+  replyDelete: string;
+  replyDeleteConfirm: string;
+  replyDeleted: string;
   /** Replying to a comment: the button, its name for a screen reader, the field, the outcome. */
   replyActionTo: string;
   replyPlaceholder: string;
@@ -480,8 +489,11 @@ export interface AnnotationContextValue {
   /** The toast of a failed comment has gone. It leaves the page; the panel still has it. */
   settleFailedComment: (id: string) => void;
   discardComment: (id: string) => void;
-  /** Deletes a comment of the viewer's own; throws when the API refuses. */
-  deleteComment: (id: string) => Promise<void>;
+  /**
+   * Deletes a comment of the viewer's own, with every reply to it; throws when the API refuses.
+   * `onAccepted` runs once it didn't, just before it leaves the page.
+   */
+  deleteComment: (id: string, onAccepted?: () => void) => Promise<void>;
   /** Comments deleted on this page, left out until the API's list no longer has them. */
   deletedCommentIds: Set<string>;
   currentRoute: string;
@@ -547,8 +559,6 @@ export interface Comment {
   id: string;
   /** A reply: the comment, or the reply, it answers. Its own `status` says nothing. */
   parentId?: string;
-  /** Deleted by its writer while there were replies to it: its place stays, without text or name. */
-  deleted?: boolean;
   auteur: string;
   comment: string;
   status: CommentStatus;

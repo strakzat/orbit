@@ -155,7 +155,7 @@ export function ThreadSections({
   const isEmpty = !comments.some((c) => c.id !== about?.id || c.antwoord) && (!!about || (!isLoading && !error));
   // A reply hangs on the API's id: there is none until the comment is sent.
   const canReply = !about?.delivery || about.delivery === "sent";
-  const name = about ? about.auteur || labels.commentDeletedPlace : annotation?.title;
+  const name = about ? about.auteur : annotation?.title;
 
   const composer = React.createElement(
     "div",

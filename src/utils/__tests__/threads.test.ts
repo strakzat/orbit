@@ -49,19 +49,10 @@ describe("visibleComments", () => {
     expect(hung).toMatchObject({ annotationId: "x", pagina: "/p" });
   });
 
-  it("drops a deleted reply, and keeps the replies to it", () => {
-    const shown = visibleComments(list, { replies: true, deletedIds: new Set(["b"]) });
-    expect(ids(shown)).toEqual(["a", "c", "d"]);
-  });
-
-  it("keeps a deleted comment's place while there are replies, without its text or name", () => {
-    const shown = visibleComments(list, { replies: true, deletedIds: new Set(["a", "d"]) });
-    expect(ids(shown)).toEqual(["a", "b", "c"]);
-    expect(shown[0]).toMatchObject({ deleted: true, auteur: "", comment: "", varianten: undefined });
-  });
-
-  it("lets the place go with the last reply", () => {
-    expect(ids(visibleComments(list, { replies: true, deletedIds: new Set(["a", "b", "c"]) }))).toEqual(["d"]);
+  it("drops what hangs under something deleted", () => {
+    expect(ids(visibleComments(list, { replies: true, deletedIds: new Set(["a"]) }))).toEqual(["d"]);
+    expect(ids(visibleComments(list, { replies: true, deletedIds: new Set(["b"]) }))).toEqual(["a", "d"]);
+    expect(ids(visibleComments(list, { replies: true, deletedIds: new Set(["c"]) }))).toEqual(["a", "b", "d"]);
   });
 
   it("shows only comments without replies", () => {

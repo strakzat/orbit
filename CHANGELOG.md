@@ -16,8 +16,10 @@
   Without it a reply is refused, never saved as new feedback. `npx orbit-feedback init --check` says
   whether it is there. Off, the default, threads and pins are as they were.
 - With replies on, the old `Antwoord` shows as the first reply, from Strakzat.
-- Delete a comment that has replies and its place stays, as "Comment deleted", with the replies under
-  it. Its text, name and screenshot are gone, from Notion's row too.
+- **Delete a comment and its replies go with it,** also those from others: with replies it says Delete
+  thread, and how many go. In Notion they are all in the trash for 30 days.
+- Deleting asks in a dialog in the middle of the window, instead of inside the comment.
+- Opening the panel closes the thread that was open on a pin.
 - What is typed in a thread and not sent is still there after closing the thread or the panel, until the
   page is left.
 - `orbit-feedback fetch` never picks up a reply as feedback. Each comment in `.orbit/feedback.json` has
