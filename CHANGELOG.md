@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.18.0
+
+- **The panel shows about twice as much.** Annotations and feedback are rows instead of cards: the type is an
+  icon where feedback has its avatar, the text is shorter, and where it is shares a line with how many
+  replies there are. In the default size 6 or 7 fit, where 3 did.
+- Search sits next to This page and All, and only the types your annotations have get a filter.
+- The variants a comment was written in and its old answer are no longer in the list, only in its thread. The answer has no
+  box of its own there.
+- The panel can no longer be scrolled sideways.
+
 ## 4.17.0
 
 - **Give a comment or a reply an emoji:** 👍 ❤️ 🎉 😄 👀 🙏. The smiley on a comment in a thread opens them;

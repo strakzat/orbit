@@ -11,7 +11,7 @@ import { groupEmoji } from "../utils/emoji";
 import { ConfirmDialog } from "./confirm-dialog";
 import { FailureText } from "./failure-text";
 import { StatusPill } from "./status-pill";
-import { TrashIcon } from "../icons";
+import { MessageSquareTextIcon, TrashIcon } from "../icons";
 import { answerId } from "../utils/threads";
 import { parseVariantLines } from "../utils/variants";
 import { PlaceTrail } from "./place-trail";
@@ -20,8 +20,8 @@ import type { Comment } from "../types";
 
 export interface CommentCardProps {
   comment: Comment;
-  /** Shows the element reference the comment was left on. */
-  showLabel?: boolean;
+  /** A row of the panel's list: where it is and how many replies, and not what only its thread shows. */
+  inList?: boolean;
   /** Leaves the pages out of where it is: the list is already of one page. */
   hidePages?: boolean;
   /**
@@ -48,7 +48,7 @@ export interface CommentCardProps {
  */
 export function CommentCard({
   comment,
-  showLabel,
+  inList,
   hidePages,
   onSelect,
   isActive,
@@ -63,7 +63,7 @@ export function CommentCard({
   // In a thread only, and only on a row of its own in Notion: not one on its way, nor an old `Antwoord`.
   const canEmoji =
     !!commentsConfig?.emoji &&
-    !onSelect &&
+    !inList &&
     (!comment.delivery || comment.delivery === "sent") &&
     comment.id !== answerId(comment.parentId ?? "");
   const emoji = canEmoji ? groupEmoji(emojiOf(comment), emojiId) : [];
@@ -95,6 +95,8 @@ export function CommentCard({
   const variantLines = parseVariantLines(comment.varianten);
   const changedVariants = variantLines.filter((line) => line.changed);
   const onlyText = !variantLines.some((line) => line.id);
+  // An old `Antwoord` is a reply too, also where replies are off.
+  const replyTotal = replies?.count ?? (comment.antwoord ? 1 : 0);
   const words = comment.parentId
     ? { action: labels.replyDelete, title: labels.replyDeleteConfirm, body: labels.commentDeleteBody }
     : deleteReplies > 0
@@ -130,7 +132,7 @@ export function CommentCard({
     {
       className: cx(
         "orbit-comment",
-        onSelect && "orbit-comment--clickable",
+        inList && "orbit-comment--row",
         isActive && "orbit-comment--active",
         comment.parentId && "orbit-comment--reply"
       ),
@@ -153,14 +155,6 @@ export function CommentCard({
           activateLabel ?? fill(labels.feedbackFrom, { name: comment.auteur })
         )
       ),
-
-    showLabel &&
-      React.createElement(PlaceTrail, {
-        className: "orbit-comment__label",
-        pagina,
-        element: comment.label,
-        component: comment.component,
-      }),
 
     React.createElement(
       "span",
@@ -224,7 +218,7 @@ export function CommentCard({
       React.createElement("div", { className: "orbit-comment__text" }, comment.comment),
 
       // In a component's thread the head says which component: each comment says which instance.
-      isComponentWide(comment) && !showLabel
+      isComponentWide(comment) && !inList
         ? React.createElement(PlaceTrail, {
             className: "orbit-comment__place",
             element: comment.label,
@@ -243,7 +237,7 @@ export function CommentCard({
         ),
       // Not in the panel's list: the card opens the thread, and the button is there.
       comment.delivery === "failed" &&
-        !onSelect &&
+        !inList &&
         canRetry(comment.deliveryFailure) &&
         React.createElement(
           "button",
@@ -256,27 +250,41 @@ export function CommentCard({
         ),
 
       // The variants it was written in, when they differ from where the prototype starts.
-      changedVariants.length > 0 || (variantLines.length > 0 && onlyText)
+      !inList && (changedVariants.length > 0 || (variantLines.length > 0 && onlyText))
         ? React.createElement(VariantsChip, {
             label: onlyText ? labels.variants : labels.variantsApplied,
             lines: (onlyText ? variantLines : changedVariants).map((line) => line.text),
-            onSelect,
           })
         : null,
 
-      replies && replies.count > 0
-        ? React.createElement(
-            "div",
-            { className: "orbit-comment__replies" },
-            replies.unseen &&
-              React.createElement("span", { className: "orbit-comment__replies-dot", "aria-hidden": true }),
-            replies.count === 1 ? labels.replyCountOne : fill(labels.replyCount, { count: replies.count }),
-            replies.unseen && React.createElement("span", { className: "orbit-sr-only" }, `, ${labels.markerUnseen}`)
-          )
-        : null,
+      // In the list, one line for where it is and what was said to it.
+      inList &&
+        React.createElement(
+          "div",
+          { className: "orbit-comment__foot" },
+          React.createElement(PlaceTrail, {
+            className: "orbit-comment__label",
+            pagina,
+            element: comment.label,
+            component: comment.component,
+          }),
+          replyTotal > 0 &&
+            React.createElement(
+              "span",
+              { className: cx("orbit-comment__replies", replies?.unseen && "orbit-comment__replies--unseen") },
+              React.createElement(MessageSquareTextIcon, { size: 12 }),
+              React.createElement("span", { "aria-hidden": true }, replyTotal),
+              React.createElement(
+                "span",
+                { className: "orbit-sr-only" },
+                replyTotal === 1 ? labels.replyCountOne : fill(labels.replyCount, { count: replyTotal }),
+                replies?.unseen && `, ${labels.markerUnseen}`
+              )
+            )
+        ),
 
       // With replies on, it is the first of them: in the thread, and in the count.
-      comment.antwoord && !commentsConfig?.replies
+      comment.antwoord && !inList && !commentsConfig?.replies
         ? React.createElement(
             "div",
             { className: "orbit-comment__reply" },

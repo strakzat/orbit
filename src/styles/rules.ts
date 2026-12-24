@@ -1607,6 +1607,8 @@ const PANEL = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* Not only out of sight: the page beside it can't be scrolled to either. */
+  overflow: clip;
   border-radius: var(--orbit-radius-2xl);
 }
 
@@ -1939,14 +1941,13 @@ const PANEL = `
 
 .orbit-search {
   position: relative;
-  /* Symmetric top/bottom padding so the icon's 50% is the input's true centre. */
-  padding: var(--orbit-space-2) var(--orbit-space-4);
+  flex: 1 1 140px;
 }
 
 .orbit-search__icon {
   position: absolute;
   top: 50%;
-  left: calc(var(--orbit-space-4) + var(--orbit-space-2-5));
+  left: var(--orbit-space-2-5);
   display: flex;
   transform: translateY(-50%);
   color: var(--orbit-text-quaternary);
@@ -1954,8 +1955,23 @@ const PANEL = `
 }
 
 .orbit-search .orbit-input {
-  min-height: 36px;
+  height: 32px;
+  min-height: 0;
   padding-left: var(--orbit-space-8);
+  font-size: var(--orbit-text-sm);
+}
+
+/* The two tabs and the search share a row, and in a narrow panel each takes its own. */
+.orbit-panel__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--orbit-space-2);
+  padding: var(--orbit-space-3) var(--orbit-space-4) var(--orbit-space-1);
+}
+
+.orbit-panel__tools .orbit-subtabs {
+  padding: 0;
 }
 
 .orbit-filters {
@@ -2008,11 +2024,6 @@ const PANEL = `
   padding: var(--orbit-space-1) var(--orbit-space-2) var(--orbit-space-2);
 }
 
-.orbit-list--comments {
-  gap: var(--orbit-space-2);
-  padding: var(--orbit-space-2) var(--orbit-space-3) var(--orbit-space-3);
-}
-
 .orbit-empty {
   padding: var(--orbit-space-8) var(--orbit-space-4);
   color: var(--orbit-text-quaternary);
@@ -2038,8 +2049,7 @@ const CARD = `
     border-color var(--orbit-duration-fast) var(--orbit-ease);
 }
 
-/* Same reason as .orbit-comment__target: the card opens an annotation and the
-   breadcrumb inside it opens a route, and a button cannot contain a button. */
+/* The card's one action, as large as the card. */
 .orbit-card__target {
   position: absolute;
   inset: 0;
@@ -2080,12 +2090,6 @@ const CARD = `
   white-space: nowrap;
 }
 
-.orbit-card__pin {
-  display: flex;
-  flex-shrink: 0;
-  color: var(--orbit-text-quaternary);
-}
-
 .orbit-card__body {
   display: -webkit-box;
   margin-bottom: var(--orbit-space-2);
@@ -2111,28 +2115,48 @@ const CARD = `
   flex-shrink: 0;
 }
 
-/* Sits above the stretched card button, so it stays clickable in its own right. */
-.orbit-link {
-  position: relative;
-  z-index: 1;
-  max-width: 60%;
-  overflow: hidden;
-  color: var(--orbit-text-tertiary);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  transition: color var(--orbit-duration-fast) var(--orbit-ease);
+/* An annotation in the panel's list, on the same grid as a comment there. */
+.orbit-card--row {
+  display: grid;
+  grid-template-columns: 26px 1fr;
+  gap: var(--orbit-space-2-5);
+  padding: var(--orbit-space-2);
+  border-radius: var(--orbit-radius-lg);
 }
 
-.orbit-link:hover {
-  color: var(--orbit-text-primary);
+.orbit-card__main {
+  min-width: 0;
 }
 
-/* 12px text would leave a 15px-tall target; WCAG 2.2 asks for 24. Padding would
-   push the footer around, so the hit area grows on a pseudo-element instead. */
-.orbit-link::before {
-  content: "";
-  position: absolute;
-  inset: -5px -2px;
+.orbit-card--row .orbit-card__head {
+  align-items: baseline;
+  margin-bottom: 0;
+}
+
+.orbit-card--row .orbit-card__title {
+  font-size: var(--orbit-text-sm);
+}
+
+.orbit-card--row .orbit-meta {
+  color: var(--orbit-text-quaternary);
+  font-size: var(--orbit-text-xs);
+}
+
+.orbit-card--row .orbit-card__body {
+  margin-bottom: 0;
+  -webkit-line-clamp: 1;
+}
+
+.orbit-type-mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--orbit-variant-border);
+  border-radius: var(--orbit-radius-full);
+  background: var(--orbit-variant-bg);
+  color: var(--orbit-variant-fg);
 }
 `;
 
@@ -2154,32 +2178,50 @@ const COMMENTS = `
   text-align: start;
 }
 
-/* In the panel list a comment is an entry rather than the comment itself: it keeps
-   the same avatar grid but gains a card shell, and clicking it opens the thread on
-   the page. */
-.orbit-comment--clickable {
-  padding: var(--orbit-space-3);
-  border: 1px solid var(--orbit-glass-hairline);
-  border-radius: var(--orbit-radius-xl);
-  background: var(--orbit-glass-film-faint);
-  transition:
-    border-color var(--orbit-duration) var(--orbit-ease),
-    background-color var(--orbit-duration) var(--orbit-ease);
+/* In the panel's list a comment is an entry, not the comment itself: a row without a frame of its
+   own, which opens the thread. */
+.orbit-comment--row {
+  padding: var(--orbit-space-2);
+  border-radius: var(--orbit-radius-lg);
+  transition: background-color var(--orbit-duration-fast) var(--orbit-ease);
 }
 
-.orbit-comment--clickable:hover {
-  border-color: var(--orbit-glass-hairline);
+.orbit-comment--row:hover,
+.orbit-comment--active {
   background: var(--orbit-glass-film);
 }
 
-.orbit-comment--active {
-  border-color: var(--orbit-text-feedback);
-  background: var(--orbit-bg-secondary);
+.orbit-comment--row .orbit-comment__head {
+  margin-bottom: 0;
 }
 
-/* A card with two actions — jump to the element, and open the page it is on —
-   cannot nest one button inside another. The primary action is an overlay button
-   the size of the card; the page link sits above it. */
+.orbit-comment--row .orbit-comment__author {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orbit-comment--row .orbit-status {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  /* Without its pill the word is on the glass itself: only the dot keeps the colour. */
+  color: var(--orbit-text-secondary);
+}
+
+.orbit-comment--row .orbit-status::before {
+  background: var(--orbit-variant-fg);
+}
+
+.orbit-comment__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--orbit-space-3);
+}
+
+/* The row's one action, as large as the row. */
 .orbit-comment__target {
   position: absolute;
   inset: 0;
@@ -2220,8 +2262,6 @@ const COMMENTS = `
 }
 
 .orbit-comment__label {
-  grid-column: 1 / -1;
-  margin-bottom: var(--orbit-space-1);
   font-family: var(--orbit-font-mono);
   font-size: var(--orbit-text-xs);
   color: var(--orbit-text-quaternary);
@@ -2311,14 +2351,12 @@ const COMMENTS = `
   font-size: var(--orbit-text-sm);
   line-height: var(--orbit-leading-normal);
   color: var(--orbit-text-secondary);
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
   text-wrap: pretty;
 }
 
-/* Over the card's stretched button, and only as wide as the chip: beside it, a click opens the card. */
 .orbit-comment__variants {
-  position: relative;
-  z-index: 1;
   display: flex;
   width: fit-content;
   margin-top: var(--orbit-space-1);
@@ -2331,10 +2369,6 @@ const COMMENTS = `
   font-size: var(--orbit-text-xs);
   color: var(--orbit-text-quaternary);
   cursor: default;
-}
-
-.orbit-comment--clickable .orbit-comment__variants-chip {
-  cursor: pointer;
 }
 
 .orbit-comment__variants-chip:focus-visible {
@@ -2394,14 +2428,7 @@ const COMMENTS = `
 }
 
 /* A comment in the panel list stays clamped: it is the entry, not the thread. */
-.orbit-comment--clickable .orbit-comment__text {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.orbit-comment--clickable .orbit-comment__reply-text {
+.orbit-comment--row .orbit-comment__text {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -2674,35 +2701,36 @@ const COMMENTS = `
 
 .orbit-comment__replies {
   display: flex;
+  flex: none;
   align-items: center;
-  margin-top: var(--orbit-space-1-5);
+  gap: var(--orbit-space-1);
+  margin-left: auto;
   font-size: var(--orbit-text-xs);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--orbit-text-tertiary);
 }
 
-.orbit-comment__replies-dot {
-  width: 6px;
-  height: 6px;
-  margin-right: var(--orbit-space-1-5);
-  border-radius: var(--orbit-radius-full);
-  background: var(--orbit-text-primary);
+.orbit-comment__replies--unseen {
+  color: var(--orbit-text-primary);
 }
 
-/* The admin reply, as a nested note under the comment it answers. */
+.orbit-comment__replies--unseen::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-right: 2px;
+  border-radius: var(--orbit-radius-full);
+  background: currentColor;
+}
+
+/* The admin reply under the comment it answers, without a frame in the thread's own. */
 .orbit-comment__reply {
   margin-top: var(--orbit-space-2-5);
-  padding: var(--orbit-space-2-5) var(--orbit-space-3);
-  border-radius: var(--orbit-radius-lg);
-  background: var(--orbit-bg-secondary);
   font-size: var(--orbit-text-sm);
   line-height: var(--orbit-leading-normal);
   color: var(--orbit-text-secondary);
   white-space: pre-wrap;
-}
-
-.orbit-comment--clickable .orbit-comment__reply {
-  border: 1px solid var(--orbit-border-secondary);
 }
 
 .orbit-comment__reply-label {

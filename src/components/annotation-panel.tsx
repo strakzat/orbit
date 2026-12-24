@@ -22,7 +22,7 @@ const ALL_TYPES: AnnotationType[] = [
   "documentation", "pro", "question", "con", "suggestion", "critical", "user-insight",
 ];
 const ALL_STATUSES: Comment["status"][] = ["Open", "In behandeling", "In review", "Opgelost", "Afgewezen"];
-// Only a filter once there is feedback with it: most projects never see them.
+// Only a filter once there is something with it: most projects never see these two, nor all types.
 const RARE_STATUSES: Comment["status"][] = ["In review", "Afgewezen"];
 const UNRESOLVED: Comment["status"][] = ["Open", "In behandeling", "In review"];
 
@@ -111,6 +111,8 @@ export function AnnotationPanel() {
       setStatusFilter(new Set(UNRESOLVED));
     } else if (tourStep === null) {
       setView(null);
+      // A type picked among the samples may not be among the project's.
+      setTypeFilter(new Set());
     }
   }, [tourStep]);
 
@@ -354,7 +356,7 @@ export function AnnotationPanel() {
     "div",
     { className: "orbit-filters" },
     ...(view === "annotations"
-      ? ALL_TYPES.map((t) => {
+      ? ALL_TYPES.filter((t) => typeFilter.has(t) || allAnnotations.some((a) => (a.type ?? "documentation") === t)).map((t) => {
           const isOn = typeFilter.has(t);
           const Icon = TYPE_ICONS[t];
           return React.createElement(
@@ -419,6 +421,7 @@ export function AnnotationPanel() {
               annotation,
               isActive: annotation.id === activeAnnotationId,
               isHovered: annotation.id === hoveredAnnotationId,
+              hidePage: tab === "page",
               // The card is the index; the thread opens as the panel's next page,
               // and the element on the page is pointed at.
               onSelect: (e: React.MouseEvent<HTMLElement>) => {
@@ -461,7 +464,7 @@ export function AnnotationPanel() {
 
   const feedbackList = React.createElement(
     "div",
-    { ref: listScroll.ref, onScroll: listScroll.onScroll, className: "orbit-list orbit-list--comments" },
+    { ref: listScroll.ref, onScroll: listScroll.onScroll, className: "orbit-list" },
     feedbackEmpty
       ? React.createElement(
           "p",
@@ -476,7 +479,7 @@ export function AnnotationPanel() {
             key: c.id,
             comment: c,
             replies: replies.get(c.id),
-            showLabel: true,
+            inList: true,
             hidePages: tab === "page",
             isActive:
               activeAnnotationId !== null &&
@@ -529,8 +532,7 @@ export function AnnotationPanel() {
         "div",
         { className: cx("orbit-panel__page", "orbit-panel__page--list", !threadOpen && "orbit-panel__page--in") },
         header,
-        subTabs,
-        search,
+        React.createElement("div", { className: "orbit-panel__tools" }, subTabs, search),
         filters,
         view === "annotations" ? annotationList : feedbackList
       ),

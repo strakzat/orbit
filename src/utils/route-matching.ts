@@ -70,25 +70,6 @@ export function isOnPage(
   return !comment.pagina || matchRoute(route, comment.pagina);
 }
 
-/**
- * Turns a route target into a readable trail: "/projects/3?tab=kpi" reads as
- * "projects / 3 / tab=kpi". Used by the annotation cards and the feedback list,
- * which had grown two copies of this.
- */
-export function routeBreadcrumb(target: string): string {
-  if (!target) return "";
-
-  const [path, search] = target.split("?");
-  const pathParts = path.replace(/^\//, "").split("/").filter(Boolean);
-
-  if (!search) return pathParts.join(" / ") || "global";
-
-  const queryParts = Array.from(new URLSearchParams(search).entries()).map(
-    ([key, value]) => `${key}=${value}`
-  );
-  return [...pathParts, ...queryParts].join(" / ");
-}
-
 /** The pages a place keeps before its element: the ones nearest to it. */
 const PLACE_PAGES = 2;
 
