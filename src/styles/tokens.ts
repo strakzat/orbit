@@ -492,7 +492,7 @@ const STUDIO: Vars = {
   "--orbit-text-primary": "#FAFAFB",
   "--orbit-text-secondary": "#D2D2D4",
   "--orbit-text-tertiary": "#B4B4B8",
-  "--orbit-text-quaternary": "#97979C",
+  "--orbit-text-quaternary": "#A2A2A7",
   "--orbit-text-disabled": "#6A6A6E",
   "--orbit-border-primary": "#343436",
   "--orbit-border-secondary": "#1F1F21",
