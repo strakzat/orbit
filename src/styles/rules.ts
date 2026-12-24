@@ -1804,6 +1804,152 @@ const PANEL = `
   }
 }
 
+/* The panel enlarged: over the whole frame, with the rail still under it. Opaque, as there is a lot
+   to read, and with the frame's own corners. It grows out of where the panel was. */
+.orbit-overview {
+  position: fixed;
+  inset: 0 0 var(--orbit-rail-height);
+  z-index: calc(var(--orbit-z-base) + var(--orbit-z-toolbar));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 0 0 24px 24px;
+  background: var(--orbit-bg-primary);
+  color: var(--orbit-text-primary);
+  animation: orbit-overview-in var(--orbit-duration-slow) var(--orbit-ease);
+}
+
+@keyframes orbit-overview-in {
+  from {
+    clip-path: inset(
+      max(0px, 100% - var(--orbit-overview-from-height) - 16px) 16px 16px
+        max(0px, 100% - var(--orbit-overview-from-width) - 16px) round 16px
+    );
+  }
+  to {
+    clip-path: inset(0 round 0 0 24px 24px);
+  }
+}
+
+.orbit-overview__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.orbit-overview__content {
+  display: flex;
+  flex-direction: column;
+  max-width: 800px;
+  margin: 0 auto;
+  padding: var(--orbit-space-6) var(--orbit-space-2) var(--orbit-space-8);
+}
+
+.orbit-overview__progress {
+  padding: 0 var(--orbit-space-4) var(--orbit-space-3);
+}
+
+.orbit-overview__total {
+  margin-bottom: var(--orbit-space-2-5);
+  font-size: var(--orbit-text-md);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.orbit-overview__bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--orbit-radius-full);
+}
+
+.orbit-overview__bar > span {
+  flex-basis: 0;
+  min-width: 4px;
+  background: color-mix(in srgb, var(--orbit-text-primary) var(--orbit-hue-shade), var(--orbit-variant-hue));
+}
+
+/* What is left to do is the track. */
+.orbit-overview__bar > [data-orbit-status="open"] {
+  background: var(--orbit-bg-quaternary);
+}
+
+.orbit-overview__amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.orbit-overview__group {
+  padding: var(--orbit-space-5) var(--orbit-space-2) 0;
+}
+
+.orbit-overview__page {
+  display: flex;
+  align-items: baseline;
+  gap: var(--orbit-space-1-5);
+  margin: 0 var(--orbit-space-2) var(--orbit-space-1);
+  padding-bottom: var(--orbit-space-2);
+  border-bottom: 1px solid var(--orbit-glass-hairline);
+  font-size: var(--orbit-text-md);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* Room to write everything out. */
+.orbit-overview .orbit-card__title {
+  overflow: visible;
+  white-space: normal;
+}
+
+.orbit-overview .orbit-card__body,
+.orbit-overview .orbit-comment--short .orbit-comment__text {
+  display: block;
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+/* Under its annotation's text: the row's padding, icon and gap. */
+.orbit-overview__fold {
+  margin-left: calc(16px + var(--orbit-space-2-5));
+}
+
+/* The page's own, not the last annotation's. */
+.orbit-overview__fold--page {
+  margin: var(--orbit-space-1) 0 0;
+}
+
+.orbit-overview__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--orbit-space-1);
+  min-height: 28px;
+  padding: 0 var(--orbit-space-2);
+  border-radius: var(--orbit-radius-full);
+  color: var(--orbit-text-tertiary);
+  font-size: var(--orbit-text-xs);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+
+.orbit-overview__summary::-webkit-details-marker {
+  display: none;
+}
+
+.orbit-overview__summary:hover {
+  background: var(--orbit-glass-film);
+  color: var(--orbit-text-primary);
+}
+
+.orbit-overview__summary svg {
+  transition: transform var(--orbit-duration-fast) var(--orbit-ease);
+}
+
+.orbit-overview__fold[open] > .orbit-overview__summary svg {
+  transform: rotate(90deg);
+}
+
 /* What changed: a card for each version, and the version as the pane's next page. */
 .orbit-changes__new {
   flex: none;
@@ -2024,6 +2170,11 @@ const PANEL = `
 .orbit-icon-button:hover {
   background: var(--orbit-glass-chip);
   color: var(--orbit-text-primary);
+}
+
+.orbit-icon-button:disabled {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .orbit-icon-button:active {

@@ -18,6 +18,7 @@ import { useOwnComments } from "../hooks/use-own-comments";
 import { useAnnotationStyles } from "../styles/inject";
 import { applyRuntimeTokens } from "../styles/brand";
 import { matchRoute, navigateTo } from "../utils/route-matching";
+import { readOverviewLink } from "../utils/overview";
 import { Inspector, INSPECTOR_TOGGLE_ATTR } from "../components/inspector";
 import { FeedbackToasts } from "../components/feedback-toasts";
 import { FeedbackMarkers } from "../components/feedback-markers";
@@ -107,6 +108,7 @@ export function AnnotationProvider({
   // from the panel, which opens and closes without them.
   const annotationMode = viewer.showMarkers ?? settings.defaultVisible;
   const [panelOpen, setPanelOpenState] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [pickedView, setPickedView] = useState<PanelView | null>(null);
   const [openThreadId, setOpenThreadId] = useState<string | null>(null);
   // The stack of pins behind it, for the way back to its list. Another thread is not from that list.
@@ -143,7 +145,7 @@ export function AnnotationProvider({
   // rather than on the rail, so the shortcut and the tour follow it too. Off leaves the other be.
   const setPanelOpen = useCallback((open: boolean, view?: PanelView) => {
     setPanelOpenState(open);
-    if (!open) return;
+    if (!open) return setExpanded(false);
     setPickedView(view ?? null);
     setInspectorActiveState(false);
     // One place to read: the thread on a pin closes. A pin clicked after this opens over the page again.
@@ -153,7 +155,17 @@ export function AnnotationProvider({
     setInspectorActiveState(active);
     if (!active) return;
     setPanelOpenState(false);
+    setExpanded(false);
     setOpenStack(null);
+  }, []);
+  useState(readOverviewLink);
+  // Only while there is an overview to show it: a route without the shell keeps its pins.
+  const [overviewMounted, setOverviewMounted] = useState(false);
+  const panelExpanded = panelOpen && expanded && overviewMounted;
+  const setPanelExpanded = useCallback((enlarge: boolean) => {
+    setExpanded(enlarge);
+    // Behind it a thread on a pin would stay open, and read.
+    if (enlarge) setActiveAnnotationId(null);
   }, []);
   const [contextStack, setContextStack] = useState<string[]>([]);
 
@@ -307,7 +319,7 @@ export function AnnotationProvider({
       e.preventDefault();
       // The panel closes with the focus in it: to the button that ends the mode, not to the top of
       // the page.
-      if (document.activeElement?.closest(".orbit-panel")) {
+      if (document.activeElement?.closest(".orbit-panel, .orbit-overview")) {
         document.querySelector<HTMLElement>(`[${INSPECTOR_TOGGLE_ATTR}]`)?.focus();
       }
       setInspectorActive(!inspectorActiveRef.current);
@@ -805,6 +817,9 @@ export function AnnotationProvider({
       panelOpen,
       panelView,
       setPanelOpen,
+      panelExpanded,
+      setPanelExpanded,
+      setOverviewMounted,
       activeAnnotationId,
       setActiveAnnotationId,
       openStack,
@@ -877,6 +892,7 @@ export function AnnotationProvider({
       setAnnotationMode,
       panelOpen,
       panelView,
+      panelExpanded,
       activeAnnotationId,
       openStack,
       stackedIds,

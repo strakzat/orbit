@@ -41,6 +41,7 @@ export function AnnotationMarker({
   const {
     annotationMode,
     inspectorActive,
+    panelExpanded,
     activeAnnotationId,
     setActiveAnnotationId,
     setHoveredAnnotationId,
@@ -77,7 +78,7 @@ export function AnnotationMarker({
 
   // Not while picking: the spotlight is about the one element feedback goes on.
   // Nor during the tour: its annotation isn't one of the samples. The wrapper and what it wraps stay.
-  const showMarkers = mounted && annotationMode && !inspectorActive && tourStep === null;
+  const showMarkers = mounted && annotationMode && !inspectorActive && !panelExpanded && tourStep === null;
   const stacked = stackedIds.has(annotationId);
   const annotationType = annotation?.type ?? "documentation";
 

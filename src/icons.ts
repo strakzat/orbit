@@ -92,6 +92,20 @@ export const AlertCircleIcon = createIcon([
 export const ChevronRightIcon = createIcon([["path", { d: "m9 18 6-6-6-6" }]]);
 export const ChevronLeftIcon = createIcon([["path", { d: "m15 18-6-6 6-6" }]]);
 
+export const MaximizeIcon = createIcon([
+  ["path", { d: "M15 3h6v6" }],
+  ["path", { d: "M9 21H3v-6" }],
+  ["path", { d: "m21 3-7 7" }],
+  ["path", { d: "m3 21 7-7" }],
+]);
+
+export const MinimizeIcon = createIcon([
+  ["path", { d: "M4 14h6v6" }],
+  ["path", { d: "M20 10h-6V4" }],
+  ["path", { d: "m14 10 7-7" }],
+  ["path", { d: "m3 21 7-7" }],
+]);
+
 // ── Annotation type icons ──
 
 export const FileTextIcon = createIcon([

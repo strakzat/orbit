@@ -43,6 +43,7 @@ export function AutoAnnotationMarkers() {
   const {
     annotationMode,
     inspectorActive,
+    panelExpanded,
     activeAnnotationId,
     setActiveAnnotationId,
     setHoveredAnnotationId,
@@ -77,7 +78,7 @@ export function AutoAnnotationMarkers() {
   });
 
   // Not while picking: the spotlight is about the one element feedback goes on.
-  const showMarkers = mounted && annotationMode && !inspectorActive;
+  const showMarkers = mounted && annotationMode && !inspectorActive && !panelExpanded;
 
   const updateBadges = useCallback(() => {
     if (!showMarkers) {

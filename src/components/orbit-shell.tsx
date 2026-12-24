@@ -26,7 +26,7 @@ export function OrbitShell({ children, variants, changelog, frame = true }: Orbi
   useAnnotationStyles();
 
   // Feedback says which variants it was written in: the provider reads them as it is sent.
-  const { registerVariants } = useAnnotationsSafe();
+  const { registerVariants, panelExpanded } = useAnnotationsSafe();
   useEffect(() => {
     registerVariants(variants);
     // Gone with the shell: later feedback is not said to be in variants that are no longer there.
@@ -36,6 +36,13 @@ export function OrbitShell({ children, variants, changelog, frame = true }: Orbi
   const [mounted, setMounted] = useState(false);
   useIsomorphicLayoutEffect(() => setMounted(true), []);
   const [frameElement, setFrameElement] = useState<HTMLElement | null>(null);
+
+  // Behind the overview the app is out of sight, so out of reach too.
+  useEffect(() => {
+    if (!frameElement || !panelExpanded) return;
+    frameElement.setAttribute("inert", "");
+    return () => frameElement.removeAttribute("inert");
+  }, [frameElement, panelExpanded]);
 
   const chrome = mounted
     ? [

@@ -38,6 +38,7 @@ AnnotationProvider (context + state, één poller voor alle comments)
 │   │   ├── ChangesPane     — wat er veranderde, per versie (opt-in met changelog)
 │   │   ├── ProfilePane     — de avatar rechts op de rail: naam, taal en pins van de kijker
 │   │   └── OrbitTour       — de rondleiding: eenmalig per kijker, op voorbeelddata
+│   ├── Overview            — het paneel vergroot tot het hele frame: alles op elke pagina
 │   └── AnnotationPanel     — twee panelen rechtsonder boven de rail, Annotaties en Feedback; de tabs Deze pagina / Alle pagina's zijn de bovenste rij
 ├── Inspector               — element picker met spotlight voor feedback comments (de knop staat op de rail)
 ├── FeedbackMarkers         — floating badges op elementen met comments, en de stapels: pins op dezelfde plek, annotaties erbij
@@ -148,6 +149,7 @@ src/
 │   ├── tour-stars.tsx                 — De sterren van de tour: het canvas, het veld rond de kaart, de boot (uit)
 │   ├── tour-corona.ts                 — De sterren die loslaten van wat een stap aanwijst
 │   ├── annotation-panel.tsx           — Side panel: annotation list + feedback list + filters + search
+│   ├── overview.tsx                   — Het overzicht: het paneel vergroot, per pagina gegroepeerd
 │   ├── annotation-card.tsx            — Annotation card in panel
 │   ├── annotation-marker.tsx          — Wrapper component: ring + badges + popover
 │   ├── annotation-popover.tsx         — Gedeelde popover (marker, auto-marker én inspector); ThreadSections
@@ -197,6 +199,7 @@ src/
     ├── find-element.ts                — findElementByAnnotationId() 3-tier lookup + highlight overlays
     ├── popover-position.ts            — Smart popover positioning (fixed + absolute varianten)
     ├── route-matching.ts              — Route matching, waar iets staat en navigatie
+    ├── overview.ts                    — Annotaties en feedback per pagina, en de link naar het overzicht
     ├── changelog.ts                   — CHANGELOG.md naar data, versies vergelijken, inline markdown
     ├── variants.ts                    — Groepen, standaardwaarden, beschrijving en link-serialisatie van varianten
     ├── notion-text.ts                 — Tekst in stukken die Notion aanneemt; voor de server en de CLI
@@ -327,6 +330,17 @@ Als `apiBase` leeg is, wordt `window.location.origin` gebruikt.
 - **Losse feedback wordt ook geparkeerd.** Is het element van een comment verdwenen, dan krijgt de badge een plek in dezelfde kolom linksboven, onder de losse annotaties. `marker-placement.ts` bepaalt de volgorde, zodat `AutoAnnotationMarkers` en `FeedbackMarkers` niet in hetzelfde vakje tekenen.
 - **De tellers op de rail** gaan over deze pagina: annotaties, en open feedback (`isOpen()`: niet Opgelost en niet Afgewezen, nooit een reactie).
 - **Waar een comment staat.** `placeTrail()` (`route-matching.ts`) maakt één regel: de pagina's van de route, dan het component of element. `Home / Tabs`, `… / 40.2 / doelen / <h2> Doelen`. Zonder de query, die zegt hoe de pagina stond en niet waar hij is; meer dan twee pagina's en de eerste vallen weg (de hele route staat in de `title`). In de kop van een thread op het canvas vallen de pagina's weg: je staat er al. De regel staat in de kop van een thread (`PlaceTrail`, `place-trail.tsx`); in de lijst is het element de titel en staat de pagina onderaan de rij. In een component staat de pil tussen pagina's en element, en het element ernaast zoals in de pil van de spotlight: `Home / ◈ NavBar <a> Dashboard`, in de kop van een instance-thread. Feedback op het hele component heeft nergens pagina's, want die staat op elke pagina met dat component; de kop van z'n thread is alleen de pil, en elke comment daarin noemt z'n instance. Met die regel staat er geen paginalink meer onderaan de kaart, want klikken gaat al naar de pagina.
+
+## Het overzicht
+
+Vergroten in de kop van beide panelen opent `Overview` (`overview.tsx`): dezelfde volledige pagina, op de tab van dat paneel.
+
+- **Het is het paneel, groter.** `panelExpanded` op de context hoort bij `panelOpen` en `panelView`, dus de knoppen op de rail wisselen van tab, en `C`, het profiel en sluiten werken zoals altijd. Varianten en Wijzigingen openen verkleint het. Het kleine paneel is zolang weg (`PanelList` geeft niets terug), maar houdt z'n filters en plek.
+- **Niet modaal, wel de pagina eronder uit.** De rail blijft werken, dus geen `aria-modal`. `OrbitShell` zet `inert` op het frame en er zijn geen pins. Zonder frame (`frame={false}`) kan dat niet: komt de focus op de pagina, dan verkleint het.
+- **Een rij opent z'n thread in het kleine paneel,** naast waar hij over gaat (`asked` in `annotation-panel.tsx`). Terug en Escape gaan dan naar het overzicht, met de focus op die rij, dezelfde plek en dezelfde uitgeklapte feedback.
+- **Groepen** (`utils/overview.ts`): Overal eerst (globale annotaties, feedback op een component of zonder pagina), dan de pagina's op route. Feedback hoort bij de annotatie met z'n `annotationId`, ook als hij op een andere pagina is gegeven; andere feedback bij het smalste `target` dat past.
+- **Feedback** telt comments, nooit reacties. Afgerond is Opgelost en Afgewezen (`isOpen()`). De balk is voor het oog; de filters zeggen hetzelfde in woorden. Zonder filter staat alles er, ook wat opgelost is, anders dan in het paneel.
+- **De link** `?orbit.overview=feedback` (of `annotations`) wordt in de eerste render gelezen (een redirect bij het laden neemt de query mee) en daarna van het adres gehaald. `useVariant()` slaat hem over (`OVERVIEW_PARAM`). Bij een eerste bezoek gaat de rondleiding voor, daarna opent het overzicht. In de rondleiding is Vergroten `disabled`.
 
 ## Server helpers (voor consuming projects)
 

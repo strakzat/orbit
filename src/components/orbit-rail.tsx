@@ -71,6 +71,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
     startTour,
     abandonTour,
     threadVariantsApplied,
+    setPanelExpanded,
   } = useAnnotations();
 
   const [variantsOpen, setVariantsOpen] = useState(false);
@@ -221,6 +222,8 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
           onClick: () => {
             // The two open in the same place.
             setChangesOpen(false);
+            // What a variant changes is behind the overview.
+            setPanelExpanded(false);
             setVariantsOpen((open) => !open);
           },
         },
@@ -245,6 +248,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
           onClick: () => {
             setVariantsOpen(false);
             setProfileOpen(false);
+            setPanelExpanded(false);
             setChangesOpen((open) => !open);
           },
         },

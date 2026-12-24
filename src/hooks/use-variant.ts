@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { comparableValue, parseValue, serializeValue } from "../utils/variants";
+import { OVERVIEW_PARAM } from "../utils/overview";
 import type { OrbitVariant, OrbitVariantValue } from "../types";
 
 /** A variant on a link: `?orbit.rol=administratie`. */
@@ -41,7 +42,9 @@ function load(): Record<string, string> {
     // Nothing stored, or nothing readable.
   }
   const url = new URL(window.location.href);
-  const fromLink = Array.from(url.searchParams).filter(([key]) => key.startsWith(PARAM_PREFIX));
+  const fromLink = Array.from(url.searchParams).filter(
+    ([key]) => key.startsWith(PARAM_PREFIX) && key !== OVERVIEW_PARAM
+  );
   if (fromLink.length) {
     for (const [key, value] of fromLink) {
       stored[key.slice(PARAM_PREFIX.length)] = value;

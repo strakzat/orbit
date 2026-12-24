@@ -36,6 +36,18 @@ export interface AnnotationLabels {
   panelTitle: string;
   /** The panel's name and its button's without feedback: `comments` off. */
   panelTitleAnnotations: string;
+  /** The panel enlarged over the whole frame, as Back from a thread names it. */
+  overview: string;
+  overviewEnlarge: string;
+  overviewMinimize: string;
+  /** What is on every page: global annotations, feedback on a whole component. */
+  overviewEverywhere: string;
+  /** `{done}` of `{total}` feedback is done. */
+  overviewDone: string;
+  /** Under an annotation: `{count}` feedback, `{open}` of it open. */
+  overviewFeedback: string;
+  /** The same for feedback on a page that is on none of its annotations. */
+  overviewOther: string;
   /** The rail's button for what changed, and the pane's name. */
   changes: string;
   /** One change of a version without sections: "1 change". */
@@ -451,6 +463,11 @@ export interface AnnotationContextValue {
    * annotations, or the feedback in a project that has none.
    */
   setPanelOpen: (value: boolean, view?: PanelView) => void;
+  /** The open panel is enlarged over the whole frame: the overview. Closing it ends that too. */
+  panelExpanded: boolean;
+  setPanelExpanded: (value: boolean) => void;
+  /** The overview says it is there: it goes with the shell, on a route without one. */
+  setOverviewMounted: (value: boolean) => void;
   activeAnnotationId: string | null;
   setActiveAnnotationId: (id: string | null) => void;
   /**
