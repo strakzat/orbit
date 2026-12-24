@@ -4,7 +4,7 @@ import { NO_AUTOFILL, ORBIT_UI_ATTR } from "../constants";
 import { LABELS, LANGUAGE_NAMES } from "../labels";
 import { UserIcon, XIcon } from "../icons";
 import { cx } from "../utils/cx";
-import { initials } from "../utils/format";
+import { avatarColor, initials } from "../utils/format";
 import { useStableId } from "../utils/use-stable-id";
 import { ORBIT_VERSION } from "../version";
 import { Choice, Switch } from "./variants-pane";
@@ -23,7 +23,7 @@ export function ViewerIdentity({ required }: { required?: boolean }) {
     { className: "orbit-profile__identity" },
     React.createElement(
       "span",
-      { className: "orbit-profile__avatar", "aria-hidden": true },
+      { className: "orbit-profile__avatar", "data-orbit-avatar": avatarColor(name), "aria-hidden": true },
       name ? initials(name) : React.createElement(UserIcon, { size: 28 })
     ),
     React.createElement("label", { htmlFor: nameId, className: "orbit-sr-only" }, labels.formName),

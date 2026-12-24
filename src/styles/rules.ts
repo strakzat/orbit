@@ -15,6 +15,7 @@
  * button that inverts per theme (black on light, white on dark).
  */
 
+import { AVATAR_COLORS } from "../utils/format";
 import { ANNOTATION_TYPES, STATUS_SLUGS } from "./tokens";
 
 // ── Reset and base ───────────────────────────────────────────────────────────
@@ -152,6 +153,46 @@ const STATUS_TONE: Record<string, string> = {
   pending: "feedback",
   resolved: "success",
 };
+
+// One glass for a viewer wherever they show: beside a comment, on the rail, in the profile. Lit
+// from the top left, in layers: a wide soft light there, a fainter one where it leaves at the
+// bottom right, the tint, and the rim in the transparent border. Under the initials the two lights
+// add up to at most 0.6 of the glow, which format.test.ts counts on: measure the contrast again after
+// changing a position, size or stop here.
+const AVATARS = `
+.orbit-avatar,
+.orbit-rail__monogram,
+.orbit-profile__avatar {
+  --orbit-avatar-tint: var(--orbit-avatar-bg, var(--orbit-avatar-grey-bg));
+  --orbit-avatar-light: var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg));
+  border: 1px solid transparent;
+  background-color: var(--orbit-avatar-tint);
+  background-image:
+    radial-gradient(
+      120% 120% at 12% 6%,
+      color-mix(in srgb, var(--orbit-avatar-light) var(--orbit-avatar-glow), transparent),
+      color-mix(in srgb, var(--orbit-avatar-light) calc(var(--orbit-avatar-glow) * 0.35), transparent) 34%,
+      transparent 62%
+    ),
+    radial-gradient(
+      90% 90% at 92% 96%,
+      color-mix(in srgb, var(--orbit-avatar-light) calc(var(--orbit-avatar-glow) * 0.55), transparent),
+      transparent 48%
+    ),
+    linear-gradient(var(--orbit-avatar-tint), var(--orbit-avatar-tint)),
+    var(--orbit-avatar-rim);
+  background-origin: padding-box, padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, padding-box, border-box;
+  color: var(--orbit-avatar-light);
+}
+
+${AVATAR_COLORS.map(
+  (color) => `[data-orbit-avatar="${color}"] {
+  --orbit-avatar-bg: var(--orbit-avatar-${color}-bg);
+  --orbit-avatar-fg: var(--orbit-avatar-${color}-fg);
+}`
+).join("\n\n")}
+`;
 
 // The feedback tone has no `-primary` suffix, so its slug maps a little differently.
 const STATUS_BRIDGE = Object.values(STATUS_SLUGS)
@@ -369,12 +410,10 @@ const CHROME = `
   width: 24px;
   height: 24px;
   border-radius: var(--orbit-radius-full);
-  background: var(--orbit-glass-chip);
-  box-shadow: var(--orbit-glass-chip-edge);
-  color: var(--orbit-text-primary);
   font-size: var(--orbit-text-2xs);
   font-weight: 600;
-  letter-spacing: 0.3px;
+  /* None: at 24px "WW" would touch the rim. */
+  letter-spacing: 0;
 }
 
 /* A pane over the project: Radial's chrome glass, made dense. The panel and the popovers
@@ -642,16 +681,9 @@ const CHROME = `
   height: 64px;
   margin-bottom: var(--orbit-space-1);
   border-radius: var(--orbit-radius-full);
-  background: var(--orbit-glass-chip);
-  box-shadow: var(--orbit-glass-chip-edge);
-  color: var(--orbit-text-primary);
   font-size: var(--orbit-text-lg);
   font-weight: 600;
   letter-spacing: 0.5px;
-}
-
-.orbit-profile__avatar svg {
-  color: var(--orbit-text-tertiary);
 }
 
 /* Typed straight onto the pane, no field around it. Focus shows as a line under the name, in
@@ -1549,8 +1581,6 @@ const BADGES = `
   width: 26px;
   height: 26px;
   border-radius: var(--orbit-radius-full);
-  background: var(--orbit-bg-tertiary);
-  color: var(--orbit-text-secondary);
   font-size: var(--orbit-text-2xs);
   font-weight: 600;
   letter-spacing: 0.3px;
@@ -3094,6 +3124,7 @@ export const RULES_CSS = [
   BASE,
   TYPE_BRIDGE,
   STATUS_BRIDGE,
+  AVATARS,
   CHROME,
   MARKER,
   POPOVER,

@@ -1,3 +1,4 @@
+import { ANONYMOUS } from "../constants";
 import type { AnnotationLabels } from "../types";
 
 /** Small presentational formatters shared by the comment components. */
@@ -8,6 +9,26 @@ export function initials(name: string): string {
   if (parts.length === 0) return "?";
   if (parts.length === 1) return parts[0][0].toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+/** The avatar colours, each a `--orbit-avatar-<name>-{bg,fg}` pair. Adding or moving one recolours everybody. */
+export const AVATAR_COLORS = ["red", "orange", "yellow", "green", "teal", "blue", "violet", "pink"] as const;
+
+// Without a name: Orbit's own, and what the server writes when there is none.
+const NAMELESS = new Set(["", ANONYMOUS.toLowerCase(), "anoniem"]);
+
+/**
+ * The avatar colour of a name, the same in every browser, however it was cased or spaced.
+ * Undefined, so grey, for nobody in particular.
+ */
+export function avatarColor(name: string): (typeof AVATAR_COLORS)[number] | undefined {
+  const key = name.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  if (NAMELESS.has(key)) return undefined;
+  // FNV-1a, then folded: its low bits alone spread short names poorly.
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 0x01000193);
+  hash ^= hash >>> 15;
+  return AVATAR_COLORS[(hash >>> 0) % AVATAR_COLORS.length];
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

@@ -392,6 +392,44 @@ const SCALES = `
   --orbit-z-tour: 1020;
 `;
 
+// ── Avatars ──────────────────────────────────────────────────────────────────
+
+// The avatars, in both themes like the pins: dark glass in a colour per name (`avatarColor()`),
+// grey without one, lit from the top left in the colour of the initials. The rim is brightest where
+// the light falls, with a second glint opposite. Under the initials the glow is at most about 0.6 of
+// its strength, so they keep 4.5:1; a stronger one has to be measured again.
+const AVATARS = `
+  --orbit-avatar-grey-bg: #202939;
+  --orbit-avatar-grey-fg: #E3E8EF;
+  --orbit-avatar-red-bg: #7F1D2D;
+  --orbit-avatar-red-fg: #FFD6DC;
+  --orbit-avatar-orange-bg: #7A3410;
+  --orbit-avatar-orange-fg: #FFDDC2;
+  --orbit-avatar-yellow-bg: #5E4A08;
+  --orbit-avatar-yellow-fg: #FBE9A6;
+  --orbit-avatar-green-bg: #14532D;
+  --orbit-avatar-green-fg: #BFF3D0;
+  --orbit-avatar-teal-bg: #0F4F55;
+  --orbit-avatar-teal-fg: #B5EFF2;
+  --orbit-avatar-blue-bg: #1B4080;
+  --orbit-avatar-blue-fg: #CFE1FF;
+  --orbit-avatar-violet-bg: #4A2C8F;
+  --orbit-avatar-violet-fg: #E2D6FF;
+  --orbit-avatar-pink-bg: #7A1F5C;
+  --orbit-avatar-pink-fg: #FFD3EE;
+  --orbit-avatar-glow: 26%;
+  --orbit-avatar-rim: conic-gradient(
+    from 315deg,
+    rgba(255, 255, 255, 0.42),
+    rgba(255, 255, 255, 0.07) 22%,
+    rgba(255, 255, 255, 0.07) 34%,
+    rgba(255, 255, 255, 0.2) 50%,
+    rgba(255, 255, 255, 0.07) 66%,
+    rgba(255, 255, 255, 0.07) 78%,
+    rgba(255, 255, 255, 0.42)
+  );
+`;
+
 // ── Pins ─────────────────────────────────────────────────────────────────────
 
 // The pins on the page are glass, like the component chip: a dark film with light text, in
@@ -401,8 +439,8 @@ const PINS = `
   /* Radial's neutral 900, the film every pin is made of. */
   --orbit-pin-glass: #121926;
   --orbit-pin-fg: #F8FAFC;
-  /* Feedback is grey, like the avatar beside a comment: the initials say who, the colour
-     nothing. Resolved is the same pin at half opacity. */
+  /* Feedback is grey, though avatars have a colour: on a pin the colour is the annotation
+     type. The initials say who. Resolved is the same pin at half opacity. */
   --orbit-pin-feedback: #CDD5DF;
   /* Drop shadows, not box shadows: they follow the tail. */
   --orbit-pin-shadow: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.32)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.14));
@@ -430,6 +468,7 @@ export const TOKENS_CSS = `
 :root {
 ${SCALES.trim()}
 ${PINS.trim()}
+${AVATARS.trim()}
 ${DARK_DECLS}
 }
 

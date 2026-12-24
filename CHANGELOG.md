@@ -1,5 +1,12 @@
 # Changelog
 
+## 4.15.3
+
+- **Avatars have a colour.** Each name gets one of eight, the same one everywhere and in every browser, so
+  a long thread shows who is who. They are dark glass lit from the top left: in threads, the panel, the
+  profile and on the rail. Without a name it stays grey, and so do the pins, where colour is the kind of
+  annotation. Override them with `--orbit-avatar-*`.
+
 ## 4.15.2
 
 - **Placing feedback and the panel are never on together.** Place feedback, or C, closes the panel, and
