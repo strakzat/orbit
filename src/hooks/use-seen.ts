@@ -41,7 +41,13 @@ function save(project: string, seen: Seen) {
  * after mount, so a server-rendered page and its first client render agree; until then nothing
  * is unread.
  */
-export function useSeen(project: string, comments: Comment[], viewerName: string) {
+export function useSeen(
+  project: string,
+  comments: Comment[],
+  viewerName: string,
+  /** By id, what this browser wrote: without a name, the viewer's own comment is "Anonymous" too. */
+  ownIds: Record<string, unknown>
+) {
   const [seen, setSeen] = useState<Seen | null>(null);
 
   useIsomorphicLayoutEffect(() => setSeen(loadAll()[project] ?? {}), [project]);
@@ -54,13 +60,13 @@ export function useSeen(project: string, comments: Comment[], viewerName: string
     for (const comment of comments) {
       if (!comment.annotationId || comment.deleted || comment.delivery) continue;
       if (seen[comment.annotationId]?.includes(keyOf(comment))) continue;
-      const own = !!viewerName && comment.auteur === viewerName;
+      const own = comment.id in ownIds || (!!viewerName && comment.auteur === viewerName);
       if (!own) unseen.add(comment.annotationId);
       if (comment.antwoord) unseenReplies.add(answerId(comment.id));
       if (comment.parentId && !own) unseenReplies.add(comment.id);
     }
     return { unseen, unseenReplies };
-  }, [seen, comments, viewerName]);
+  }, [seen, comments, viewerName, ownIds]);
 
   /** The thread is open: everything in it now is read. */
   const markSeen = useCallback(

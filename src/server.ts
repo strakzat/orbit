@@ -412,8 +412,11 @@ async function emptyComment(id: string, headers: Record<string, string>): Promis
   return { status: 200, body: { id } };
 }
 
-/** A reply whose comment was deleted in Notion itself: without its relation it would read as new feedback. */
-function isLostReply(page: any): boolean {
+/**
+ * A reply whose comment was deleted in Notion itself: without its relation it would read as new
+ * feedback. Leave these out in a GET handler of your own.
+ */
+export function isLostReply(page: any): boolean {
   const { Status, Naam, [REPLY_COLUMN]: parent } = page.properties;
   const name = getPlainText(Naam);
   return !Status?.select && !parent?.relation?.length && (name.startsWith(REPLY_MARK) || name === DELETED_NAME);

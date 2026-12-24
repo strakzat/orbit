@@ -556,16 +556,10 @@ export function AnnotationProvider({
   const { unseen: unseenAnnotationIds, unseenReplies, markSeen: markRealSeen } = useSeen(
     commentsConfig?.project ?? "",
     realComments,
-    viewer.name
+    viewer.name,
+    ownTokens
   );
-  // By the token as well as the name: without a name, the viewer's own reply is "Anonymous" too.
-  const unseenReplyIds = useMemo(
-    () =>
-      withReplies && !touring
-        ? new Set(Array.from(unseenReplies).filter((id) => !(id in ownTokens)))
-        : NO_REPLIES,
-    [withReplies, touring, unseenReplies, ownTokens]
-  );
+  const unseenReplyIds = withReplies && !touring ? unseenReplies : NO_REPLIES;
   // Reading a sample is not reading the project's feedback.
   const markSeen = touring ? NOTHING_TO_MARK : markRealSeen;
   useEffect(() => {

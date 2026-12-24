@@ -87,11 +87,15 @@ export function CommentForm({
     if (!canSend) return;
     setIsSubmitting(true);
     setError(null);
+    // On its way it is no longer a draft: a thread reopened meanwhile must not offer it again.
+    if (draftKey) setDraft(draftKey, "");
     try {
       await onSubmit({ auteur, comment: comment.trim() });
-      setComment("");
+      setCommentState("");
     } catch {
       setError(labels.formError);
+      // Not sent after all. Something typed since, in the reopened thread, comes first.
+      if (draftKey && !getDraft(draftKey)) setDraft(draftKey, comment);
     } finally {
       setIsSubmitting(false);
     }

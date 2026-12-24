@@ -163,7 +163,9 @@ export function FeedbackMarkers() {
       const openCount = comments.filter((c) => isOpen(c.status)).length;
       // Done is done, if the viewer says so: no pin, and no place in the column either. Unless it's
       // open: a component's thread can open one of its instances, whatever its pin would be.
-      if (openCount === 0 && !showResolvedPins && annotationId !== activeAnnotationId) continue;
+      // And unless someone replied since: "it still happens" must not land out of sight.
+      const news = allReplies.some((c) => c.annotationId === annotationId && unseenReplyIds.has(c.id));
+      if (openCount === 0 && !showResolvedPins && !news && annotationId !== activeAnnotationId) continue;
       // An open thread stays: it follows its pin to the edge of the frame.
       if (el && annotationId !== activeAnnotationId && outOfArea(el.getBoundingClientRect(), area)) continue;
       // The thread's first comment, whatever order the API gave them in.
@@ -193,6 +195,8 @@ export function FeedbackMarkers() {
     );
   }, [
     allComments,
+    allReplies,
+    unseenReplyIds,
     allAnnotations,
     registeredMarkerIds,
     commentsConfig,

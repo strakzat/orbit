@@ -128,7 +128,9 @@ that endpoint; deploy it (e.g. on Vercel), setting the three Notion variables th
 
 ```js
 // api/comments.js
-import { createCommentsHandler } from "@strakzat/orbit/server";
+import { createCommentsHandler
+  isLostReply,
+} from "@strakzat/orbit/server";
 
 export default createCommentsHandler();
 ```
@@ -486,9 +488,9 @@ import {
 page's body: the screenshot of the spot, uploaded to Notion.
 
 ```ts
-const { annotationId, auteur, comment, pagina, label, varianten, component, screenshot } = req.body;
+const { annotationId, auteur, comment, pagina, label, varianten, component, screenshot, parentId } = req.body;
 const properties = buildNotionCommentProperties(
-  { annotationId, auteur, comment, pagina, label, varianten, component },
+  { annotationId, auteur, comment, pagina, label, varianten, component, parentId },
   NOTION_PROJECT_ID
 );
 const children = await buildNotionCommentChildren({ annotationId, comment, screenshot }, NOTION_API_KEY);
@@ -565,7 +567,7 @@ const response = await fetch(`https://api.notion.com/v1/databases/${NOTION_DATAB
   body: JSON.stringify({ filter }),
 });
 const data = await response.json();
-const comments = data.results.map(parseNotionComment);
+const comments = data.results.filter((page) => !isLostReply(page)).map(parseNotionComment);
 ```
 
 ---

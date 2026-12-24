@@ -6,7 +6,7 @@
   thread gets Reply, for the client and for us alike. Replies sit under what they answer, oldest first;
   past two levels they line up and say who they answer. A reply gets no pin and counts nowhere as
   feedback. A new one puts a white dot on the pin and on the comment's card in the panel, which says how
-  many replies there are.
+  many replies there are. Resolved feedback with a new reply is back on the page until it is read.
 - **It needs one column first**: a relation `Reactie op` in the Notion database, to that same database.
   Without it a reply is refused, never saved as new feedback. `npx orbit-feedback init --check` says
   whether it is there. Off, the default, there is no Reply and threads look as they did.

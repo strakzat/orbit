@@ -262,7 +262,7 @@ Opt-in met `comments.replies`. We zeggen "comment" en "reactie". Uit is er geen 
 - **De boom** staat in `CommentThread`, oudste eerst. Twee niveaus springen in; dieper staan ze recht onder elkaar en zegt elk aan wie hij antwoordt ("aan Klant A"), want het paneel is smal. Reageren opent `CommentForm` onder de comment, één tegelijk. Escape sluit alleen de composer.
 - **Onthouden.** Wat getypt en niet verstuurd is, blijft per composer in de provider (`getDraft`, `setDraft`, `draftKey` op `CommentForm`) tot de pagina weggaat, ook voor de composer onderaan de thread. Een thread met een half getypte reactie opent met die composer open. Niet in de tour.
 - **Oud `Antwoord`** is de eerste reactie, van Strakzat (`labels.replyAnswerAuthor`), zonder tijd, want die weet Notion niet. Een reactie daarop hangt aan de comment zelf.
-- **Ongelezen.** `unseenReplyIds` geeft de feedbackpin een witte stip, en de kaart in het paneel een stip bij "2 reacties". Alleen reacties, niet nieuwe comments: anders stond bij een nieuwe kijker overal een stip.
+- **Ongelezen.** `unseenReplyIds` geeft de feedbackpin een witte stip, en de kaart in het paneel een stip bij "2 reacties". Alleen reacties, niet nieuwe comments: anders stond bij een nieuwe kijker overal een stip. Opgeloste feedback met een ongelezen reactie heeft weer een pin en een kaart, wat de filters ook zeggen: "het gebeurt nog steeds" mag niet uit beeld landen.
 - **Verwijderen met reacties eronder.** De server vraagt eerst of er reacties zijn. Zo ja, dan maakt hij de rij leeg (tekst, naam, `Antwoord`, screenshot) en heet hij `Comment verwijderd` (`DELETED_NAME`); de `Status` blijft, want het gesprek kan nog open zijn. In de thread staat dan "Comment verwijderd" met de reacties eronder; verdwijnt de laatste reactie, dan verdwijnt die plek ook.
 - **Automatisering.** Een reactie heeft geen status, dus `queryOpen()` ziet hem nooit als punt. Elk punt krijgt z'n gesprek als `reacties`. De CLI filtert nooit op `Reactie op`: Notion weigert een filter op een kolom die er niet is.
 
@@ -307,11 +307,11 @@ Het package exporteert de hele comments API via `@strakzat/orbit/server`: `creat
 Wie toch een eigen handler bouwt, gebruikt de helpers eronder — ze garanderen dat alle velden (inclusief `pagina`) correct worden opgeslagen, zolang de handler ze doorgeeft.
 
 ```typescript
-import { buildNotionCommentChildren, buildNotionCommentProperties, parseNotionComment } from "@strakzat/orbit/server";
+import { buildNotionCommentChildren, buildNotionCommentProperties, isLostReply, parseNotionComment } from "@strakzat/orbit/server";
 
 // POST handler — bouwt alle Notion properties inclusief Pagina, en de body: de screenshot
 const properties = buildNotionCommentProperties(
-  { annotationId, auteur, comment, pagina, label, varianten, component },
+  { annotationId, auteur, comment, pagina, label, varianten, component, parentId },
   NOTION_PROJECT_ID
 );
 const children = await buildNotionCommentChildren({ annotationId, comment, screenshot }, NOTION_API_KEY);
@@ -322,7 +322,7 @@ await fetch(`https://api.notion.com/v1/pages`, {
 });
 
 // GET handler — parsed Notion page → Comment object
-const comments = data.results.map(parseNotionComment);
+const comments = data.results.filter((page) => !isLostReply(page)).map(parseNotionComment);
 ```
 
 **De screenshot.** Elke nieuwe comment krijgt een screenshot mee: de app zonder Orbit erop, bijgesneden tot wat de kijker zag, het element blauw omlijnd (`utils/screenshot.ts`). Orbit rendert hem met html-to-image, gebundeld (devDependency, door tsup ingelijfd; de licentie staat in `THIRD-PARTY-NOTICES.md`) en via een dynamische `import()` pas geladen als er feedback verstuurd wordt: in ESM een eigen chunk. html-to-image bouwt de pagina na uit de DOM, dus geen prompt van de browser; wat hij niet na kan bouwen (cross-origin beelden zonder CORS, iframes, video) blijft leeg. Orbit blijft uit de kopie via de `filter` van html-to-image, dus aan de pagina zelf verandert niets: `data-orbit-capturing` op `<html>` verborg elke `.orbit-root` op de echte pagina, en dat was een zichtbare flits. Rect en scrollpositie worden gelezen bij versturen, het renderen begint na de volgende paint. `comments.screenshot: false` zet het uit; een functie (`ScreenshotCapture`) rendert met een library van het project, en alleen daarvoor staat `data-orbit-capturing` nog aan. De renderer krijgt `target`, de scroll-container van het frame (of `document.body` zonder frame), en `options` (`width`, `height`, `style`) die hem op volle hoogte neerleggen, want een kopie van de DOM vergeet waar hij gescrold stond; Orbit snijdt het zichtbare stuk eruit. Zo blijven ook de ronde hoeken van het frame buiten beeld. Transparante delen krijgen de eerste achtergrond eronder. Een JPEG van maximaal 1600px breed, als data-URL in de POST. `buildNotionCommentChildren` uploadt hem via Notions File Upload API en geeft een image-blok voor `children`. Niets hiervan houdt de feedback tegen: een fout, een renderer die na 10 seconden niets gaf, een 413 van de route (dan opnieuw zonder) of een mislukte upload, en de comment gaat zonder screenshot.

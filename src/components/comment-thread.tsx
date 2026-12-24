@@ -13,6 +13,8 @@ import type { Comment } from "../types";
 // who it answers.
 const MAX_INDENT = 2;
 
+const draftKey = (id: string) => `reply:${id}`;
+
 interface CommentThreadProps {
   comments: Comment[];
   isLoading: boolean;
@@ -25,11 +27,28 @@ export function CommentThread({ comments, isLoading, error }: CommentThreadProps
     useAnnotationsSafe();
   const withReplies = !!commentsConfig?.replies;
   const sendReply = useReply();
-  // Where the composer is open. Not touched yet, it is where a reply was left unsent.
-  const [picked, setPicked] = useState<string | null | undefined>(undefined);
+  // Where the reply composer is open, and whether the viewer opened it: then it takes the focus.
+  const [replying, setReplying] = useState<{ id: string; byViewer: boolean } | null>(null);
+  const setPicked = (id: string | null) => {
+    restoredRef.current = true;
+    setReplying(id === null ? null : { id, byViewer: true });
+  };
+  // Once, when the comments are there: it opens where a reply was left unsent.
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (restoredRef.current || !withReplies || comments.length === 0) return;
+    restoredRef.current = true;
+    const id = comments.flatMap((c) => [c.id, answerId(c.id)]).find((id) => getDraft(draftKey(id)));
+    if (id) setReplying({ id, byViewer: false });
+  }, [comments, withReplies, getDraft]);
   const ref = useRef<HTMLDivElement>(null);
   // Said once a comment of the viewer's is gone; the focus stays in the thread it was in.
   const [notice, setNotice] = useState("");
+  // Emptied first: the same words twice are no change, and a screen reader says nothing.
+  const say = (text: string) => {
+    setNotice("");
+    window.setTimeout(() => setNotice(text), 50);
+  };
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -38,14 +57,14 @@ export function CommentThread({ comments, isLoading, error }: CommentThreadProps
   const status = React.createElement("span", { className: "orbit-sr-only", role: "status" }, notice);
   const remove = (id: string) => async () => {
     await deleteComment(id);
-    setNotice(labels.commentDeleted);
+    say(labels.commentDeleted);
     ref.current?.focus();
   };
 
   // Never sent, so nothing to ask the API: it only leaves this page.
   const discard = (id: string) => async () => {
     discardComment(id);
-    setNotice(labels.commentDeleted);
+    say(labels.commentDeleted);
     ref.current?.focus();
   };
 
@@ -94,8 +113,6 @@ export function CommentThread({ comments, isLoading, error }: CommentThreadProps
     );
   }
 
-  const draftKey = (id: string) => `reply:${id}`;
-  const replyingTo = picked === undefined ? comments.flatMap((c) => [c.id, answerId(c.id)]).find((id) => getDraft(draftKey(id))) : picked;
   const focusReply = (id: string) =>
     ref.current?.querySelector<HTMLElement>(`[data-orbit-reply="${CSS.escape(id)}"]`)?.focus();
 
@@ -103,7 +120,7 @@ export function CommentThread({ comments, isLoading, error }: CommentThreadProps
     const { comment, target } = node;
     // Its id is the API's by then. Until it is there, a reply has nothing to hang on.
     const canReply = !comment.deleted && (!target.delivery || target.delivery === "sent");
-    const isReplying = canReply && replyingTo === comment.id;
+    const isReplying = canReply && replying?.id === comment.id;
     return React.createElement(
       "li",
       { key: comment.id, className: "orbit-thread__item" },
@@ -128,13 +145,13 @@ export function CommentThread({ comments, isLoading, error }: CommentThreadProps
           React.createElement(CommentForm, {
             draftKey: draftKey(comment.id),
             // Opened by the viewer. Back with an unsent reply, the focus stays where the thread put it.
-            autoFocus: picked !== undefined,
+            autoFocus: replying?.byViewer,
             label: fill(labels.replyActionTo, { name: comment.auteur }),
             placeholder: labels.replyPlaceholder,
             onSubmit: async (data) => {
               sendReply(target, data);
               setPicked(null);
-              if (tourStep === null) setNotice(labels.replyPlaced);
+              if (tourStep === null) say(labels.replyPlaced);
               focusReply(comment.id);
             },
           })

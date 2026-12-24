@@ -183,14 +183,31 @@ export function AnnotationPanel() {
 
   // What is under each comment, for its card: how many replies, and whether one is new.
   const replies = useMemo(() => {
-    const under = new Map<string, { count: number; unseen: boolean }>();
+    const under = new Map<string, { count: number; unseen: boolean; ids: Set<string> }>();
     if (!commentsConfig?.replies) return under;
     for (const node of buildThread([...allFeedback, ...allReplies], labels.replyAnswerAuthor)) {
       const list = repliesOf(node);
-      under.set(node.comment.id, { count: list.length, unseen: list.some((c) => unseenReplyIds.has(c.id)) });
+      under.set(node.comment.id, {
+        count: list.length,
+        unseen: list.some((c) => unseenReplyIds.has(c.id)),
+        ids: new Set(list.map((c) => c.id)),
+      });
     }
     return under;
   }, [commentsConfig, allFeedback, allReplies, unseenReplyIds, labels]);
+
+  // Resolved feedback someone replied to since shows whatever the filter says. Read, it stays until
+  // the panel closes: gone at once, Back would have no card to go to.
+  const newsRef = useRef(new Set<string>());
+  if (!panelOpen) newsRef.current.clear();
+  else
+    for (const c of allReplies) {
+      if (!unseenReplyIds.has(c.id)) continue;
+      const parent = [...replies].find(([, under]) => under.ids.has(c.id))?.[0];
+      if (parent) newsRef.current.add(parent);
+    }
+  const passesStatus = (c: Comment) =>
+    statusFilter.size === 0 || statusFilter.has(c.status) || newsRef.current.has(c.id);
 
   if (!mounted || !panelOpen) return null;
 
@@ -207,7 +224,7 @@ export function AnnotationPanel() {
   const pageFeedback = allFeedback.filter((c) => isOnPage(c, currentRoute, componentsOnPage));
   const sourceFeedback = tab === "page" ? pageFeedback : allFeedback;
   const filteredFeedback = sourceFeedback.filter((c) => {
-    if (statusFilter.size > 0 && !statusFilter.has(c.status)) return false;
+    if (!passesStatus(c)) return false;
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       if (
@@ -285,7 +302,7 @@ export function AnnotationPanel() {
         count:
           view === "annotations"
             ? currentAnnotations.length
-            : pageFeedback.filter((c) => statusFilter.size === 0 || statusFilter.has(c.status)).length,
+            : pageFeedback.filter(passesStatus).length,
       },
       {
         key: "all" as const,
@@ -293,7 +310,7 @@ export function AnnotationPanel() {
         count:
           view === "annotations"
             ? allAnnotations.length
-            : allFeedback.filter((c) => statusFilter.size === 0 || statusFilter.has(c.status)).length,
+            : allFeedback.filter(passesStatus).length,
       },
     ].map((t) =>
       React.createElement(
