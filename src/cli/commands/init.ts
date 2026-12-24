@@ -117,6 +117,16 @@ async function checkSchema(): Promise<boolean> {
     problems.push(`Property "${PROPS.reactieOp}" wijst naar een andere database, verwacht een relatie naar deze database zelf.`);
   }
 
+  // Optional: only a project with `comments.emoji` writes it.
+  const emojiProp = props[PROPS.emoji];
+  if (!emojiProp) {
+    process.stdout.write(
+      `Let op: geen property "${PROPS.emoji}" (rich_text). Nodig zodra comments.emoji aanstaat.\n`
+    );
+  } else if (emojiProp.type !== "rich_text") {
+    problems.push(`Property "${PROPS.emoji}" heeft type ${emojiProp.type}, verwacht rich_text.`);
+  }
+
   const statusProp = props[PROPS.status];
   if (statusProp?.type === "select") {
     const options = new Set(

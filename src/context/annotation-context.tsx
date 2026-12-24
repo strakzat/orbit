@@ -7,7 +7,7 @@ import type { SendFailure,
   OrbitVariant,
   TourStepId,
 } from "../types";
-import { COMPONENT_ATTR, resolveSettings } from "../constants";
+import { ANONYMOUS, COMPONENT_ATTR, resolveSettings } from "../constants";
 import { resolveLabels } from "../labels";
 import { useViewer } from "../hooks/use-viewer";
 import { useSeen } from "../hooks/use-seen";
@@ -24,6 +24,8 @@ import { useAllComments } from "../hooks/use-all-comments";
 import { applyVariant, describeVariants as describe, holdsValue, threadVariants } from "../utils/variants";
 import { visibleComments } from "../utils/threads";
 import { SEND_TIMEOUT_MS } from "../utils/post-comment";
+import { withOwnEmoji } from "../utils/emoji";
+import { useEmojiKey } from "../hooks/use-emoji-key";
 import { tourAnchors, tourSample, type TourAnchor } from "../utils/tour";
 
 /** The names of the components on the page now. */
@@ -601,6 +603,80 @@ export function AnnotationProvider({
     [ownTokens, apiBase, project, forgetOwnComment, refreshComments]
   );
 
+  // The viewer's own emoji, laid over whatever list a comment came from: each polls on its own, and
+  // a click has to stay through the poll that left before it.
+  const { emojiId, getKey: getEmojiKey, rememberId: rememberEmojiId } = useEmojiKey(project);
+  const [emojiEdits, setEmojiEdits] = useState<ReadonlyMap<string, ReadonlyMap<string, boolean>>>(() => new Map());
+  // The tour's stay in the tour.
+  useEffect(() => setEmojiEdits(new Map()), [touring]);
+  const editEmoji = useCallback(
+    (commentId: string, emoji: string, on: boolean | undefined) =>
+      setEmojiEdits((prev) => {
+        const edits = new Map(prev.get(commentId));
+        if (on === undefined) edits.delete(emoji);
+        else edits.set(emoji, on);
+        return new Map(prev).set(commentId, edits);
+      }),
+    []
+  );
+  // One at a time: the server reads the row and writes it back, and two at once lose one.
+  const emojiQueue = useRef<Promise<unknown>>(Promise.resolve());
+  const emojiTurns = useRef(new Map<string, number>());
+  // What the API last said yes to: a list on the page may be older than that.
+  const emojiSaved = useRef(new Map<string, boolean>());
+  const viewerName = viewer.name.trim() || ANONYMOUS;
+  const setEmoji = useCallback(
+    async (commentId: string, emoji: string, on: boolean) => {
+      editEmoji(commentId, emoji, on);
+      if (touringRef.current) return;
+      const slot = `${commentId} ${emoji}`;
+      const turn = (emojiTurns.current.get(slot) ?? 0) + 1;
+      emojiTurns.current.set(slot, turn);
+      // A later click on the same emoji decides, not what became of this one.
+      const isLast = () => emojiTurns.current.get(slot) === turn;
+      const letGoLater = () =>
+        window.setTimeout(() => {
+          if (!isLast()) return;
+          emojiSaved.current.delete(slot);
+          editEmoji(commentId, emoji, undefined);
+        }, SENT_LINGER_MS);
+      const send = async () => {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
+        const res = await fetch(`${apiBase || window.location.origin}/api/comments`, {
+          method: "PATCH",
+          // Through a click on a link right after it.
+          keepalive: true,
+          signal: controller.signal,
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ project, id: commentId, emoji, on, name: viewerName, key: getEmojiKey() }),
+        }).finally(() => clearTimeout(timeout));
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const { viewerId } = await res.json();
+        if (typeof viewerId === "string") rememberEmojiId(viewerId);
+      };
+      const sending = emojiQueue.current.then(send);
+      emojiQueue.current = sending.catch(() => {});
+      try {
+        await sending;
+        emojiSaved.current.set(slot, on);
+        void refreshComments();
+        letGoLater();
+      } catch (err) {
+        console.warn("[@strakzat/orbit] Emoji niet opgeslagen:", err);
+        if (!isLast()) return;
+        editEmoji(commentId, emoji, emojiSaved.current.get(slot));
+        letGoLater();
+        throw err;
+      }
+    },
+    [apiBase, project, viewerName, editEmoji, getEmojiKey, rememberEmojiId, refreshComments]
+  );
+  const emojiOf = useCallback(
+    (c: Comment) => withOwnEmoji(c.emoji ?? [], emojiEdits.get(c.id), { id: emojiId, name: viewerName }),
+    [emojiEdits, emojiId, viewerName]
+  );
+
   // What the viewer has not read yet: a white dot on the annotation's pin. An open popover reads
   // its thread, also what arrives while it is open; the panel's thread page does the same.
   const { unseen: unseenAnnotationIds, unseenReplies, markSeen: markThreadSeen } = useSeen(
@@ -720,6 +796,9 @@ export function AnnotationProvider({
       allComments,
       allReplies,
       replyCount,
+      emojiOf,
+      emojiId,
+      setEmoji,
       unseenReplyIds,
       getDraft,
       setDraft,
@@ -781,6 +860,9 @@ export function AnnotationProvider({
       allComments,
       allReplies,
       replyCount,
+      emojiOf,
+      emojiId,
+      setEmoji,
       unseenReplyIds,
       getDraft,
       setDraft,

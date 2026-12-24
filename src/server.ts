@@ -4,6 +4,7 @@
  */
 
 import { MAX_COMMENT_LENGTH } from "./limits";
+import { knownEmoji, parseEmoji, writeEmoji } from "./utils/emoji";
 import type { Comment } from "./types";
 
 export { parseChangelog, sectionEntries } from "./utils/changelog";
@@ -27,6 +28,8 @@ interface CommentInput {
 /** In a reply's name in Notion. Also how a reply that lost its relation is still known as one. */
 const REPLY_MARK = "↳ ";
 const REPLY_COLUMN = "Reactie op";
+const EMOJI_COLUMN = "Emoji";
+const MAX_NAME_LENGTH = 100;
 
 const NOTION_BASE = "https://api.notion.com/v1";
 const NOTION_VERSION = "2022-06-28";
@@ -217,10 +220,22 @@ async function subtle(): Promise<SubtleCrypto> {
  * goes back to whoever POSTed the comment, and only to them; the GET never carries it.
  */
 export async function commentDeleteToken(pageId: string, secret: string): Promise<string> {
+  return sign(`orbit-delete:${pageId}`, secret);
+}
+
+/**
+ * Who an emoji is from, next to it in Notion and in every GET. Made from a key only their browser
+ * has: the id shows which are theirs, and doesn't let anyone else take them back.
+ */
+async function emojiViewerId(key: string, secret: string): Promise<string> {
+  return (await sign(`orbit-emoji:${key}`, secret)).slice(0, 16);
+}
+
+async function sign(message: string, secret: string): Promise<string> {
   const crypto = await subtle();
   const encoder = new TextEncoder();
   const key = await crypto.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const signature = await crypto.sign("HMAC", key, encoder.encode(`orbit-delete:${pageId}`));
+  const signature = await crypto.sign("HMAC", key, encoder.encode(message));
   return Array.from(new Uint8Array(signature), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
@@ -235,7 +250,8 @@ function sameToken(a: string, b: string): boolean {
 /**
  * The comments API, framework-free: GET lists the project's comments (one element's with
  * `?annotationId=`), POST creates one with every field Orbit sends, DELETE moves one to Notion's
- * trash for whoever wrote it, with every reply to it. `createCommentsHandler` wraps it for Node; call
+ * trash for whoever wrote it, with every reply to it, PATCH gives
+ * or takes back an emoji. `createCommentsHandler` wraps it for Node; call
  * this directly from a runtime with its own request shape.
  */
 export async function handleCommentsRequest(
@@ -362,8 +378,40 @@ export async function handleCommentsRequest(
     return (await archive(id, headers)) ?? { status: 200, body: { id } };
   }
 
-  return { status: 405, body: { error: "Method not allowed" }, headers: { Allow: "GET, POST, DELETE" } };
+  if (request.method === "PATCH") {
+    const { id, on, key } = request.body ?? {};
+    const emoji = knownEmoji(request.body?.emoji);
+    if (typeof id !== "string" || !id || !emoji || typeof on !== "boolean" || !/^[0-9a-f]{32}$/.test(String(key))) {
+      return { status: 400, body: { error: "id, emoji, on and key are required" } };
+    }
+    const response = await fetch(`${NOTION_BASE}/pages/${encodeURIComponent(id)}`, { headers });
+    const page: any = await response.json().catch(() => ({}));
+    if (!response.ok) return notionError(page, response.status);
+    // Anyone can send an id, and the key opens more than this project's feedback.
+    if (!isOfProject(page, projectId)) return { status: 404, body: { error: "No such comment in this project" } };
+
+    // A name is one line, and can't end in an id of its own.
+    const sentName = typeof request.body.name === "string" ? request.body.name : "";
+    const name = sentName.replace(/[\s·]+/g, " ").trim().slice(0, MAX_NAME_LENGTH) || "Anoniem";
+    const by = await emojiViewerId(key, secret!);
+    // Notion can't add to a text: two people in the same second, and the last one wins.
+    const text = writeEmoji(getPlainText(page.properties[EMOJI_COLUMN]), { emoji, name, by }, on);
+    const failed = await patchPage(
+      id,
+      { properties: { [EMOJI_COLUMN]: { rich_text: text ? textObjects(text) : [] } } },
+      headers
+    );
+    return failed ?? { status: 200, body: { id, emoji: parseEmoji(text), viewerId: by } };
+  }
+
+  return { status: 405, body: { error: "Method not allowed" }, headers: { Allow: "GET, POST, PATCH, DELETE" } };
 }
+
+/** Notion writes an id with dashes or without. */
+const plainId = (id: unknown) => String(id).replace(/-/g, "").toLowerCase();
+
+const isOfProject = (page: any, projectId: string): boolean =>
+  !!page.properties?.Project?.relation?.some((project: any) => plainId(project.id) === plainId(projectId));
 
 const notionError = (error: any, status: number): CommentsApiResponse => ({
   status: 502,
@@ -490,7 +538,7 @@ export function createCommentsHandler(options: CommentsApiOptions = {}) {
     let result: CommentsApiResponse;
     try {
       const query = req.query ?? Object.fromEntries(new URL(req.url ?? "/", "http://localhost").searchParams);
-      const body = req.method === "POST" || req.method === "DELETE" ? await readBody(req) : undefined;
+      const body = ["POST", "PATCH", "DELETE"].includes(req.method ?? "") ? await readBody(req) : undefined;
       result = await handleCommentsRequest({ method: req.method, query, body }, options);
     } catch (err: any) {
       console.error("[@strakzat/orbit]", err);
@@ -515,6 +563,7 @@ async function readBody(req: NodeRequest): Promise<unknown> {
  * Use this in your GET /api/comments handler.
  */
 export function parseNotionComment(page: any): Comment {
+  const emoji = parseEmoji(getPlainText(page.properties[EMOJI_COLUMN]));
   return {
     id: page.id,
     parentId: page.properties[REPLY_COLUMN]?.relation?.[0]?.id,
@@ -528,6 +577,7 @@ export function parseNotionComment(page: any): Comment {
     pagina: getPlainText(page.properties["Pagina"]),
     varianten: getPlainText(page.properties["Varianten"]) || undefined,
     component: getPlainText(page.properties["Component"]) || undefined,
+    ...(emoji.length ? { emoji } : {}),
   };
 }
 

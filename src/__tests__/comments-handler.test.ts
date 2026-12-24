@@ -267,6 +267,44 @@ describe("handleCommentsRequest", () => {
     expect(busy).toHaveBeenCalledTimes(1);
   });
 
+  const BROWSER = "0123456789abcdef".repeat(2);
+  const emojiRow = (text: string, project = "proj") =>
+    notionPage({ Project: { relation: [{ id: project }] }, Emoji: { rich_text: text ? [{ plain_text: text }] : [] } });
+  const patch = (body: object) => handleCommentsRequest({ method: "PATCH", body: { id: "page-1", key: BROWSER, ...body } }, options);
+
+  it("PATCH adds an emoji under what others gave, and takes back only the viewer's own", async () => {
+    let column = "zelf getypt\n👍 Klant · 00ff";
+    const fetch = vi.fn(async (_url?: string, init?: RequestInit) => {
+      if (init?.method !== "PATCH") return json(emojiRow(column));
+      column = JSON.parse(init.body as string).properties.Emoji.rich_text.map((t: any) => t.text.content).join("");
+      return json({});
+    });
+    vi.stubGlobal("fetch", fetch);
+
+    const given = await patch({ emoji: "👍", on: true, name: " Jasper ·\nx " });
+    const { viewerId, emoji } = given.body as any;
+    expect(emoji).toEqual([{ emoji: "👍", name: "Klant", by: "00ff" }, { emoji: "👍", name: "Jasper x", by: viewerId }]);
+    expect(column).not.toContain(BROWSER);
+    // Twice is once.
+    await patch({ emoji: "👍", on: true, name: "Jasper" });
+    expect(column.split("\n")).toHaveLength(3);
+    // Another browser, under the same name, takes nothing of theirs away.
+    await patch({ emoji: "👍", on: false, name: "Jasper", key: BROWSER.replace("0", "f") });
+    expect(column.split("\n")).toHaveLength(3);
+    await patch({ emoji: "👍", on: false });
+    expect(column).toBe("zelf getypt\n👍 Klant · 00ff");
+  });
+
+  it("PATCH refuses another project's row, an emoji outside the set and a request without a key", async () => {
+    const fetch = vi.fn(async () => json(emojiRow("", "other")));
+    vi.stubGlobal("fetch", fetch);
+    expect((await patch({ emoji: "👍", on: true })).status).toBe(404);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect((await patch({ emoji: "💩", on: true })).status).toBe(400);
+    expect((await patch({ emoji: "👍", on: true, key: "x" })).status).toBe(400);
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("POST writes a reply as a relation without a status, and reads it back", async () => {
     const fetch = vi
       .fn()
@@ -319,7 +357,7 @@ describe("handleCommentsRequest", () => {
   });
 
   it("refuses other methods, and says so without the Notion settings", async () => {
-    expect(await handleCommentsRequest({ method: "PUT" }, options)).toMatchObject({ status: 405, headers: { Allow: "GET, POST, DELETE" } });
+    expect(await handleCommentsRequest({ method: "PUT" }, options)).toMatchObject({ status: 405, headers: { Allow: "GET, POST, PATCH, DELETE" } });
     vi.stubEnv("NOTION_API_KEY", "");
     expect((await handleCommentsRequest({ method: "GET" }, { databaseId: "db", projectId: "proj" })).status).toBe(500);
     vi.unstubAllEnvs();

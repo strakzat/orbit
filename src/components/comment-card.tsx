@@ -6,10 +6,13 @@ import { avatarColor, initials, relativeTime } from "../utils/format";
 import { fill } from "../labels";
 import { isComponentWide } from "../utils/route-matching";
 import { canRetry } from "../utils/send-failure";
+import { EmojiChips, EmojiPicker } from "./comment-emoji";
+import { groupEmoji } from "../utils/emoji";
 import { ConfirmDialog } from "./confirm-dialog";
 import { FailureText } from "./failure-text";
 import { StatusPill } from "./status-pill";
 import { TrashIcon } from "../icons";
+import { answerId } from "../utils/threads";
 import { parseVariantLines } from "../utils/variants";
 import { PlaceTrail } from "./place-trail";
 import { VariantsChip } from "./variants-chip";
@@ -56,7 +59,30 @@ export function CommentCard({
   deleteReplies = 0,
   replies,
 }: CommentCardProps) {
-  const { labels, retryComment, commentsConfig } = useAnnotationsSafe();
+  const { labels, retryComment, commentsConfig, emojiOf, emojiId, setEmoji, announce } = useAnnotationsSafe();
+  // In a thread only, and only on a row of its own in Notion: not one on its way, nor an old `Antwoord`.
+  const canEmoji =
+    !!commentsConfig?.emoji &&
+    !onSelect &&
+    (!comment.delivery || comment.delivery === "sent") &&
+    comment.id !== answerId(comment.parentId ?? "");
+  const emoji = canEmoji ? groupEmoji(emojiOf(comment), emojiId) : [];
+  const [picking, setPicking] = useState(false);
+  const [emojiFailed, setEmojiFailed] = useState(false);
+  const smileRef = useRef<HTMLButtonElement>(null);
+  const toggleEmoji = async (sign: string) => {
+    const group = emoji.find((g) => g.emoji === sign);
+    const on = !group?.mine;
+    // The last of its kind takes its chip along, and the focus with it.
+    if (!on && !group?.others.length) smileRef.current?.focus();
+    setEmojiFailed(false);
+    announce(fill(on ? labels.emojiAdded : labels.emojiRemoved, { emoji: sign }));
+    try {
+      await setEmoji(comment.id, sign, on);
+    } catch {
+      setEmojiFailed(true);
+    }
+  };
   // Deleting asks first, in a dialog.
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -163,6 +189,15 @@ export function CommentCard({
               ? labels.commentNotSent
               : comment.aangemaakt && relativeTime(comment.aangemaakt, labels)
         ),
+        // Before the status, so the status stays at the edge while this is out of sight.
+        canEmoji &&
+          React.createElement(EmojiPicker, {
+            open: picking,
+            mine: new Set(emoji.filter((g) => g.mine).map((g) => g.emoji)),
+            buttonRef: smileRef,
+            onOpenChange: setPicking,
+            onPick: toggleEmoji,
+          }),
         // Only a comment has a status; a reply is part of the talk about it.
         !comment.parentId && React.createElement(StatusPill, { status: comment.status }),
         onDelete &&
@@ -171,7 +206,12 @@ export function CommentCard({
             {
               ref: trashRef,
               type: "button",
-              className: cx("orbit-icon-button", "orbit-comment__delete", confirming && "orbit-comment__delete--open"),
+              className: cx(
+                "orbit-icon-button",
+                "orbit-comment__action",
+                "orbit-comment__delete",
+                confirming && "orbit-comment__action--open"
+              ),
               onClick: () => setConfirming(true),
               "aria-label": words.action,
               "aria-haspopup": "dialog",
@@ -190,6 +230,9 @@ export function CommentCard({
             element: comment.label,
           })
         : null,
+
+      emoji.length > 0 && React.createElement(EmojiChips, { groups: emoji, onToggle: toggleEmoji }),
+      emojiFailed && React.createElement("p", { className: "orbit-error", role: "alert" }, labels.emojiError),
 
       // The toast is gone after a while; the comment and its retry stay here.
       comment.delivery === "failed" &&

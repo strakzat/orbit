@@ -173,7 +173,7 @@ export function AnnotationPanel() {
   useEffect(() => {
     if (!panelOpen) return;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && panelRef.current?.contains(document.activeElement)) {
+      if (e.key === "Escape" && !e.defaultPrevented && panelRef.current?.contains(document.activeElement)) {
         // In a thread, Escape goes back a page; on the list it closes the panel.
         if (threadOpen) back();
         else close();

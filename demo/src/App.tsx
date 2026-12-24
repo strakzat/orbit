@@ -349,6 +349,7 @@ export function App() {
         project: "demo-dashboard",
         // Off with ?replies=off, to see what a project without them gets.
         replies: !window.location.search.includes("replies=off"),
+        emoji: !window.location.search.includes("emoji=off"),
       }}
     >
       <Shell>

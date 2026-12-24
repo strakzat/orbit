@@ -14,6 +14,7 @@ interface MockComment {
   varianten?: string;
   component?: string;
   screenshot?: string;
+  emoji?: { emoji: string; name: string; by: string }[];
 }
 
 const comments: MockComment[] = [
@@ -24,6 +25,11 @@ const comments: MockComment[] = [
     annotationId: "2",
     auteur: "Klant A",
     comment: "Deze KPI moet nog gekoppeld worden aan de echte data bron.",
+    emoji: [
+      { emoji: "👍", name: "Jasper", by: "a1" },
+      { emoji: "👍", name: "Klant B", by: "b2" },
+      { emoji: "👀", name: "Jasper", by: "a1" },
+    ],
     status: "Open",
     antwoord: null,
     aangemaakt: new Date(Date.now() - 86400000).toISOString(),
@@ -251,6 +257,27 @@ export function mockCommentsApi(): Plugin {
             res.statusCode = 201;
             // A token as the real API gives one: the demo's is the id, reversed.
             res.end(JSON.stringify({ ...newComment, deleteToken: newComment.id.split("").reverse().join("") + "-del" }));
+          });
+          return;
+        }
+
+        if (req.method === "PATCH") {
+          let body = "";
+          req.on("data", (chunk: Buffer) => (body += chunk.toString()));
+          req.on("end", async () => {
+            await new Promise((resolve) => setTimeout(resolve, 400));
+            const { id, emoji, on, name, key } = JSON.parse(body || "{}");
+            const comment = comments.find((c) => c.id === id);
+            if (!comment || failPosts !== "uit") {
+              res.statusCode = comment ? 502 : 404;
+              res.end(JSON.stringify({ error: "Mislukt" }));
+              return;
+            }
+            // The real API signs the key: here the id is its first half, backwards.
+            const by = String(key).slice(0, 16).split("").reverse().join("");
+            comment.emoji = (comment.emoji ?? []).filter((e) => e.emoji !== emoji || e.by !== by);
+            if (on) comment.emoji.push({ emoji, name, by });
+            res.end(JSON.stringify({ id, emoji: comment.emoji, viewerId: by }));
           });
           return;
         }
