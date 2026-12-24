@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useAnnotationsSafe } from "../context/use-annotations-safe";
 import { cx } from "../utils/cx";
-import { initials, relativeTime } from "../utils/format";
+import { avatarColor, initials, relativeTime } from "../utils/format";
 import { fill } from "../labels";
 import { isComponentWide } from "../utils/route-matching";
 import { canRetry } from "../utils/send-failure";
@@ -123,7 +123,7 @@ export function CommentCard({
 
     React.createElement(
       "span",
-      { className: "orbit-avatar", "aria-hidden": true },
+      { className: "orbit-avatar", "data-orbit-avatar": avatarColor(comment.auteur), "aria-hidden": true },
       initials(comment.auteur)
     ),
 

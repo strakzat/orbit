@@ -1,6 +1,41 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LABELS } from "../../labels";
-import { relativeTime } from "../format";
+import { relativeLuminance } from "../../styles/brand";
+import { TOKENS_CSS } from "../../styles/tokens";
+import { AVATAR_COLORS, avatarColor, relativeTime } from "../format";
+
+describe("avatarColor", () => {
+  it("gives a name one colour, however it was typed", () => {
+    // Pinned: a change here recolours everybody.
+    expect(avatarColor("Jasper")).toBe("blue");
+    expect(avatarColor("  jasper ")).toBe(avatarColor("Jasper"));
+    expect(avatarColor("Elwin  de Witte")).toBe(avatarColor("elwin de witte"));
+    expect(avatarColor("Rene\u0301")).toBe(avatarColor("Ren\u00e9"));
+  });
+
+  it("leaves nobody in particular grey", () => {
+    for (const name of ["", "  ", "Anonymous", "Anoniem"]) expect(avatarColor(name)).toBeUndefined();
+  });
+
+  it("uses every colour", () => {
+    const names = Array.from({ length: 200 }, (_, i) => `Klant ${i}`);
+    expect(new Set(names.map(avatarColor)).size).toBe(AVATAR_COLORS.length);
+  });
+
+  it("keeps the initials readable in light and dark", () => {
+    for (const color of AVATAR_COLORS) {
+      const values = (part: string) =>
+        Array.from(TOKENS_CSS.matchAll(new RegExp(`--orbit-avatar-${color}-${part}: (#\\w+)`, "g")), (m) => m[1]);
+      const [bg, fg] = [values("bg"), values("fg")];
+      expect(bg.length).toBeGreaterThanOrEqual(2);
+      expect(fg.length).toBe(bg.length);
+      bg.forEach((value, i) => {
+        const [dark, light] = [relativeLuminance(value)!, relativeLuminance(fg[i])!].sort((a, b) => a - b);
+        expect((light + 0.05) / (dark + 0.05), `${color} ${value} ${fg[i]}`).toBeGreaterThanOrEqual(4.5);
+      });
+    }
+  });
+});
 
 describe("relativeTime", () => {
   beforeEach(() => {

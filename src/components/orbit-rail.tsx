@@ -6,7 +6,7 @@ import { isOnPage } from "../utils/route-matching";
 import { useStableId } from "../utils/use-stable-id";
 import { ClockRewindIcon, MessageChatSquareIcon, MessagePlusSquareIcon, SettingsIcon, SlidersIcon, UserIcon, XIcon } from "../icons";
 import { fill } from "../labels";
-import { initials } from "../utils/format";
+import { avatarColor, initials } from "../utils/format";
 import { INSPECTOR_TOGGLE_ATTR } from "./inspector";
 import { ChangesPane, createChangesMemory } from "./changes-pane";
 import { VariantsPane, createVariantsMemory } from "./variants-pane";
@@ -320,7 +320,11 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
       },
     },
     name
-      ? React.createElement("span", { className: "orbit-rail__monogram", "aria-hidden": true }, initials(name))
+      ? React.createElement(
+          "span",
+          { className: "orbit-rail__monogram", "data-orbit-avatar": avatarColor(name), "aria-hidden": true },
+          initials(name)
+        )
       : React.createElement(commentsConfig ? UserIcon : SettingsIcon, { size: 16 }),
     null
   );
