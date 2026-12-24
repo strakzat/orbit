@@ -1,5 +1,11 @@
 # Changelog
 
+## 4.15.2
+
+- **Placing feedback and the panel are never on together.** Place feedback, or C, closes the panel, and
+  opening the panel stops placing feedback, a half-typed comment included. Before, the page could stay
+  in picking mode behind an open list.
+
 ## 4.15.1
 
 - **Every variant's title is the same size.** In Variants and the profile a choice's and a slider's
