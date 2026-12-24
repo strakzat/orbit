@@ -1,3 +1,5 @@
+import { buildNotionCommentProperties } from "../server";
+import { SKIPPED_ANSWER, textObjects } from "../utils/notion-text";
 import type { CommentStatus, FeedbackItem, Reactie } from "./types";
 import { requireEnv, sleep } from "./util";
 
@@ -30,6 +32,7 @@ export const PROPS = {
   varianten: "Varianten",
   reactieOp: "Reactie op",
   emoji: "Emoji",
+  notitie: "Notitie",
 } as const;
 
 function auth() {
@@ -161,9 +164,11 @@ export function replyTree(pages: any[]): (id: string) => Reactie[] {
 export interface StatusUpdate {
   pr?: string;
   antwoord?: string;
+  /** For us only: the comments API never gives it to the browser. */
+  notitie?: string;
 }
 
-/** Sets `status` (and optionally PR/Antwoord) on each page id, spaced for Notion rate limits. */
+/** Sets `status` (and optionally PR/Antwoord/Notitie) on each page id, spaced for Notion rate limits. */
 export async function updateStatus(
   ids: string[],
   status: CommentStatus,
@@ -177,19 +182,108 @@ export async function updateStatus(
     };
     if (extra.pr) properties[PROPS.pr] = { url: extra.pr };
     if (extra.antwoord !== undefined) {
-      properties[PROPS.antwoord] = {
-        rich_text: [{ text: { content: extra.antwoord.slice(0, 2000) } }],
-      };
+      properties[PROPS.antwoord] = { rich_text: textObjects(extra.antwoord) };
+    }
+    if (extra.notitie !== undefined) {
+      properties[PROPS.notitie] = { rich_text: textObjects(extra.notitie) };
     }
 
-    await notionFetch(
-      `/pages/${ids[i]}`,
-      { method: "PATCH", body: JSON.stringify({ properties }) },
-      key
-    );
+    const patch = () =>
+      notionFetch(`/pages/${ids[i]}`, { method: "PATCH", body: JSON.stringify({ properties }) }, key);
+    try {
+      await patch();
+    } catch (err) {
+      const message = String(err);
+      if (/archived/i.test(message)) {
+        // The client took it back while it was being worked on. The rest still needs its status.
+        process.stdout.write(`Let op: ${ids[i]} is intussen verwijderd; overgeslagen.\n`);
+      } else if (PROPS.notitie in properties && message.includes(PROPS.notitie)) {
+        // A database from before the column: the status matters more than the reason.
+        process.stdout.write(
+          `Let op: geen property "${PROPS.notitie}" (rich_text) in Notion. ${ids[i]}: ${extra.notitie}\n`
+        );
+        delete properties[PROPS.notitie];
+        await patch();
+      } else throw err;
+    }
 
     if (i < ids.length - 1) await sleep(350); // ~3 requests/second
   }
+}
+
+/** Who the automation's reply is from: the studio, as an old `Antwoord` is. */
+const REPLY_AUTHOR = "Strakzat";
+
+/**
+ * What the client reads about a solved point: a reply under the comment, or with `asReply` off its
+ * `Antwoord`, which shows whether the project has `comments.replies` or not. Run again, as a
+ * workflow can be, it adds nothing. Returns whether it wrote something.
+ */
+export async function postReply(id: string, text: string, asReply: boolean): Promise<boolean> {
+  const { key, databaseId } = auth();
+  const page = await notionFetch(`/pages/${id}`, { method: "GET" }, key);
+  // Deleted by the client in the meantime.
+  if (page.archived || page.in_trash) return false;
+  const p = page.properties ?? {};
+
+  if (!asReply) {
+    const old = richText(p[PROPS.antwoord]);
+    if (old === text || old.endsWith(`\n\n${text}`)) return false;
+    // What someone wrote there stays; a reason for skipping it earlier doesn't.
+    const antwoord = old && !old.startsWith(SKIPPED_ANSWER) ? `${old}\n\n${text}` : text;
+    await notionFetch(
+      `/pages/${id}`,
+      { method: "PATCH", body: JSON.stringify({ properties: { [PROPS.antwoord]: { rich_text: textObjects(antwoord) } } }) },
+      key
+    );
+    return true;
+  }
+
+  const pr: string = p[PROPS.pr]?.url ?? "";
+  let cursor: string | undefined;
+  do {
+    const replies = await notionFetch(
+      `/databases/${databaseId}/query`,
+      {
+        method: "POST",
+        body: JSON.stringify({
+          filter: { property: PROPS.reactieOp, relation: { contains: id } },
+          page_size: 100,
+          ...(cursor ? { start_cursor: cursor } : {}),
+        }),
+      },
+      key
+    );
+    // One per PR, whatever its text became: feedback opened again gets a reply from the next PR.
+    const done = replies.results.some(
+      ({ properties: r }: any) =>
+        richText(r[PROPS.auteur]) === REPLY_AUTHOR &&
+        ((pr && r[PROPS.pr]?.url === pr) || richText(r[PROPS.comment]) === text)
+    );
+    if (done) return false;
+    cursor = replies.has_more ? replies.next_cursor : undefined;
+  } while (cursor);
+
+  // Where it is comes from the comment, as for a reply written in Orbit.
+  const properties = buildNotionCommentProperties(
+    {
+      annotationId: richText(p[PROPS.annotationId]),
+      auteur: REPLY_AUTHOR,
+      comment: text,
+      pagina: richText(p[PROPS.pagina]),
+      label: richText(p[PROPS.label]),
+      component: richText(p[PROPS.component]),
+      parentId: id,
+    },
+    p[PROPS.project]?.relation?.[0]?.id
+  );
+  if (pr) properties[PROPS.pr] = { url: pr };
+  await notionFetch(
+    "/pages",
+    { method: "POST", body: JSON.stringify({ parent: { database_id: databaseId }, properties }) },
+    key
+  );
+  return true;
 }
 
 /** Returns the raw database object (for schema validation). */

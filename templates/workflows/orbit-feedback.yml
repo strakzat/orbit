@@ -106,6 +106,13 @@ jobs:
 
                   Orbit-Feedback: <notion-page-id>
 
+            - Schrijf bij elk gecommit punt een `reply` in `.orbit/results.json`: wat de
+              klant na de merge leest, namens Strakzat.
+              { "<id>": { "reply": "<1 tot 3 zinnen Nederlands>" } }
+              Zeg wat er aangepast is en waar je het ziet. Geen bestandsnamen, vaktaal,
+              beloftes of kanttekeningen; niets wat niet in de commit zit. Heeft de
+              klant iets gevraagd, geef dan antwoord.
+
             - Zit je met een aanname over aanpak, scope of plek? Maak de wijziging
               TOCH — niet overslaan — en zet je kanttekening als losse regel in de
               commit-body, in het Nederlands, zodat de reviewer het kan wegen:
@@ -116,6 +123,7 @@ jobs:
               vraag) of als je de plek echt niet kunt vinden. Noteer dat in
               `.orbit/results.json`:
               { "<id>": { "skipped": true, "reason": "<reden in het Nederlands>" } }
+              De reden is voor ons, de klant ziet hem niet.
 
             Harde regels: één punt = één commit; trailer verplicht; geen
             amend/squash; raak geen ongerelateerde code aan en lever geen
@@ -170,12 +178,12 @@ jobs:
           if [ -n "$UNCOMMITTED" ]; then
             npx orbit-feedback status $UNCOMMITTED --set Open
           fi
-          # Skip-redenen als antwoord terugschrijven op de overgeslagen punten.
+          # Skip-redenen naar de kolom Notitie van de overgeslagen punten; de klant ziet die niet.
           npx orbit-feedback status --from-results --set Open
 
       - name: No code changes
         # Nul commits (alles overgeslagen, of een gefaalde run zonder werk): geen
-        # PR, wel alles terug naar Open met de reden uit results.json als antwoord.
+        # PR, wel alles terug naar Open met de reden uit results.json in Notitie.
         if: ${{ !cancelled() && steps.fetch.outputs.count != '0' && steps.commits.outputs.count == '0' }}
         run: |
           npx orbit-feedback status --from-manifest --set Open

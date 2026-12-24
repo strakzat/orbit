@@ -12,10 +12,12 @@ export interface Manifest {
   items: FeedbackItem[];
 }
 
-/** Per-item outcome the AI records for points it could not process. */
+/** Per-item outcome the AI records: why it skipped a point, or what the client reads about a solved one. */
 export interface ItemResult {
   skipped?: boolean;
   reason?: string;
+  /** What changed and where to see it, for the client. Posted at the merge, as the PR body has it then. */
+  reply?: string;
 }
 
 export type ResultsFile = Record<string, ItemResult>;

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildNotionCommentChildren, uploadNotionImage } from "../server";
+import { buildNotionCommentChildren, parseNotionComment, uploadNotionImage } from "../server";
 
 // "hi" as a JPEG, as far as Notion's upload cares.
 const DATA_URL = "data:image/jpeg;base64,aGk=";
@@ -89,5 +89,15 @@ describe("buildNotionCommentProperties and parseNotionComment", () => {
     };
     expect(parseNotionComment(page).component).toBe("NavBar");
     expect(parseNotionComment({ ...page, properties: {} }).component).toBeUndefined();
+  });
+});
+
+describe("Antwoord", () => {
+  const read = (answer: string) =>
+    parseNotionComment({ id: "a", properties: { Antwoord: { rich_text: [{ plain_text: answer }] } } }).antwoord;
+
+  it("leaves out why the automation skipped it, as it was written there before 4.19", () => {
+    expect(read("Niet automatisch verwerkt: een compliment")).toBe("");
+    expect(read("De knop is groter.")).toBe("De knop is groter.");
   });
 });

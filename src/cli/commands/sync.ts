@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
-import { updateStatus } from "../notion";
-import { listFeedbackCommits, liveFeedback, revert } from "../git";
-import { parsePrBody, parsePrMeta } from "../pr-body";
-import { type Args, flagStr, flagBool, fail, run } from "../util";
+import { postReply, updateStatus } from "../notion";
+import { listFeedbackCommits, liveFeedback, revert, revertedFeedback } from "../git";
+import { parsePrBody, parsePrMeta, parseReplies } from "../pr-body";
+import { type Args, flagStr, flagBool, fail, run, sleep } from "../util";
 
 export async function syncCommand(args: Args): Promise<void> {
   const pr = flagStr(args, "pr");
@@ -63,7 +63,7 @@ export async function syncCommand(args: Args): Promise<void> {
 
   if (merged) {
     // Checked again after a revert: the change isn't in the code, so it isn't solved.
-    const reverted = new Set(commits.map((c) => c.revertId));
+    const reverted = revertedFeedback();
     const resolved = [...checked].filter((id) => !reverted.has(id));
     for (const id of checked) {
       if (reverted.has(id)) {
@@ -80,9 +80,32 @@ export async function syncCommand(args: Args): Promise<void> {
       await updateStatus(alsoRejected, "Afgewezen");
       process.stdout.write(`${alsoRejected.length} punt(en) → Afgewezen.\n`);
     }
+    // Last: a reply Notion refuses must not keep the rest from its status.
+    await postReplies(resolved, parseReplies(body), flagBool(args, "replies") || process.env.ORBIT_REPLIES === "true");
   }
 
   if (rejected.length === 0 && !merged) {
     process.stdout.write("Niets te synchroniseren.\n");
   }
+}
+
+async function postReplies(ids: string[], replies: Map<string, string | null>, asReply: boolean): Promise<void> {
+  let posted = 0;
+  const failed: string[] = [];
+  for (const id of ids) {
+    const text = replies.get(id);
+    if (text === null) {
+      failed.push(`${id}: het einde van de reactie (<!-- /orbit-reply -->) ontbreekt in de PR-body.`);
+    }
+    if (!text) continue;
+    try {
+      if (await postReply(id, text, asReply)) posted++;
+    } catch (err) {
+      failed.push(`${id}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    await sleep(350); // ~3 requests/second
+  }
+  if (posted > 0) process.stdout.write(`${posted} reactie(s) aan de klant geplaatst.\n`);
+  // Safe to run again: what was posted isn't posted twice.
+  if (failed.length > 0) fail(`${failed.length} reactie(s) niet geplaatst:\n  ${failed.join("\n  ")}`);
 }

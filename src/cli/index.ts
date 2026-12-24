@@ -35,7 +35,8 @@ Commands:
   sync       Verwerk aan-/uitvinken in de PR: revert + statusupdate.
              --pr <nummer>      haalt body/merge-status via gh op
              --body-file <pad>  lees de body uit een bestand
-             --merged           behandel als gemergede PR
+             --merged           behandel als gemergede PR: status, en de reactie aan de klant
+             --replies          reactie in de thread in plaats van in Antwoord (of ORBIT_REPLIES=true)
 
   init       Kopieer skill + workflows naar dit project.
              --check            valideer alleen het Notion-schema

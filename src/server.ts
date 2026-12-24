@@ -5,6 +5,7 @@
 
 import { MAX_COMMENT_LENGTH } from "./limits";
 import { knownEmoji, parseEmoji, writeEmoji } from "./utils/emoji";
+import { SKIPPED_ANSWER, textObjects } from "./utils/notion-text";
 import type { Comment } from "./types";
 
 export { parseChangelog, sectionEntries } from "./utils/changelog";
@@ -33,26 +34,6 @@ const MAX_NAME_LENGTH = 100;
 
 const NOTION_BASE = "https://api.notion.com/v1";
 const NOTION_VERSION = "2022-06-28";
-
-const TEXT_OBJECT_LENGTH = 2000;
-const MAX_TEXT_OBJECTS = 100;
-
-/**
- * Notion takes at most 2000 characters in one text object, and 100 objects in one property, so a
- * long comment is several objects. parseNotionComment and the CLI join them again.
- */
-function textObjects(value: string): { text: { content: string } }[] {
-  const objects: { text: { content: string } }[] = [];
-  for (let start = 0; objects.length < MAX_TEXT_OBJECTS && (start < value.length || !objects.length); ) {
-    let end = start + TEXT_OBJECT_LENGTH;
-    // Never between the two halves of an emoji.
-    const high = value.charCodeAt(end - 1);
-    if (end < value.length && high >= 0xd800 && high <= 0xdbff) end -= 1;
-    objects.push({ text: { content: value.slice(start, end) } });
-    start = end;
-  }
-  return objects;
-}
 
 /**
  * Builds Notion page properties for creating a comment.
@@ -564,6 +545,7 @@ async function readBody(req: NodeRequest): Promise<unknown> {
  */
 export function parseNotionComment(page: any): Comment {
   const emoji = parseEmoji(getPlainText(page.properties[EMOJI_COLUMN]));
+  const answer = getPlainText(page.properties["Antwoord"]);
   return {
     id: page.id,
     parentId: page.properties[REPLY_COLUMN]?.relation?.[0]?.id,
@@ -573,7 +555,8 @@ export function parseNotionComment(page: any): Comment {
     label: getPlainText(page.properties["Label"]),
     status: page.properties["Status"]?.select?.name ?? "Open",
     aangemaakt: page.properties["Aangemaakt"]?.created_time ?? page.created_time,
-    antwoord: getPlainText(page.properties["Antwoord"]),
+    // Why the automation skipped it is for us, not for the client.
+    antwoord: answer.startsWith(SKIPPED_ANSWER) ? "" : answer,
     pagina: getPlainText(page.properties["Pagina"]),
     varianten: getPlainText(page.properties["Varianten"]) || undefined,
     component: getPlainText(page.properties["Component"]) || undefined,
