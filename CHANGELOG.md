@@ -1,5 +1,33 @@
 # Changelog
 
+## 4.16.0
+
+- **Reply to a comment or an annotation.** Turn it on with `comments.replies: true`. A thread is now about
+  one thing, at the top: an annotation, or one comment. Below it are the replies in one list, oldest
+  first, from the client and from us alike, and the field at the bottom adds one. New feedback comes
+  from Feedback plaatsen.
+- **Each comment has a pin of its own.** Two comments on one element were one thread; now their pins sit
+  side by side. A reply gets no pin and counts nowhere as feedback. A new one puts a white dot on the pin
+  and on the comment's card in the panel, which says how many replies there are. Resolved feedback with a
+  new reply is back on the page until it is read.
+- A reply to an annotation is still feedback: it has a status, counts as open, and the automation picks
+  it up. An annotation lives in the project's code, so there is nothing in Notion to hang it on.
+- **It needs one column first**: a relation `Reactie op` in the Notion database, to that same database.
+  Without it a reply is refused, never saved as new feedback. `npx orbit-feedback init --check` says
+  whether it is there. Off, the default, threads and pins are as they were.
+- With replies on, the old `Antwoord` shows as the first reply, from Strakzat.
+- **Delete a comment and its replies go with it,** also those from others: with replies it says Delete
+  thread, and how many go. In Notion they are all in the trash for 30 days.
+- Deleting asks in a dialog in the middle of the window, instead of inside the comment.
+- Opening the panel closes the thread that was open on a pin.
+- What is typed in a thread and not sent is still there after closing the thread or the panel, until the
+  page is left.
+- `orbit-feedback fetch` never picks up a reply as feedback. Each comment in `.orbit/feedback.json` has
+  its conversation under `reacties`.
+- Fixed: declined feedback no longer counts as open, and In review and Declined have their name on the
+  status, which was empty. The panel filters on them once there is feedback with them, and shows In
+  review from the start.
+
 ## 4.15.3
 
 - **Avatars have a colour.** Each name gets one of eight, the same one everywhere and in every browser, so

@@ -347,6 +347,8 @@ export function App() {
         enabled: !isProduction,
         apiBase: "",
         project: "demo-dashboard",
+        // Off with ?replies=off, to see what a project without them gets.
+        replies: !window.location.search.includes("replies=off"),
       }}
     >
       <Shell>

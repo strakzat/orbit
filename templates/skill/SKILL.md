@@ -35,6 +35,8 @@ moeten gezet zijn.
 
 3. **Verwerk elk punt** uit `.orbit/feedback.json`, in volgorde. Per punt:
 
+   - **Lees eerst `reacties`**, het gesprek onder het punt: daar staat vaak wat er precies
+     bedoeld wordt, of wat er intussen is afgesproken. Een reactie is nooit een eigen punt.
    - **Lokaliseer de code.** Gebruik in deze volgorde: `bron` (`bestand:regel`),
      dan `component` (componentnaam), dan `label`/`pagina`/`annotationId`
      (CSS-pad) met grep. Zeg per punt hoe zeker de koppeling is.

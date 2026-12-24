@@ -16,16 +16,18 @@
  * turns it light.
  */
 
-import type { AnnotationType, Comment } from "../types";
+import type { AnnotationType, CommentStatus } from "../types";
 
 export const PREFIX = "orbit";
 export const THEME_ATTR = "data-orbit-theme";
 
 /** Slug used in `data-orbit-status`, because the status values contain spaces. */
-export const STATUS_SLUGS: Record<Comment["status"], string> = {
+export const STATUS_SLUGS: Record<CommentStatus, string> = {
   "Open": "open",
   "In behandeling": "pending",
+  "In review": "review",
   "Opgelost": "resolved",
+  "Afgewezen": "declined",
 };
 
 export const ANNOTATION_TYPES: AnnotationType[] = [
@@ -74,6 +76,9 @@ const LIGHT: Vars = {
   "--orbit-bg-error-primary": "#FEECEB",
   "--orbit-border-error": "#F5C4C0",
   "--orbit-text-error-primary": "#C4342B",
+  "--orbit-bg-error-solid": "#D92D20",
+  "--orbit-bg-error-solid_hover": "#B42318",
+  "--orbit-text-on-error-solid": "#FFFFFF",
   "--orbit-bg-warning-primary": "#FFF7E6",
   "--orbit-border-warning": "#F5D98A",
   "--orbit-text-warning-primary": "#946200",
@@ -194,6 +199,9 @@ const DARK: Vars = {
   "--orbit-bg-error-primary": "#2A1210",
   "--orbit-border-error": "#7A2420",
   "--orbit-text-error-primary": "#FF6166",
+  "--orbit-bg-error-solid": "#D92D20",
+  "--orbit-bg-error-solid_hover": "#B42318",
+  "--orbit-text-on-error-solid": "#FFFFFF",
   "--orbit-bg-warning-primary": "#241A02",
   "--orbit-border-warning": "#6B4E07",
   "--orbit-text-warning-primary": "#F5C13B",

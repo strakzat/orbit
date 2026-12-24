@@ -130,16 +130,14 @@ export function splitVariantText(text: string): { title: string; value: string }
 }
 
 /**
- * What opening this thread applies: the variants of its oldest comment that has any, the one that
+ * What opening a thread with these comments applies: the variants of its oldest comment that has any, the one that
  * started it. Id to value, as `describeVariants` wrote them.
  */
 export function threadVariants(
-  comments: readonly Pick<Comment, "annotationId" | "aangemaakt" | "varianten">[],
-  annotationId: string
+  comments: readonly Pick<Comment, "aangemaakt" | "varianten">[]
 ): Map<string, string> {
   let oldest: { aangemaakt: string; values: Map<string, string> } | null = null;
   for (const comment of comments) {
-    if (comment.annotationId !== annotationId) continue;
     if (oldest && comment.aangemaakt >= oldest.aangemaakt) continue;
     const values = new Map<string, string>();
     for (const { id, raw } of parseVariantLines(comment.varianten)) {

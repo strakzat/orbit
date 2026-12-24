@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { answerId } from "../utils/threads";
 import type { Comment } from "../types";
 
 /**
@@ -13,7 +14,7 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 
 /** A comment, and again once it has an answer: an answer is something new to read as well. */
 function keyOf(comment: Comment): string {
-  return comment.antwoord ? `${comment.id}+antwoord` : comment.id;
+  return comment.antwoord ? answerId(comment.id) : comment.id;
 }
 
 function loadAll(): Record<string, Seen> {
@@ -40,37 +41,54 @@ function save(project: string, seen: Seen) {
  * after mount, so a server-rendered page and its first client render agree; until then nothing
  * is unread.
  */
-export function useSeen(project: string, comments: Comment[], viewerName: string) {
+export function useSeen(
+  project: string,
+  comments: Comment[],
+  viewerName: string,
+  /** By id, what this browser wrote: without a name, the viewer's own comment is "Anonymous" too. */
+  ownIds: Record<string, unknown>
+) {
   const [seen, setSeen] = useState<Seen | null>(null);
 
   useIsomorphicLayoutEffect(() => setSeen(loadAll()[project] ?? {}), [project]);
 
-  const unseen = useMemo(() => {
-    const ids = new Set<string>();
-    if (!seen) return ids;
+  const { unseen, unseenReplies } = useMemo(() => {
+    const unseen = new Set<string>();
+    // Of those, the replies themselves, an old `Antwoord` among them.
+    const unseenReplies = new Set<string>();
+    if (!seen) return { unseen, unseenReplies };
     for (const comment of comments) {
-      if (!comment.annotationId || ids.has(comment.annotationId)) continue;
-      if (viewerName && comment.auteur === viewerName) continue;
-      if (!seen[comment.annotationId]?.includes(keyOf(comment))) ids.add(comment.annotationId);
+      if (!comment.annotationId || comment.delivery) continue;
+      if (seen[comment.annotationId]?.includes(keyOf(comment))) continue;
+      const own = comment.id in ownIds || (!!viewerName && comment.auteur === viewerName);
+      if (!own) unseen.add(comment.annotationId);
+      if (comment.antwoord) unseenReplies.add(answerId(comment.id));
+      if (comment.parentId && !own) unseenReplies.add(comment.id);
     }
-    return ids;
-  }, [seen, comments, viewerName]);
+    return { unseen, unseenReplies };
+  }, [seen, comments, viewerName, ownIds]);
 
-  /** The thread is open: everything in it now is read. */
+  /** A thread is open: everything in it now is read. The other threads on its element are not. */
   const markSeen = useCallback(
-    (annotationId: string) => {
+    (inThread: (comment: Comment) => boolean) => {
       setSeen((prev) => {
         if (!prev) return prev;
-        const keys = comments.filter((c) => c.annotationId === annotationId).map(keyOf);
-        const before = prev[annotationId] ?? [];
-        if (keys.length === before.length && keys.every((k) => before.includes(k))) return prev;
-        const next = { ...prev, [annotationId]: keys };
-        save(project, next);
+        let next = prev;
+        for (const id of new Set(comments.filter(inThread).map((c) => c.annotationId))) {
+          if (!id) continue;
+          const before = prev[id] ?? [];
+          const keys = comments
+            .filter((c) => c.annotationId === id && (inThread(c) || before.includes(keyOf(c))))
+            .map(keyOf);
+          if (keys.length === before.length && keys.every((k) => before.includes(k))) continue;
+          next = { ...next, [id]: keys };
+        }
+        if (next !== prev) save(project, next);
         return next;
       });
     },
     [comments, project]
   );
 
-  return { unseen, markSeen };
+  return { unseen, unseenReplies, markSeen };
 }

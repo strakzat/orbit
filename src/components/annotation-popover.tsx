@@ -3,10 +3,12 @@ import { cx } from "../utils/cx";
 import { useAnnotationsSafe } from "../context/use-annotations-safe";
 import { formatDate } from "../utils/format";
 import { TypeBadge } from "./type-badge";
-import { CommentThread } from "./comment-thread";
+import { CommentThread, ThreadComment } from "./comment-thread";
 import { CommentForm } from "./comment-form";
 import { usePinMorph } from "../hooks/use-pin-morph";
 import { MessageSquareTextIcon, XIcon } from "../icons";
+import { useReply } from "../hooks/use-reply";
+import { fill } from "../labels";
 import type { Annotation, Comment } from "../types";
 
 interface AnnotationPopoverProps {
@@ -15,6 +17,8 @@ interface AnnotationPopoverProps {
   /** Referenced by the trigger's aria-controls. */
   id: string;
   annotation?: Annotation;
+  /** The one comment this thread is about, with `comments.replies` on: the rest replies to it. */
+  about?: Comment;
   /** Rendered above the annotation section; the inspector puts its element label here. */
   header?: React.ReactNode;
   showComments: boolean;
@@ -40,6 +44,7 @@ export function AnnotationPopover({
   extra,
   id,
   annotation,
+  about,
   header,
   showComments,
   comments,
@@ -98,7 +103,9 @@ export function AnnotationPopover({
     ),
 
     React.createElement(ThreadSections, {
+      draftKey: pinId,
       annotation,
+      about,
       header,
       showComments,
       comments,
@@ -112,15 +119,21 @@ export function AnnotationPopover({
 
 type ThreadSectionsProps = Pick<
   AnnotationPopoverProps,
-  "annotation" | "header" | "extra" | "showComments" | "comments" | "isLoading" | "error" | "onSubmit"
->;
+  "annotation" | "about" | "header" | "extra" | "showComments" | "comments" | "isLoading" | "error" | "onSubmit"
+> & {
+  /** What is typed in the composer and not sent is kept under this: the thread's id. */
+  draftKey?: string;
+};
 
 /**
- * What a thread is: the annotation, if there is one, the feedback on it, and the composer.
- * The popover on the page and the thread page in the panel both show it.
+ * What a thread is: the one thing it is about, an annotation or a comment, what was said to it in one
+ * list, and the composer that adds to that list. The popover on the page and the thread page in the
+ * panel both show it. Without `comments.replies` nothing can be said to a comment: then the list is
+ * the comments on the element, and the composer adds another.
  */
 export function ThreadSections({
   annotation,
+  about,
   header,
   showComments,
   comments,
@@ -128,19 +141,58 @@ export function ThreadSections({
   error,
   onSubmit,
   extra,
+  draftKey,
 }: ThreadSectionsProps) {
-  const { labels } = useAnnotationsSafe();
+  const { labels, commentsConfig, tourStep, announce } = useAnnotationsSafe();
+  const headRef = useRef<HTMLDivElement>(null);
+  // What the thread is about always stays; the list goes with its last reply.
+  const focusHead = () => headRef.current?.focus();
+  const sendReply = useReply();
+  const withReplies = !!commentsConfig?.replies;
   const type = annotation?.type ?? "documentation";
+  const count = comments.length;
+  // A comment is already here; an annotation's replies may still be on their way.
+  const isEmpty = !comments.some((c) => c.id !== about?.id || c.antwoord) && (!!about || (!isLoading && !error));
+  // A reply hangs on the API's id: there is none until the comment is sent.
+  const canReply = !about?.delivery || about.delivery === "sent";
+  const name = about ? about.auteur : annotation?.title;
+
+  const composer = React.createElement(
+    "div",
+    { className: "orbit-popover__section orbit-popover__compose" },
+    React.createElement(CommentForm, {
+      key: draftKey,
+      draftKey: draftKey && `thread:${draftKey}`,
+      ...(withReplies
+        ? {
+            placeholder: labels.replyPlaceholder,
+            label: name ? fill(labels.replyActionTo, { name }) : undefined,
+            onSubmit: async (data: { auteur: string; comment: string }) => {
+              if (about) sendReply(about, data);
+              else await onSubmit(data);
+              if (tourStep === null) announce(labels.replyPlaced);
+            },
+          }
+        : { onSubmit }),
+    })
+  );
 
   return React.createElement(
     React.Fragment,
     null,
-    header,
+    about
+      ? React.createElement(
+          "div",
+          { ref: headRef, tabIndex: -1, className: "orbit-popover__section orbit-popover__about" },
+          header,
+          React.createElement(ThreadComment, { comment: about, onDeleted: focusHead })
+        )
+      : header && React.createElement("div", { className: "orbit-popover__section" }, header),
 
     annotation &&
       React.createElement(
         "div",
-        { className: "orbit-popover__section" },
+        { ref: headRef, tabIndex: -1, className: "orbit-popover__section orbit-popover__about" },
         React.createElement(TypeBadge, { type }),
         React.createElement("div", { className: "orbit-popover__title" }, annotation.title),
         React.createElement("div", { className: "orbit-popover__body" }, annotation.body),
@@ -152,29 +204,23 @@ export function ThreadSections({
       ),
 
     showComments &&
+      !(withReplies && isEmpty) &&
       React.createElement(
         "div",
         { className: "orbit-popover__section" },
-        React.createElement(
-          "div",
-          { className: "orbit-section-heading" },
-          React.createElement(MessageSquareTextIcon, { size: 12 }),
-          labels.viewFeedback,
-          comments.length > 0 &&
-            React.createElement("span", { className: "orbit-count" }, comments.length)
-        ),
-        React.createElement(CommentThread, { comments, isLoading, error })
+        !withReplies &&
+          React.createElement(
+            "div",
+            { className: "orbit-section-heading" },
+            React.createElement(MessageSquareTextIcon, { size: 12 }),
+            labels.viewFeedback,
+            count > 0 && React.createElement("span", { className: "orbit-count" }, count)
+          ),
+        React.createElement(CommentThread, { comments, isLoading, error, headId: about?.id, onDeleted: withReplies && (about || annotation) ? focusHead : undefined })
       ),
 
-    extra,
-
-    // The composer is the thread's last section, under a divider like the others: part of the
-    // thread, not a field floating in it.
-    showComments &&
-      React.createElement(
-        "div",
-        { className: "orbit-popover__section orbit-popover__compose" },
-        React.createElement(CommentForm, { onSubmit })
-      )
+    // The composer is under a divider like the other sections: part of the thread, not a field
+    // floating in it. A reply goes right under the replies, so there it comes before the rest.
+    ...(withReplies ? [showComments && canReply && composer, extra] : [extra, showComments && composer])
   );
 }

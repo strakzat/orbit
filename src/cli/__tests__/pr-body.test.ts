@@ -23,6 +23,7 @@ function item(overrides: Partial<FeedbackItem>): FeedbackItem {
     varianten: "",
     aangemaakt: "2026-09-09T10:00:00.000Z",
     bewerkt: "2026-09-09T10:00:00.000Z",
+    reacties: [],
     ...overrides,
   };
 }

@@ -1,4 +1,4 @@
-import type { CommentStatus, FeedbackItem } from "./types";
+import type { CommentStatus, FeedbackItem, Reactie } from "./types";
 import { requireEnv, sleep } from "./util";
 
 const NOTION_VERSION = "2022-06-28";
@@ -28,6 +28,7 @@ export const PROPS = {
   antwoord: "Antwoord",
   pr: "PR",
   varianten: "Varianten",
+  reactieOp: "Reactie op",
 } as const;
 
 function auth() {
@@ -78,16 +79,14 @@ function pageToItem(page: any, project: string): FeedbackItem {
     varianten: richText(p[PROPS.varianten]),
     aangemaakt: page.created_time ?? "",
     bewerkt: page.last_edited_time ?? "",
+    reacties: [],
   };
 }
 
-/** Fetches every page for `project` whose status is in `statuses` (default: Open). */
-export async function queryOpen(
-  project: string,
-  statuses: CommentStatus[] = ["Open"]
-): Promise<FeedbackItem[]> {
+/** Every page of `project` that matches `filter`, oldest first. */
+async function queryPages(project: string, filter: object): Promise<any[]> {
   const { key, databaseId } = auth();
-  const items: FeedbackItem[] = [];
+  const pages: any[] = [];
   let cursor: string | undefined;
 
   do {
@@ -96,12 +95,7 @@ export async function queryOpen(
         and: [
           // Project is a Notion relation; `project` is the related page id.
           { property: PROPS.project, relation: { contains: project } },
-          {
-            or: statuses.map((s) => ({
-              property: PROPS.status,
-              select: { equals: s },
-            })),
-          },
+          filter,
         ],
       },
       sorts: [{ timestamp: "created_time", direction: "ascending" }],
@@ -115,11 +109,52 @@ export async function queryOpen(
       key
     );
 
-    for (const page of data.results) items.push(pageToItem(page, project));
+    pages.push(...data.results);
     cursor = data.has_more ? data.next_cursor : undefined;
   } while (cursor);
 
-  return items;
+  return pages;
+}
+
+/**
+ * Fetches every comment for `project` whose status is in `statuses` (default: Open), each with its
+ * replies. A reply has no status, so it is never one of the comments itself.
+ */
+export async function queryOpen(
+  project: string,
+  statuses: CommentStatus[] = ["Open"]
+): Promise<FeedbackItem[]> {
+  const pages = await queryPages(project, {
+    or: statuses.map((s) => ({ property: PROPS.status, select: { equals: s } })),
+  });
+  const items = pages.map((page) => pageToItem(page, project));
+  if (items.length === 0) return items;
+
+  // On the missing status rather than on `Reactie op`: Notion refuses a filter on a column that
+  // isn't there, and a database without replies has none.
+  const replies = await queryPages(project, { property: PROPS.status, select: { is_empty: true } });
+  const repliesTo = replyTree(replies);
+  return items.map((item) => ({ ...item, reacties: repliesTo(item.id) }));
+}
+
+/** Notion's reply rows as a lookup: the replies to a page, each with its own under it. */
+export function replyTree(pages: any[]): (id: string) => Reactie[] {
+  const children = new Map<string, any[]>();
+  for (const page of pages) {
+    const parent = page.properties?.[PROPS.reactieOp]?.relation?.[0]?.id;
+    if (parent) children.set(parent, [...(children.get(parent) ?? []), page]);
+  }
+  const repliesTo = (id: string, above: string[] = []): Reactie[] =>
+    (children.get(id) ?? [])
+      // Two rows that answer each other in Notion would never end.
+      .filter((page) => !above.includes(page.id))
+      .map((page) => ({
+        auteur: richText(page.properties[PROPS.auteur]),
+        comment: richText(page.properties[PROPS.comment]),
+        aangemaakt: page.created_time ?? "",
+        reacties: repliesTo(page.id, [...above, id]),
+      }));
+  return repliesTo;
 }
 
 export interface StatusUpdate {

@@ -107,6 +107,30 @@ export function besidePin(pin: { left: number; top: number; tail?: PinTail }) {
   return { left: pin.left + toward, top: pin.top };
 }
 
+/** From one comment's pin to the next on the same element: close enough to read as a group, and
+    each still a target of its own 26px. */
+const STACK_STEP = BADGE_SIZE + 6;
+
+/**
+ * Where the comments on one element go: the first where `first` is, the rest beside it, the way
+ * `besidePin` goes, and on a new row below once the frame has no room left.
+ */
+export function stackedPin(
+  first: { left: number; top: number; tail?: PinTail },
+  index: number,
+  area: Pick<DOMRect, "left" | "right">
+): { left: number; top: number; tail?: PinTail } {
+  if (index === 0) return first;
+  const toLeft = !!first.tail?.endsWith("left");
+  const room = toLeft ? first.left - area.left : area.right - first.left - BADGE_SIZE;
+  const perRow = Math.max(1, 1 + Math.floor((room - EDGE_MARGIN) / STACK_STEP));
+  const column = index % perRow;
+  return {
+    left: first.left + column * (toLeft ? -STACK_STEP : STACK_STEP),
+    top: first.top + Math.floor(index / perRow) * STACK_STEP,
+  };
+}
+
 /**
  * Distance between an annotation badge and the feedback badge beside it. Wide
  * enough that the 40px hit areas (the badge plus its 6px pseudo-element) of two
@@ -133,12 +157,14 @@ const UNPLACED_STEP = BADGE_GAP;
  * Where a badge goes when its annotation has no element on the page — a `global`
  * target, or an element that is not rendered right now. They stack down the
  * left edge so every annotation is reachable from the interface rather than only
- * from the panel. Returns the same shape as getBoundingClientRect so the popover
+ * from the panel, in a next column once one is full. Returns the same shape as getBoundingClientRect so the popover
  * positioning can anchor to it.
  */
 export function unplacedBadgeRect(index: number): DOMRect {
-  const left = UNPLACED_INSET;
-  const top = UNPLACED_INSET + index * UNPLACED_STEP;
+  // Two steps free at the bottom, where the rail is.
+  const perColumn = Math.max(1, Math.floor((window.innerHeight - UNPLACED_INSET) / UNPLACED_STEP) - 2);
+  const left = UNPLACED_INSET + Math.floor(index / perColumn) * UNPLACED_STEP;
+  const top = UNPLACED_INSET + (index % perColumn) * UNPLACED_STEP;
 
   return {
     x: left,

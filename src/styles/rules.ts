@@ -151,7 +151,9 @@ const TYPE_BRIDGE = ANNOTATION_TYPES.map(
 const STATUS_TONE: Record<string, string> = {
   open: "warning",
   pending: "feedback",
+  review: "feedback",
   resolved: "success",
+  declined: "error",
 };
 
 // One glass for a viewer wherever they show: beside a comment, on the rail, in the profile. Lit
@@ -2447,22 +2449,7 @@ const COMMENTS = `
   color: var(--orbit-text-error-primary);
 }
 
-/* The question before deleting, under the comment it is about. */
-.orbit-comment__confirm {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--orbit-space-2);
-  margin-top: var(--orbit-space-2);
-  font-size: var(--orbit-text-xs);
-  color: var(--orbit-text-secondary);
-}
-
-.orbit-comment__confirm-text {
-  margin-right: auto;
-}
-
-.orbit-comment__confirm-button {
+.orbit-comment__button {
   min-height: 28px;
   padding: 0 var(--orbit-space-3);
   border-radius: var(--orbit-radius-full);
@@ -2473,26 +2460,143 @@ const COMMENTS = `
   transition: background-color var(--orbit-duration-fast) var(--orbit-ease);
 }
 
-.orbit-comment__confirm-button:hover:not(:disabled) {
+.orbit-comment__button:hover:not(:disabled) {
   background: var(--orbit-bg-secondary_hover);
 }
 
-.orbit-comment__confirm-button--danger {
-  background: var(--orbit-bg-error-primary);
-  color: var(--orbit-text-error-primary);
+/* The question before deleting: the browser's modal dialog, over everything. */
+.orbit-dialog {
+  position: fixed;
+  inset: 0;
+  width: 400px;
+  max-width: calc(100vw - var(--orbit-space-8));
+  height: fit-content;
+  max-height: calc(100vh - var(--orbit-space-8));
+  margin: auto;
+  overflow: auto;
+  border-radius: var(--orbit-radius-2xl);
 }
 
-.orbit-comment__confirm-button--danger:hover:not(:disabled) {
-  background: var(--orbit-bg-error-primary);
-  box-shadow: inset 0 0 0 1px var(--orbit-border-error);
+.orbit-dialog:focus {
+  outline: none;
 }
 
-.orbit-comment__confirm-button:disabled {
+.orbit-dialog::backdrop {
+  background: var(--orbit-scrim);
+}
+
+.orbit-dialog[open] {
+  animation: orbit-enter var(--orbit-duration) var(--orbit-ease);
+}
+
+.orbit-dialog__content {
+  padding: var(--orbit-space-4);
+}
+
+.orbit-dialog__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--orbit-space-2);
+}
+
+.orbit-dialog__title {
+  font-size: var(--orbit-text-md);
+  font-weight: 600;
+  color: var(--orbit-text-primary);
+  text-wrap: balance;
+}
+
+.orbit-dialog__body {
+  margin-top: var(--orbit-space-1);
+  font-size: var(--orbit-text-sm);
+  color: var(--orbit-text-secondary);
+  text-wrap: pretty;
+}
+
+.orbit-dialog__error {
+  margin-top: var(--orbit-space-3);
+}
+
+.orbit-dialog__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--orbit-space-2);
+  margin-top: var(--orbit-space-4);
+}
+
+.orbit-dialog__button {
+  min-height: 32px;
+  padding: 0 var(--orbit-space-4);
+  border-radius: var(--orbit-radius-full);
+  background: var(--orbit-glass-chip);
+  color: var(--orbit-text-primary);
+  font-size: var(--orbit-text-sm);
+  font-weight: 600;
+  transition: background-color var(--orbit-duration-fast) var(--orbit-ease);
+}
+
+.orbit-dialog__button:hover {
+  background: var(--orbit-bg-secondary_hover);
+}
+
+.orbit-dialog__button--danger {
+  background: var(--orbit-bg-error-solid);
+  color: var(--orbit-text-on-error-solid);
+}
+
+.orbit-dialog__button--danger:hover {
+  background: var(--orbit-bg-error-solid_hover);
+}
+
+.orbit-dialog__button[aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.orbit-comment__button:disabled {
   color: var(--orbit-text-disabled);
 }
 
-.orbit-comment__confirm-error {
-  flex-basis: 100%;
+/* With replies on, one list: nothing moves in, and nothing is smaller. */
+.orbit-thread__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--orbit-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* What the thread is about: where it is, then the comment itself. */
+.orbit-popover__about > .orbit-comment {
+  margin-top: var(--orbit-space-3);
+}
+
+.orbit-popover__about:focus {
+  outline: none;
+}
+
+/* A reply has no status to push its bin to the end of the row. */
+.orbit-comment--reply .orbit-comment__delete {
+  margin-left: auto;
+}
+
+.orbit-comment__replies {
+  display: flex;
+  align-items: center;
+  margin-top: var(--orbit-space-1-5);
+  font-size: var(--orbit-text-xs);
+  font-weight: 600;
+  color: var(--orbit-text-tertiary);
+}
+
+.orbit-comment__replies-dot {
+  width: 6px;
+  height: 6px;
+  margin-right: var(--orbit-space-1-5);
+  border-radius: var(--orbit-radius-full);
+  background: var(--orbit-text-primary);
 }
 
 /* The admin reply, as a nested note under the comment it answers. */

@@ -5,7 +5,8 @@ interface MockComment {
   annotationId: string;
   auteur: string;
   comment: string;
-  status: "Open" | "In behandeling" | "Opgelost";
+  status: "Open" | "In behandeling" | "In review" | "Opgelost" | "Afgewezen";
+  parentId?: string;
   antwoord: string | null;
   aangemaakt: string;
   pagina: string;
@@ -19,7 +20,7 @@ const comments: MockComment[] = [
   // Feedback on the same id the annotation uses ("2" = the Omzet card), so the
   // annotation and its feedback live in one thread on one component.
   {
-    id: "1",
+    id: "c1",
     annotationId: "2",
     auteur: "Klant A",
     comment: "Deze KPI moet nog gekoppeld worden aan de echte data bron.",
@@ -30,7 +31,7 @@ const comments: MockComment[] = [
     label: "Omzet card",
   },
   {
-    id: "2",
+    id: "c2",
     annotationId: "3",
     auteur: "Klant B",
     comment: "Kleur past niet bij het design systeem, graag aanpassen.",
@@ -43,7 +44,7 @@ const comments: MockComment[] = [
   // Feedback on an element without an annotation, placed through the inspector —
   // shows up as its own standalone feedback pin.
   {
-    id: "3",
+    id: "c3",
     annotationId: "activiteit",
     auteur: "Klant C",
     comment: "De volgorde van de activiteiten is onduidelijk — nieuwste eerst?",
@@ -55,7 +56,7 @@ const comments: MockComment[] = [
   },
   // On a whole component: it follows the sidebar to every page, and shares one pin and one thread.
   {
-    id: "4",
+    id: "c4",
     annotationId: '[data-orbit-component="Sidebar"]',
     auteur: "Klant A",
     comment: "De navigatie mag breder.",
@@ -68,7 +69,7 @@ const comments: MockComment[] = [
   },
   // On one instance of a component: it names the component, and stays on its page.
   {
-    id: "5",
+    id: "c5",
     annotationId: "#activiteit > div:nth-of-type(2)",
     auteur: "Klant B",
     comment: "Dit bericht mag bovenaan.",
@@ -81,7 +82,7 @@ const comments: MockComment[] = [
   },
   // On another page, deep: no pin on the dashboard, and the panel's Alles tab goes there.
   {
-    id: "6",
+    id: "c6",
     annotationId: "#doelen > div:nth-of-type(1) > h2",
     auteur: "Klant B",
     comment: "Kan dit doel een einddatum krijgen?",
@@ -94,7 +95,7 @@ const comments: MockComment[] = [
   },
   // On an element only the variant has: parked until its thread opens and applies the variant.
   {
-    id: "7",
+    id: "c7",
     annotationId: "doel-toelichting",
     auteur: "Klant C",
     comment: "Deze toelichting is te lang.",
@@ -108,7 +109,7 @@ const comments: MockComment[] = [
   // On the element itself, by its own id, while its annotation has another: a second thread, so a
   // second pin beside the annotation's.
   {
-    id: "8",
+    id: "c8",
     annotationId: "card-omzet",
     auteur: "Klant D",
     comment: "Klopt dit bedrag wel?",
@@ -118,9 +119,9 @@ const comments: MockComment[] = [
     pagina: "/",
     label: "<div> Omzet € 24.500",
   },
-  // On the whole component, with feedback on its instances (6): listed in this thread, on their own.
+  // On the whole component, with feedback on its instances (c6): listed in this thread, on their own.
   {
-    id: "9",
+    id: "c9",
     annotationId: '[data-orbit-component="DoelKaart"]',
     auteur: "Klant A",
     comment: "Elke doelkaart mag een voortgangsbalk krijgen.",
@@ -133,7 +134,7 @@ const comments: MockComment[] = [
   },
   // On one link of the sidebar, on another page than the thread of the sidebar is read on.
   {
-    id: "10",
+    id: "c10",
     annotationId: "#main-nav > button:nth-of-type(2)",
     auteur: "Klant B",
     comment: "Deze knop wil ik bovenaan.",
@@ -144,9 +145,38 @@ const comments: MockComment[] = [
     label: "<button> Klanten",
     component: "Sidebar",
   },
+  // A second comment on the element of c8: a thread and a pin of its own, beside that one.
+  {
+    id: "c16",
+    annotationId: "card-omzet",
+    auteur: "Klant B",
+    comment: "Mag dit in duizendtallen?",
+    status: "In behandeling",
+    antwoord: null,
+    aangemaakt: new Date(Date.now() - 40000000).toISOString(),
+    pagina: "/",
+    label: "<div> Omzet € 24.500",
+  },
+  // Replies: under comment c1, in the thread of an annotation, and under comment c8, a thread of its
+  // own. c12 and c14 answer another reply, as a row made in Notion can: they read as one list.
+  ...[
+    { id: "c11", parentId: "c1", on: "2", auteur: "Jasper", comment: "Klopt, die koppeling komt in de volgende versie.", hours: 20 },
+    { id: "c12", parentId: "c11", on: "2", auteur: "Klant A", comment: "Fijn. Zien we dan ook het verschil met vorige maand?", hours: 18 },
+    { id: "c13", parentId: "c8", on: "card-omzet", auteur: "Jasper", comment: "Dit is het bedrag tot en met gisteren.", hours: 16 },
+    { id: "c14", parentId: "c13", on: "card-omzet", auteur: "Klant D", comment: "Dan klopt het, dank je.", hours: 3 },
+    { id: "c15", parentId: "c8", on: "card-omzet", auteur: "Klant B", comment: "Zet dat er graag bij.", hours: 2 },
+  ].map(({ hours, on, ...reply }) => ({
+    ...reply,
+    annotationId: on,
+    status: "Open" as const,
+    antwoord: null,
+    aangemaakt: new Date(Date.now() - hours * 3600000).toISOString(),
+    pagina: "/",
+    label: "Omzet card",
+  })),
 ];
 
-let nextId = 11;
+let nextId = 17;
 // A Notion upload takes this long: placing feedback must not wait for it.
 const POST_DELAY_MS = 1200;
 // The Varianten choice "Versturen laten mislukken": how every POST fails until it is off again.
@@ -200,7 +230,7 @@ export function mockCommentsApi(): Plugin {
             }
             const data = JSON.parse(body);
             const newComment: MockComment = {
-              id: String(nextId++),
+              id: `c${nextId++}`,
               annotationId: data.annotationId,
               auteur: data.auteur,
               comment: data.comment,
@@ -211,6 +241,7 @@ export function mockCommentsApi(): Plugin {
               label: data.label ?? "",
               varianten: data.varianten,
               component: data.component,
+              parentId: data.parentId,
               screenshot: data.screenshot,
             };
             if (data.screenshot) {
@@ -235,7 +266,12 @@ export function mockCommentsApi(): Plugin {
               res.end(JSON.stringify({ error: "Only the writer of a comment can delete it" }));
               return;
             }
-            comments.splice(index, 1);
+            // As the real API: a comment takes every reply along, a reply goes alone.
+            const { parentId } = comments[index];
+            if (parentId) for (const c of comments) if (c.parentId === id) c.parentId = parentId;
+            const gone = new Set([id]);
+            for (const parent of gone) for (const c of comments) if (c.parentId === parent) gone.add(c.id);
+            comments.splice(0, comments.length, ...comments.filter((c) => !gone.has(c.id)));
             res.end(JSON.stringify({ id }));
           });
           return;

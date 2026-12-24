@@ -20,7 +20,13 @@ interface CommentInput {
   component?: string;
   /** The screenshot of the spot, a JPEG data URL. Sent by Orbit unless `comments.screenshot` is off. */
   screenshot?: string;
+  /** A reply: the Notion page id of the comment, or the reply, it answers. */
+  parentId?: string;
 }
+
+/** In a reply's name in Notion. Also how a reply that lost its relation is still known as one. */
+const REPLY_MARK = "↳ ";
+const REPLY_COLUMN = "Reactie op";
 
 const NOTION_BASE = "https://api.notion.com/v1";
 const NOTION_VERSION = "2022-06-28";
@@ -53,6 +59,9 @@ function textObjects(value: string): { text: { content: string } }[] {
  * column keeps working for a project without variants. A project with variants needs the column
  * (rich text), or Notion refuses the page. `Component` likewise, for feedback on a component: the
  * column `orbit-feedback init` makes.
+ *
+ * A reply (`parentId`) writes the relation `Reactie op`, and no `Status`: only a comment has one,
+ * and without it the automation never picks a reply up as feedback of its own.
  */
 export function buildNotionCommentProperties(
   input: CommentInput,
@@ -61,7 +70,7 @@ export function buildNotionCommentProperties(
   const properties: Record<string, unknown> = {
     // Only the row's name in Notion: the whole text is in Comment.
     Naam: {
-      title: textObjects(input.comment).slice(0, 1),
+      title: textObjects(input.parentId ? REPLY_MARK + input.comment : input.comment).slice(0, 1),
     },
     Auteur: {
       rich_text: textObjects(input.auteur || "Anoniem"),
@@ -69,9 +78,9 @@ export function buildNotionCommentProperties(
     Comment: {
       rich_text: textObjects(input.comment),
     },
-    Status: {
-      select: { name: "Open" },
-    },
+    ...(input.parentId
+      ? { [REPLY_COLUMN]: { relation: [{ id: input.parentId }] } }
+      : { Status: { select: { name: "Open" } } }),
     Project: {
       relation: [{ id: projectId }],
     },
@@ -188,9 +197,13 @@ const COMMENT_FIELDS = [
   "varianten",
   "component",
   "screenshot",
+  "parentId",
 ] as const;
 
-/** Columns a database from before their feature lacks: a comment is sent without them rather than lost. */
+/**
+ * Columns a database from before their feature lacks: a comment is sent without them rather than
+ * lost. Not `Reactie op`: without it a reply would land as new feedback, so Notion's refusal stands.
+ */
 const OPTIONAL_COLUMNS = ["Varianten", "Component"];
 
 async function subtle(): Promise<SubtleCrypto> {
@@ -222,8 +235,8 @@ function sameToken(a: string, b: string): boolean {
 /**
  * The comments API, framework-free: GET lists the project's comments (one element's with
  * `?annotationId=`), POST creates one with every field Orbit sends, DELETE moves one to Notion's
- * trash for whoever wrote it. `createCommentsHandler` wraps it for Node; call this directly from
- * a runtime with its own request shape.
+ * trash for whoever wrote it, with every reply to it. `createCommentsHandler` wraps it for Node; call
+ * this directly from a runtime with its own request shape.
  */
 export async function handleCommentsRequest(
   request: CommentsApiRequest,
@@ -273,7 +286,7 @@ export async function handleCommentsRequest(
       pages.push(...data.results);
       cursor = data.has_more ? data.next_cursor : undefined;
     } while (cursor);
-    return { status: 200, body: pages.map(parseNotionComment) };
+    return { status: 200, body: pages.filter((page) => !isLostReply(page)).map(parseNotionComment) };
   }
 
   if (request.method === "POST") {
@@ -333,20 +346,136 @@ export async function handleCommentsRequest(
     if (!sameToken(token, await commentDeleteToken(id, secret!))) {
       return { status: 403, body: { error: "Only the writer of a comment can delete it" } };
     }
-    // Archived, as Notion's own delete does: still in the database's trash, for 30 days.
-    const response = await fetch(`${NOTION_BASE}/pages/${encodeURIComponent(id)}`, {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify({ archived: true }),
-    });
-    if (!response.ok) {
-      const error: any = await response.json().catch(() => ({}));
-      return { status: 502, body: { error: error.message ?? `Notion ${response.status}` } };
+    const first = await repliesTo([id], databaseId, headers);
+    if ("error" in first) return first.error;
+    if (first.ids.length > 0) {
+      const about = await commentOf(id, headers);
+      if ("error" in about) return about.error;
+      // A reply goes alone. What answers it, a row made in Notion, moves to the comment: the viewer
+      // reads it as the next reply in the list, and without its relation it would be new feedback.
+      const { parentId } = about;
+      const failed = parentId
+        ? await each(first.ids, (reply) => patchPage(reply, moveTo(parentId), headers))
+        : await archiveThread(id, first.ids, databaseId, headers);
+      if (failed) return failed;
     }
-    return { status: 200, body: { id } };
+    return (await archive(id, headers)) ?? { status: 200, body: { id } };
   }
 
   return { status: 405, body: { error: "Method not allowed" }, headers: { Allow: "GET, POST, DELETE" } };
+}
+
+const notionError = (error: any, status: number): CommentsApiResponse => ({
+  status: 502,
+  body: { error: error.message ?? `Notion ${status}`, code: error.code },
+});
+
+async function patchPage(id: string, body: object, headers: Record<string, string>): Promise<CommentsApiResponse | null> {
+  const response = await fetch(`${NOTION_BASE}/pages/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify(body),
+  });
+  return response.ok ? null : notionError(await response.json().catch(() => ({})), response.status);
+}
+
+/** To Notion's trash, as its own delete does: there for 30 days. Null when it worked. */
+const archive = (id: string, headers: Record<string, string>) => patchPage(id, { archived: true }, headers);
+
+const moveTo = (parentId: string) => ({ properties: { [REPLY_COLUMN]: { relation: [{ id: parentId }] } } });
+
+/** A few at a time: Notion takes about three requests a second. Stops at the first that fails. */
+async function each(
+  ids: string[],
+  run: (id: string) => Promise<CommentsApiResponse | null>
+): Promise<CommentsApiResponse | null> {
+  for (let start = 0; start < ids.length; start += 3) {
+    const results = await Promise.all(ids.slice(start, start + 3).map(run));
+    const failed = results.find((result) => result !== null);
+    if (failed) return failed;
+  }
+  return null;
+}
+
+/**
+ * Every reply under a comment, the deepest first and each level before the one above it: stopped
+ * halfway, whatever is left can still be found from the comment to try again.
+ */
+async function archiveThread(
+  id: string,
+  replies: string[],
+  databaseId: string,
+  headers: Record<string, string>
+): Promise<CommentsApiResponse | null> {
+  const seen = new Set([id, ...replies]);
+  const levels = [replies];
+  for (let level = replies; level.length > 0; ) {
+    const next = await repliesTo(level, databaseId, headers);
+    if ("error" in next) return next.error;
+    // Two rows can answer each other.
+    level = next.ids.filter((reply) => !seen.has(reply));
+    for (const reply of level) seen.add(reply);
+    levels.push(level);
+  }
+  for (const level of levels.reverse()) {
+    const failed = await each(level, (reply) => archive(reply, headers));
+    if (failed) return failed;
+  }
+  return null;
+}
+
+/** The comment a page replies to, if it is a reply. */
+async function commentOf(
+  id: string,
+  headers: Record<string, string>
+): Promise<{ parentId?: string } | { error: CommentsApiResponse }> {
+  const response = await fetch(`${NOTION_BASE}/pages/${encodeURIComponent(id)}`, { headers });
+  const page: any = await response.json().catch(() => ({}));
+  if (!response.ok) return { error: notionError(page, response.status) };
+  return { parentId: page.properties?.[REPLY_COLUMN]?.relation?.[0]?.id };
+}
+
+/** The replies directly to any of these. */
+async function repliesTo(
+  parents: string[],
+  databaseId: string,
+  headers: Record<string, string>
+): Promise<{ ids: string[] } | { error: CommentsApiResponse }> {
+  const found = new Set<string>();
+  // Notion takes a hundred conditions in one filter.
+  for (let start = 0; start < parents.length; start += 100) {
+    const some = parents.slice(start, start + 100);
+    let cursor: string | undefined;
+    do {
+      const response = await fetch(`${NOTION_BASE}/databases/${databaseId}/query`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          filter: { or: some.map((id) => ({ property: REPLY_COLUMN, relation: { contains: id } })) },
+          page_size: 100,
+          ...(cursor ? { start_cursor: cursor } : {}),
+        }),
+      });
+      const data: any = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        // A database without the column has no replies. Any other failure is not an answer.
+        if (String(data.message).includes(REPLY_COLUMN)) return { ids: [] };
+        return { error: notionError(data, response.status) };
+      }
+      for (const page of data.results ?? []) found.add(page.id);
+      cursor = data.has_more ? data.next_cursor : undefined;
+    } while (cursor);
+  }
+  return { ids: [...found] };
+}
+
+/**
+ * A reply whose comment was deleted in Notion itself: without its relation it would read as new
+ * feedback. Leave these out in a GET handler of your own.
+ */
+export function isLostReply(page: any): boolean {
+  const { Status, Naam, [REPLY_COLUMN]: parent } = page.properties;
+  return !Status?.select && !parent?.relation?.length && getPlainText(Naam).startsWith(REPLY_MARK);
 }
 
 type NodeRequest = import("http").IncomingMessage & { body?: unknown; query?: Record<string, unknown> };
@@ -388,6 +517,7 @@ async function readBody(req: NodeRequest): Promise<unknown> {
 export function parseNotionComment(page: any): Comment {
   return {
     id: page.id,
+    parentId: page.properties[REPLY_COLUMN]?.relation?.[0]?.id,
     annotationId: getPlainText(page.properties["Annotatie ID"]),
     auteur: getPlainText(page.properties["Auteur"]),
     comment: getPlainText(page.properties["Comment"]),

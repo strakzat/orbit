@@ -62,7 +62,7 @@ function FailedAlert({
  */
 export function FeedbackToasts() {
   useAnnotationStyles();
-  const { commentsConfig, allComments, labels, language, retryComment, settleFailedComment } = useAnnotationsSafe();
+  const { commentsConfig, allComments, allReplies, labels, language, retryComment, settleFailedComment } = useAnnotationsSafe();
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
@@ -70,7 +70,7 @@ export function FeedbackToasts() {
   const toasted = useRef(new Set<string>());
   useEffect(() => {
     if (!mounted) return;
-    const failed = allComments.filter((c) => c.delivery === "failed");
+    const failed = [...allComments, ...allReplies].filter((c) => c.delivery === "failed");
     for (const comment of failed) {
       if (toasted.current.has(comment.id)) continue;
       toasted.current.add(comment.id);
@@ -96,7 +96,7 @@ export function FeedbackToasts() {
       toasted.current.delete(id);
       toast.dismiss(id);
     }
-  }, [mounted, allComments, labels, language, retryComment, settleFailedComment]);
+  }, [mounted, allComments, allReplies, labels, language, retryComment, settleFailedComment]);
 
   if (!mounted || !commentsConfig) return null;
 
