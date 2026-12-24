@@ -53,6 +53,7 @@ export function OrbitTour({ steps, changesOpen, onAnnounce }: OrbitTourProps) {
     inspectorActive,
     setInspectorActive,
     activeAnnotationId,
+    openStack,
     setActiveAnnotationId,
   } = useAnnotations();
 
@@ -79,7 +80,7 @@ export function OrbitTour({ steps, changesOpen, onAnnounce }: OrbitTourProps) {
   useEffect(() => {
     setActiveAnnotationId(null);
     setInspectorActive(step === "feedback");
-    setPanelOpen(step === "panel");
+    setPanelOpen(step === "panel", "annotations");
   }, [step, setActiveAnnotationId, setInspectorActive, setPanelOpen]);
 
   // The pins rise above the spotlight's scrim (rules.ts).
@@ -133,7 +134,7 @@ export function OrbitTour({ steps, changesOpen, onAnnounce }: OrbitTourProps) {
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || needsName) return;
-      if (inspectorActive || activeAnnotationId) return;
+      if (inspectorActive || activeAnnotationId || openStack) return;
       if (document.activeElement?.closest(".orbit-panel, [data-orbit-changes-pane]")) return;
       // The pane's button counts as the pane while it is open.
       if (changesOpen && document.activeElement?.closest("[data-orbit-changes-toggle]")) return;
@@ -141,7 +142,7 @@ export function OrbitTour({ steps, changesOpen, onAnnounce }: OrbitTourProps) {
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [needsName, inspectorActive, activeAnnotationId, changesOpen, endTour]);
+  }, [needsName, inspectorActive, activeAnnotationId, openStack, changesOpen, endTour]);
 
   // With nothing else to do on these steps, Tab stays in the card. On the document: a click on the
   // scrim takes the focus out of the card, which then no longer hears the key.

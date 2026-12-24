@@ -6,7 +6,7 @@
  * this module's CSS out of the host: `.orbit-root *` outweighs a bare `button {}` or
  * `* {}` from the page around us.
  *
- * The reset block comes first on purpose. `.orbit-root *` and `.orbit-panel__title`
+ * The reset block comes first on purpose. `.orbit-root *` and `.orbit-comment__text`
  * have the same specificity, so source order decides, and the component rules have
  * to win.
  *
@@ -137,24 +137,15 @@ const BASE = `
 // ── Type and status token bridges ────────────────────────────────────────────
 
 // A `data-orbit-type` / `data-orbit-status` attribute maps the palette for that
-// variant onto three local variables, so the rules below stay variant-agnostic.
+// variant onto local variables, so the rules below stay variant-agnostic. The hue is its pin's.
 const TYPE_BRIDGE = ANNOTATION_TYPES.map(
   (type) => `[data-orbit-type="${type}"] {
   --orbit-variant-bg: var(--orbit-type-${type}-bg);
   --orbit-variant-border: var(--orbit-type-${type}-border);
   --orbit-variant-fg: var(--orbit-type-${type}-fg);
-  --orbit-variant-ring: var(--orbit-type-${type}-border);
-  --orbit-variant-ring: color-mix(in oklab, var(--orbit-type-${type}-fg) 16%, transparent);
+  --orbit-variant-hue: var(--orbit-pin-${type});
 }`
 ).join("\n");
-
-const STATUS_TONE: Record<string, string> = {
-  open: "warning",
-  pending: "feedback",
-  review: "feedback",
-  resolved: "success",
-  declined: "error",
-};
 
 // One glass for a viewer wherever they show: beside a comment, on the rail, in the profile. Lit
 // from the top left, in layers: a wide soft light there, a fainter one where it leaves at the
@@ -196,23 +187,24 @@ ${AVATAR_COLORS.map(
 ).join("\n\n")}
 `;
 
-// The feedback tone has no `-primary` suffix, so its slug maps a little differently.
+// The hue is for an icon on its own, on the pane; the pair is a tag's.
+const STATUS_HUE: Record<string, string> = {
+  open: "documentation",
+  pending: "question",
+  review: "suggestion",
+  resolved: "pro",
+  declined: "con",
+};
+
 const STATUS_BRIDGE = Object.values(STATUS_SLUGS)
-  .map((slug) => {
-    const tone = STATUS_TONE[slug];
-    if (tone === "feedback") {
-      return `[data-orbit-status="${slug}"] {
-  --orbit-variant-bg: var(--orbit-bg-feedback);
-  --orbit-variant-border: var(--orbit-border-feedback);
-  --orbit-variant-fg: var(--orbit-text-feedback);
-}`;
-    }
-    return `[data-orbit-status="${slug}"] {
-  --orbit-variant-bg: var(--orbit-bg-${tone}-primary);
-  --orbit-variant-border: var(--orbit-border-${tone});
-  --orbit-variant-fg: var(--orbit-text-${tone}-primary);
-}`;
-  })
+  .map(
+    (slug) => `[data-orbit-status="${slug}"] {
+  --orbit-variant-bg: var(--orbit-status-${slug}-bg);
+  --orbit-variant-border: color-mix(in srgb, var(--orbit-status-${slug}-fg) 22%, var(--orbit-status-${slug}-bg));
+  --orbit-variant-fg: var(--orbit-status-${slug}-fg);
+  --orbit-variant-hue: var(--orbit-pin-${STATUS_HUE[slug]});
+}`
+  )
   .join("\n");
 
 // ── Shell and rail ───────────────────────────────────────────────────────────
@@ -268,19 +260,55 @@ const CHROME = `
   font-variant-numeric: tabular-nums;
 }
 
-/* No room on a phone; the version is on the newest card of Changes too. */
-@media (max-width: 480px) {
+/* Without room the words give way to the icons, the two panels' first and Feedback plaatsen last:
+   out of sight, but still each button's name. With Changes it is sooner. */
+@media (max-width: 840px) {
+  .orbit-rail--changes .orbit-rail__item--panel .orbit-rail__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 700px) {
+  .orbit-rail__item--panel .orbit-rail__label,
+  .orbit-rail--changes .orbit-rail__item:not(.orbit-rail__item--inspector) .orbit-rail__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 520px) {
+  /* On the newest card of Changes too. */
   .orbit-root .orbit-rail__version {
     display: none;
   }
 
-  .orbit-rail--changes .orbit-rail__item:not(.orbit-rail__item--avatar) {
+  .orbit-rail__item:not(.orbit-rail__item--avatar) {
     padding: 0 var(--orbit-space-2);
   }
 
-  /* Variants and Changes side by side: the words stay, the icons give way. */
-  .orbit-rail--changes:has([data-orbit-variants-toggle]) .orbit-rail__item:not(.orbit-rail__item--avatar) > svg {
-    display: none;
+  .orbit-rail__item:not(.orbit-rail__item--inspector) .orbit-rail__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 450px) {
+  .orbit-rail .orbit-rail__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
@@ -396,6 +424,21 @@ const CHROME = `
   margin-right: calc(var(--orbit-space-1) * -1);
   border-radius: var(--orbit-radius-full);
   background: var(--orbit-bg-brand-solid);
+}
+
+/* New replies: on the icon, with a black edge to keep it off the lines. */
+.orbit-rail__icon {
+  position: relative;
+  display: flex;
+}
+
+.orbit-rail__dot--icon {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  box-sizing: content-box !important;
+  margin: 0;
+  border: 2px solid var(--orbit-bg-chrome);
 }
 
 /* The profile: the viewer's monogram, a round chip the height of the rail's buttons. */
@@ -723,7 +766,7 @@ const CHROME = `
   text-align: center;
 }
 
-/* The pane's name and its close, on one row as the panel's tabs and close are. */
+/* A list's name and its close, on one row as the panel's tabs and close are. */
 .orbit-variants__header {
   display: flex;
   flex: none;
@@ -741,11 +784,7 @@ const CHROME = `
   font-weight: 600;
 }
 
-.orbit-variants__tabs {
-  flex: none;
-}
-
-/* The tab's variants scroll; the title, the tabs and the foot stay. */
+/* The tab's variants scroll; the tabs and the foot stay. */
 .orbit-variants__body {
   display: flex;
   flex: 1 1 auto;
@@ -753,7 +792,7 @@ const CHROME = `
   gap: var(--orbit-space-4);
   min-height: 0;
   overflow-y: auto;
-  padding: var(--orbit-space-2) var(--orbit-space-3) var(--orbit-space-4);
+  padding: var(--orbit-space-3) var(--orbit-space-3) var(--orbit-space-4);
 }
 
 /* What the tab holds, in a line, before what it holds. */
@@ -774,6 +813,13 @@ const CHROME = `
   color: var(--orbit-text-tertiary);
   font-size: var(--orbit-text-sm);
   text-align: center;
+}
+
+/* Nothing to switch: the line is all there is, on the close's row. */
+.orbit-variants__empty--only {
+  flex: 1;
+  padding: var(--orbit-space-1-5) var(--orbit-space-2);
+  text-align: left;
 }
 
 .orbit-variants__field {
@@ -1252,7 +1298,8 @@ const MARKER = `
 /* A pin is glass, like the component chip: a dark film tinted by one hue, a lit edge in that
    hue, a light glyph. The outline is an SVG behind the glyph (\`.orbit-marker__shape\`), so the
    tail and the circle are one surface. */
-.orbit-marker {
+.orbit-marker,
+.orbit-marker__behind {
   --orbit-marker-hue: var(--orbit-pin-documentation);
   --orbit-marker-fill: color-mix(
     in oklab,
@@ -1260,6 +1307,9 @@ const MARKER = `
     transparent
   );
   --orbit-marker-edge: color-mix(in oklab, var(--orbit-marker-hue) 40%, transparent);
+}
+
+.orbit-marker {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1272,7 +1322,8 @@ const MARKER = `
 }
 
 ${ANNOTATION_TYPES.map(
-  (type) => `.orbit-marker[data-orbit-type="${type}"] {
+  (type) => `.orbit-marker[data-orbit-type="${type}"],
+.orbit-marker__behind[data-orbit-type="${type}"] {
   --orbit-marker-hue: var(--orbit-pin-${type});
 }`
 ).join("\n")}
@@ -1291,6 +1342,22 @@ ${ANNOTATION_TYPES.map(
   fill: var(--orbit-marker-fill);
   stroke: var(--orbit-marker-edge);
   stroke-width: 1px;
+}
+
+/* The pins under the front one, in a stack: each a little further out, on the side away from the
+   tail. Under the mouse they fan out a bit more. */
+.orbit-marker__behind {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: visible;
+  filter: var(--orbit-pin-shadow);
+  transform: translateX(calc(var(--orbit-stack-n) * 7px)) scale(0.92);
+  transition: transform var(--orbit-duration) var(--orbit-ease);
+}
+
+.orbit-marker:hover .orbit-marker__behind {
+  transform: translateX(calc(var(--orbit-stack-n) * 9px)) scale(0.92);
 }
 
 /* Extends the hit area to ~38px without growing the visible pin, which would
@@ -1329,8 +1396,22 @@ ${ANNOTATION_TYPES.map(
   content: none;
 }
 
-.orbit-marker--feedback {
+.orbit-marker--feedback,
+.orbit-marker__behind--feedback {
   --orbit-marker-hue: var(--orbit-pin-feedback);
+}
+
+/* The avatar of who started the thread, as a pin. The initials' colour lights it a little, evenly,
+   where the avatar is lit from one side: an SVG fill takes no CSS gradient. */
+.orbit-marker--feedback[data-orbit-avatar],
+.orbit-marker__behind--feedback[data-orbit-avatar] {
+  --orbit-marker-hue: var(--orbit-avatar-fg);
+  --orbit-marker-fill: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--orbit-avatar-fg) 10%, var(--orbit-avatar-bg)) 94%,
+    transparent
+  );
+  color: var(--orbit-avatar-fg);
 }
 
 /* Everything on it is resolved: the same pin, half there. Whole again under the mouse or the
@@ -1414,6 +1495,8 @@ ${ANNOTATION_TYPES.map(
 
 const POPOVER = `
 .orbit-popover {
+  display: flex;
+  flex-direction: column;
   position: relative;
   z-index: calc(var(--orbit-z-base) + var(--orbit-z-popover));
   min-width: 300px;
@@ -1421,8 +1504,53 @@ const POPOVER = `
   /* The inline maxHeight from popover-position.ts is the real cap; this only
      stops a popover from running past the viewport when there is no anchor. */
   max-height: calc(100vh - var(--orbit-space-8));
-  overflow-y: auto;
+  overflow: hidden;
   border-radius: var(--orbit-radius-2xl);
+}
+
+/* What was said scrolls; the composer under it stays where it is, however much that is. */
+.orbit-thread__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Above what scrolls, so nothing passes under the close button at its end. */
+.orbit-popover__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 48px;
+  padding: var(--orbit-space-2) 48px var(--orbit-space-2) var(--orbit-space-4);
+  border-bottom: 1px solid var(--orbit-glass-hairline);
+}
+
+.orbit-popover__bar + .orbit-thread__scroll .orbit-popover__about > .orbit-comment {
+  margin-top: 0;
+}
+
+/* Inside: the popover would clip a ring around it. */
+.orbit-root .orbit-thread__scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.orbit-thread .orbit-comment {
+  scroll-margin: var(--orbit-space-4);
+}
+
+/* Too little room between the pin and the edge for a composer that stays. */
+.orbit-popover--low {
+  display: block;
+  overflow-y: auto;
+}
+
+.orbit-popover--low .orbit-thread__scroll {
+  overflow: visible;
+}
+
+.orbit-popover__compose {
+  flex: none;
+  border-top: 1px solid var(--orbit-glass-hairline);
 }
 
 .orbit-popover--inspector {
@@ -1433,16 +1561,13 @@ const POPOVER = `
 
 /* Pinned to the popover's top-right corner. The compound selector outweighs the
    .orbit-icon-button base (which sets position: relative and is declared later), so
-   the absolute positioning wins. A solid background keeps it legible over content. */
+   the absolute positioning wins. */
 .orbit-popover .orbit-popover__close {
   position: absolute;
-  /* Level with the first content row (the type badge / label at the section's
-     16px top padding), tight into the corner. */
-  top: var(--orbit-space-3);
+  /* Centred in the 48px bar. */
+  top: 10px;
   right: var(--orbit-space-2);
   z-index: 2;
-  /* The chip, so it reads over content scrolling under it. */
-  background: var(--orbit-glass-chip);
 }
 
 .orbit-popover__section {
@@ -1450,7 +1575,7 @@ const POPOVER = `
 }
 
 .orbit-popover__section + .orbit-popover__section {
-  border-top: 1px solid var(--orbit-border-secondary);
+  border-top: 1px solid var(--orbit-glass-hairline);
 }
 
 .orbit-popover__section > .orbit-type-badge {
@@ -1493,8 +1618,6 @@ const POPOVER = `
 
 .orbit-mono {
   overflow: hidden;
-  /* Clears the close button pinned in the top-right corner. */
-  padding-right: var(--orbit-space-8);
   font-family: var(--orbit-font-mono);
   font-size: var(--orbit-text-sm);
   color: var(--orbit-text-tertiary);
@@ -1532,46 +1655,65 @@ const POPOVER = `
 // ── Badges and pills ─────────────────────────────────────────────────────────
 
 const BADGES = `
-.orbit-type-badge {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--orbit-space-1);
-  height: 20px;
-  padding: 0 var(--orbit-space-1-5);
-  border: 1px solid var(--orbit-variant-border);
-  border-radius: var(--orbit-radius-sm);
-  background: var(--orbit-variant-bg);
+/* The tags, as the component's chip: dark glass in one hue, a thin edge, light words. A filter
+   that is on is one too. */
+.orbit-type-badge,
+.orbit-status,
+.orbit-filter.orbit-filter--active {
+  background-color: color-mix(in srgb, var(--orbit-variant-bg) 88%, transparent);
+  box-shadow:
+    var(--orbit-tag-lit),
+    inset 0 0 0 1px var(--orbit-variant-border);
   color: var(--orbit-variant-fg);
-  font-size: var(--orbit-text-2xs);
-  font-weight: 500;
-  line-height: var(--orbit-leading-none);
-  letter-spacing: 0.3px;
-  text-transform: capitalize;
 }
 
-/* A status is a dot plus a word — the colour never carries the meaning alone. */
+.orbit-type-badge,
 .orbit-status {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: var(--orbit-space-1-5);
   height: 20px;
-  padding: 0 var(--orbit-space-2);
-  border: 1px solid var(--orbit-variant-border);
   border-radius: var(--orbit-radius-full);
-  background: var(--orbit-variant-bg);
-  color: var(--orbit-variant-fg);
   font-size: var(--orbit-text-xs);
   font-weight: 500;
+  line-height: var(--orbit-leading-none);
+  white-space: nowrap;
 }
 
-.orbit-status::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: var(--orbit-radius-full);
-  background: currentColor;
+/* An icon and a word: the colour never carries the meaning alone. */
+.orbit-type-badge,
+.orbit-status {
+  gap: var(--orbit-space-1);
+  padding: 0 var(--orbit-space-2) 0 var(--orbit-space-1-5);
+}
+
+.orbit-type-badge {
+  text-transform: capitalize;
+}
+
+.orbit-type-badge svg {
+  opacity: 0.8;
+}
+
+/* What is cut out of a filled icon, the check or the cross, in what is behind it: a pane, or in a tag
+   its dark glass. */
+.orbit-icon__cut {
+  stroke: var(--orbit-bg-primary);
+}
+
+.orbit-status .orbit-icon__cut,
+.orbit-filter--active .orbit-icon__cut {
+  stroke: var(--orbit-variant-bg);
+}
+
+/* In front of a row of the panel's lists: the type or the status as an icon alone, on the first
+   line of the title. */
+.orbit-row__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  color: color-mix(in srgb, var(--orbit-text-primary) var(--orbit-hue-shade), var(--orbit-variant-hue));
 }
 
 /* Small round monogram standing in for a user, in a thread and the composer. */
@@ -1607,6 +1749,8 @@ const PANEL = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* Not only out of sight: the page beside it can't be scrolled to either. */
+  overflow: clip;
   border-radius: var(--orbit-radius-2xl);
 }
 
@@ -1774,6 +1918,51 @@ const PANEL = `
   overflow-y: auto;
 }
 
+/* A thread's composer stays at the foot of the panel, so here only what is above it scrolls. */
+.orbit-thread-page--composed {
+  --orbit-composer-max: var(--orbit-thread-composer-max, 30vh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* What a stack of pins opens: the panel's two pages, in a box as high as the one in view (inline),
+   which moves along with their slide. */
+.orbit-stack .orbit-panel__page {
+  bottom: auto;
+  max-height: var(--orbit-stack-max);
+}
+
+.orbit-stack--resizing {
+  transition: height var(--orbit-duration-slow) var(--orbit-ease);
+}
+
+.orbit-stack .orbit-list {
+  min-height: 0;
+}
+
+.orbit-stack--low .orbit-thread-page--composed {
+  display: block;
+  overflow-y: auto;
+}
+
+.orbit-stack--low .orbit-thread__scroll {
+  overflow: visible;
+}
+
+/* A very low window has no room for a composer that stays: there the whole thread scrolls. */
+@media (max-height: 480px) {
+  .orbit-popover,
+  .orbit-thread-page--composed {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .orbit-thread__scroll {
+    overflow: visible;
+  }
+}
+
 /* Back to the list: the view it came from, after a chevron. */
 .orbit-back {
   display: flex;
@@ -1803,18 +1992,6 @@ const PANEL = `
   gap: var(--orbit-space-1);
   padding: var(--orbit-space-2);
   border-bottom: 1px solid var(--orbit-glass-hairline);
-}
-
-/* The panel without feedback: its name, where the two views are otherwise. */
-.orbit-panel__title {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--orbit-space-2);
-  padding-left: var(--orbit-space-2);
-  color: var(--orbit-text-primary);
-  font-size: var(--orbit-text-md);
-  font-weight: 600;
 }
 
 .orbit-panel__header .orbit-icon-button {
@@ -1858,10 +2035,6 @@ const PANEL = `
   flex: 0 1 auto;
   gap: var(--orbit-space-1);
   margin-right: auto;
-  padding: var(--orbit-space-1);
-  border-radius: var(--orbit-radius-full);
-  background-color: var(--orbit-glass-film);
-  box-shadow: var(--orbit-glass-edge);
 }
 
 .orbit-tab {
@@ -1874,7 +2047,17 @@ const PANEL = `
   color: var(--orbit-text-secondary);
   font-size: var(--orbit-text-md);
   font-weight: 500;
+  white-space: nowrap;
   transition: color var(--orbit-duration) var(--orbit-ease);
+}
+
+/* Both tabs, their counts and the close button on one line of a phone. */
+@media (max-width: 400px) {
+  .orbit-root .orbit-tab {
+    gap: var(--orbit-space-1);
+    padding: 0 var(--orbit-space-2);
+    font-size: var(--orbit-text-xs);
+  }
 }
 
 .orbit-tab:hover {
@@ -1888,44 +2071,8 @@ const PANEL = `
   font-weight: 600;
 }
 
-/* The counter says how much is waiting in the tab you are not looking at. Once
-   you are in it, the list below answers that. */
-.orbit-tab--active .orbit-count {
-  display: none;
-}
-
-.orbit-subtabs {
-  display: flex;
-  gap: var(--orbit-space-1);
-  padding: var(--orbit-space-3) var(--orbit-space-4) var(--orbit-space-1);
-}
-
-.orbit-subtab {
-  display: flex;
-  align-items: center;
-  gap: var(--orbit-space-1-5);
-  height: 32px;
-  padding: 0 var(--orbit-space-3);
-  border-radius: var(--orbit-radius-full);
-  color: var(--orbit-text-secondary);
-  font-size: var(--orbit-text-md);
-  font-weight: 500;
-  transition: color var(--orbit-duration-fast) var(--orbit-ease);
-}
-
-.orbit-subtab:hover {
-  color: var(--orbit-text-primary);
-}
-
-.orbit-subtab--active {
-  background: var(--orbit-glass-chip);
-  box-shadow: var(--orbit-glass-chip-edge);
-  color: var(--orbit-text-primary);
-  font-weight: 600;
-}
-
-.orbit-subtab__count {
-  min-width: 16px;
+.orbit-tab__count {
+  min-width: 14px;
   color: var(--orbit-text-quaternary);
   font-size: var(--orbit-text-2xs);
   font-weight: 600;
@@ -1933,20 +2080,26 @@ const PANEL = `
   text-align: center;
 }
 
-.orbit-subtab--active .orbit-subtab__count {
+.orbit-tab--active .orbit-tab__count {
   color: var(--orbit-text-secondary);
+}
+
+.orbit-tab__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--orbit-radius-full);
+  background: var(--orbit-text-primary);
 }
 
 .orbit-search {
   position: relative;
-  /* Symmetric top/bottom padding so the icon's 50% is the input's true centre. */
-  padding: var(--orbit-space-2) var(--orbit-space-4);
+  margin: var(--orbit-space-3) var(--orbit-space-4) var(--orbit-space-1);
 }
 
 .orbit-search__icon {
   position: absolute;
   top: 50%;
-  left: calc(var(--orbit-space-4) + var(--orbit-space-2-5));
+  left: var(--orbit-space-2-5);
   display: flex;
   transform: translateY(-50%);
   color: var(--orbit-text-quaternary);
@@ -1954,8 +2107,10 @@ const PANEL = `
 }
 
 .orbit-search .orbit-input {
-  min-height: 36px;
+  height: 32px;
+  min-height: 0;
   padding-left: var(--orbit-space-8);
+  font-size: var(--orbit-text-sm);
 }
 
 .orbit-filters {
@@ -1984,19 +2139,12 @@ const PANEL = `
     color var(--orbit-duration-fast) var(--orbit-ease);
 }
 
-.orbit-filter:hover {
+.orbit-filter:not(.orbit-filter--active):hover {
   color: var(--orbit-text-primary);
 }
 
-.orbit-filter--active {
-  border-color: var(--orbit-variant-border);
-  background: var(--orbit-variant-bg);
-  color: var(--orbit-variant-fg);
-}
-
 .orbit-filter--active:hover {
-  border-color: var(--orbit-variant-fg);
-  color: var(--orbit-variant-fg);
+  filter: brightness(1.12);
 }
 
 .orbit-list {
@@ -2006,11 +2154,6 @@ const PANEL = `
   gap: var(--orbit-space-0-5);
   overflow-y: auto;
   padding: var(--orbit-space-1) var(--orbit-space-2) var(--orbit-space-2);
-}
-
-.orbit-list--comments {
-  gap: var(--orbit-space-2);
-  padding: var(--orbit-space-2) var(--orbit-space-3) var(--orbit-space-3);
 }
 
 .orbit-empty {
@@ -2038,8 +2181,7 @@ const CARD = `
     border-color var(--orbit-duration-fast) var(--orbit-ease);
 }
 
-/* Same reason as .orbit-comment__target: the card opens an annotation and the
-   breadcrumb inside it opens a route, and a button cannot contain a button. */
+/* The card's one action, as large as the card. */
 .orbit-card__target {
   position: absolute;
   inset: 0;
@@ -2080,12 +2222,6 @@ const CARD = `
   white-space: nowrap;
 }
 
-.orbit-card__pin {
-  display: flex;
-  flex-shrink: 0;
-  color: var(--orbit-text-quaternary);
-}
-
 .orbit-card__body {
   display: -webkit-box;
   margin-bottom: var(--orbit-space-2);
@@ -2111,28 +2247,46 @@ const CARD = `
   flex-shrink: 0;
 }
 
-/* Sits above the stretched card button, so it stays clickable in its own right. */
-.orbit-link {
-  position: relative;
-  z-index: 1;
-  max-width: 60%;
+/* An annotation in the panel's list, on the same grid as a comment there. */
+.orbit-card--row {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  gap: var(--orbit-space-2-5);
+  /* Its border counts too: beside a row of feedback their texts line up. */
+  padding: calc(var(--orbit-space-2) - 1px);
+  border-radius: var(--orbit-radius-lg);
+}
+
+.orbit-card__main {
+  min-width: 0;
+}
+
+.orbit-card--row .orbit-card__head {
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: 0;
+  margin-bottom: 0;
+}
+
+/* Without room for both, who and when go under the title. */
+.orbit-card--row .orbit-card__title {
+  flex: 1 1 140px;
+  font-size: var(--orbit-text-sm);
+}
+
+.orbit-card--row .orbit-meta,
+.orbit-comment--row .orbit-meta {
+  flex-shrink: 1;
+  min-width: 0;
   overflow: hidden;
-  color: var(--orbit-text-tertiary);
   text-overflow: ellipsis;
   white-space: nowrap;
-  transition: color var(--orbit-duration-fast) var(--orbit-ease);
+  color: var(--orbit-text-quaternary);
+  font-size: var(--orbit-text-xs);
 }
 
-.orbit-link:hover {
-  color: var(--orbit-text-primary);
-}
-
-/* 12px text would leave a 15px-tall target; WCAG 2.2 asks for 24. Padding would
-   push the footer around, so the hit area grows on a pseudo-element instead. */
-.orbit-link::before {
-  content: "";
-  position: absolute;
-  inset: -5px -2px;
+.orbit-card--row .orbit-card__body {
+  margin-bottom: 0;
 }
 `;
 
@@ -2154,32 +2308,50 @@ const COMMENTS = `
   text-align: start;
 }
 
-/* In the panel list a comment is an entry rather than the comment itself: it keeps
-   the same avatar grid but gains a card shell, and clicking it opens the thread on
-   the page. */
-.orbit-comment--clickable {
-  padding: var(--orbit-space-3);
-  border: 1px solid var(--orbit-glass-hairline);
-  border-radius: var(--orbit-radius-xl);
-  background: var(--orbit-glass-film-faint);
-  transition:
-    border-color var(--orbit-duration) var(--orbit-ease),
-    background-color var(--orbit-duration) var(--orbit-ease);
+/* In the panel's list a comment is an entry, not the comment itself: a row without a frame of its
+   own, which opens the thread. */
+.orbit-comment--row {
+  grid-template-columns: 16px 1fr;
+  padding: var(--orbit-space-2);
+  border-radius: var(--orbit-radius-lg);
+  transition: background-color var(--orbit-duration-fast) var(--orbit-ease);
 }
 
-.orbit-comment--clickable:hover {
-  border-color: var(--orbit-glass-hairline);
+.orbit-comment--short:hover,
+.orbit-comment--active {
   background: var(--orbit-glass-film);
 }
 
-.orbit-comment--active {
-  border-color: var(--orbit-text-feedback);
-  background: var(--orbit-bg-secondary);
+.orbit-comment--row .orbit-comment__head {
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: 0;
+  min-height: 0;
+  margin-bottom: 0;
 }
 
-/* A card with two actions — jump to the element, and open the page it is on —
-   cannot nest one button inside another. The primary action is an overlay button
-   the size of the card; the page link sits above it. */
+/* What it is on, as the row's title: the component, then the element. */
+.orbit-comment__on {
+  display: flex;
+  /* Without room for both, who and when go under it, as on an annotation. */
+  flex: 1 1 140px;
+  align-items: center;
+  gap: var(--orbit-space-1-5);
+  min-width: 0;
+  color: var(--orbit-text-primary);
+  font-size: var(--orbit-text-sm);
+  font-weight: 600;
+}
+
+.orbit-comment__foot {
+  display: flex;
+  align-items: center;
+  gap: var(--orbit-space-2);
+  color: var(--orbit-text-quaternary);
+  font-size: var(--orbit-text-xs);
+}
+
+/* The row's one action, as large as the row. */
 .orbit-comment__target {
   position: absolute;
   inset: 0;
@@ -2193,7 +2365,7 @@ const COMMENTS = `
   outline-offset: -3px;
 }
 
-/* One line: the pill keeps its size and the text gives way. */
+/* One line: the element gives way first, then the pill. */
 .orbit-place {
   display: flex;
   align-items: center;
@@ -2203,10 +2375,11 @@ const COMMENTS = `
 
 .orbit-place__chip {
   display: inline-flex;
-  flex: none;
+  min-width: 0;
 }
 
 .orbit-place__text {
+  flex-shrink: 100;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2217,14 +2390,6 @@ const COMMENTS = `
 .orbit-place__text--pages {
   flex-shrink: 0;
   max-width: 50%;
-}
-
-.orbit-comment__label {
-  grid-column: 1 / -1;
-  margin-bottom: var(--orbit-space-1);
-  font-family: var(--orbit-font-mono);
-  font-size: var(--orbit-text-xs);
-  color: var(--orbit-text-quaternary);
 }
 
 .orbit-instance-comments {
@@ -2282,11 +2447,12 @@ const COMMENTS = `
   min-width: 0;
 }
 
+/* As tall as the avatar and centred on it; the text starts under both. */
 .orbit-comment__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--orbit-space-2);
-  margin-bottom: var(--orbit-space-1);
+  min-height: 26px;
 }
 
 .orbit-comment__author {
@@ -2311,14 +2477,12 @@ const COMMENTS = `
   font-size: var(--orbit-text-sm);
   line-height: var(--orbit-leading-normal);
   color: var(--orbit-text-secondary);
+  overflow-wrap: anywhere;
   white-space: pre-wrap;
   text-wrap: pretty;
 }
 
-/* Over the card's stretched button, and only as wide as the chip: beside it, a click opens the card. */
 .orbit-comment__variants {
-  position: relative;
-  z-index: 1;
   display: flex;
   width: fit-content;
   margin-top: var(--orbit-space-1);
@@ -2331,10 +2495,6 @@ const COMMENTS = `
   font-size: var(--orbit-text-xs);
   color: var(--orbit-text-quaternary);
   cursor: default;
-}
-
-.orbit-comment--clickable .orbit-comment__variants-chip {
-  cursor: pointer;
 }
 
 .orbit-comment__variants-chip:focus-visible {
@@ -2394,14 +2554,7 @@ const COMMENTS = `
 }
 
 /* A comment in the panel list stays clamped: it is the entry, not the thread. */
-.orbit-comment--clickable .orbit-comment__text {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-}
-
-.orbit-comment--clickable .orbit-comment__reply-text {
+.orbit-comment--short .orbit-comment__text {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -2674,35 +2827,35 @@ const COMMENTS = `
 
 .orbit-comment__replies {
   display: flex;
+  flex: none;
   align-items: center;
-  margin-top: var(--orbit-space-1-5);
+  gap: var(--orbit-space-1);
   font-size: var(--orbit-text-xs);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
   color: var(--orbit-text-tertiary);
 }
 
-.orbit-comment__replies-dot {
-  width: 6px;
-  height: 6px;
-  margin-right: var(--orbit-space-1-5);
-  border-radius: var(--orbit-radius-full);
-  background: var(--orbit-text-primary);
+.orbit-comment__replies--unseen {
+  color: var(--orbit-text-primary);
 }
 
-/* The admin reply, as a nested note under the comment it answers. */
+.orbit-comment__replies--unseen::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-right: 2px;
+  border-radius: var(--orbit-radius-full);
+  background: currentColor;
+}
+
+/* The admin reply under the comment it answers, without a frame in the thread's own. */
 .orbit-comment__reply {
   margin-top: var(--orbit-space-2-5);
-  padding: var(--orbit-space-2-5) var(--orbit-space-3);
-  border-radius: var(--orbit-radius-lg);
-  background: var(--orbit-bg-secondary);
   font-size: var(--orbit-text-sm);
   line-height: var(--orbit-leading-normal);
   color: var(--orbit-text-secondary);
   white-space: pre-wrap;
-}
-
-.orbit-comment--clickable .orbit-comment__reply {
-  border: 1px solid var(--orbit-border-secondary);
 }
 
 .orbit-comment__reply-label {

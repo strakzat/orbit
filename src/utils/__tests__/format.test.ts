@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LABELS } from "../../labels";
 import { relativeLuminance } from "../../styles/brand";
-import { TOKENS_CSS } from "../../styles/tokens";
+import { RULES_CSS } from "../../styles/rules";
+import { ANNOTATION_TYPES, STATUS_SLUGS, TOKENS_CSS } from "../../styles/tokens";
 import { AVATAR_COLORS, avatarColor, relativeTime } from "../format";
 
 describe("avatarColor", () => {
@@ -22,14 +23,17 @@ describe("avatarColor", () => {
     expect(new Set(names.map(avatarColor)).size).toBe(AVATAR_COLORS.length);
   });
 
-  it("keeps the initials readable, also over the glow", () => {
-    // Under the initials the glow is at most 0.6 of its strength (AVATARS in rules.ts).
-    const glow = (parseInt(/--orbit-avatar-glow: (\d+)%/.exec(TOKENS_CSS)![1], 10) / 100) * 0.6;
+  // Under the initials the glow is at most 0.6 of its strength (AVATARS in rules.ts); a tag has none.
+  it.each([
+    ["initials", true, ["grey", ...AVATAR_COLORS].map((color) => `avatar-${color}`)],
+    ["tags", false, [...ANNOTATION_TYPES.map((type) => `type-${type}`), ...Object.values(STATUS_SLUGS).map((slug) => `status-${slug}`)]],
+  ])("keeps %s readable", (_, lit, names) => {
+    const glow = lit ? (parseInt(/--orbit-avatar-glow: (\d+)%/.exec(TOKENS_CSS)![1], 10) / 100) * 0.6 : 0;
     const mix = (bg: string, fg: string) =>
       "#" + [1, 3, 5].map((i) => Math.round(parseInt(bg.slice(i, i + 2), 16) * (1 - glow) + parseInt(fg.slice(i, i + 2), 16) * glow).toString(16).padStart(2, "0")).join("");
-    for (const color of ["grey", ...AVATAR_COLORS]) {
+    for (const color of names) {
       const values = (part: string) =>
-        Array.from(TOKENS_CSS.matchAll(new RegExp(`--orbit-avatar-${color}-${part}: (#\\w+)`, "g")), (m) => m[1]);
+        Array.from(TOKENS_CSS.matchAll(new RegExp(`--orbit-${color}-${part}: (#\\w+)`, "g")), (m) => m[1]);
       const [bg, fg] = [values("bg"), values("fg")];
       expect(bg.length).toBeGreaterThanOrEqual(1);
       expect(fg.length).toBe(bg.length);
@@ -38,6 +42,20 @@ describe("avatarColor", () => {
         expect((light + 0.05) / (dark + 0.05), `${color} ${value} ${fg[i]}`).toBeGreaterThanOrEqual(4.5);
       });
     }
+  });
+});
+
+describe("a feedback pin", () => {
+  // The fill of `.orbit-marker--feedback[data-orbit-avatar]`, over a white page: its worst case.
+  it.each(AVATAR_COLORS)("keeps its initials readable in %s", (color) => {
+    const [, lit, alpha] = /avatar-fg\) (\d+)%, var\(--orbit-avatar-bg\)\) (\d+)%/.exec(RULES_CSS)!.map(Number);
+    const token = (part: string) => new RegExp(`--orbit-avatar-${color}-${part}: #(\\w+)`).exec(TOKENS_CSS)![1];
+    const channels = (hex: string) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const [bg, fg] = [channels(token("bg")), channels(token("fg"))];
+    const fill = bg.map((c, i) => ((c * (100 - lit) + fg[i] * lit) / 100) * (alpha / 100) + 255 * (1 - alpha / 100));
+    const hex = "#" + fill.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("");
+    const contrast = (relativeLuminance(`#${token("fg")}`)! + 0.05) / (relativeLuminance(hex)! + 0.05);
+    expect(contrast, hex).toBeGreaterThanOrEqual(4.5);
   });
 });
 

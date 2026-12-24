@@ -15,6 +15,7 @@ import {
   POPOVER_MAX_HEIGHT,
   pinBoxAtCorner,
 } from "./marker-geometry";
+import { wrapperElement } from "./marker-placement";
 import type { MarkerPosition, Annotation } from "../types";
 
 interface AnnotationMarkerProps {
@@ -46,6 +47,7 @@ export function AnnotationMarker({
     commentsConfig,
     allAnnotations,
     unseenAnnotationIds,
+    stackedIds,
     registerMarkerId,
     unregisterMarkerId,
     labels,
@@ -70,12 +72,13 @@ export function AnnotationMarker({
     project: commentsConfig?.project ?? "",
     annotationId,
     label: annotationLabel,
-    enabled: !!commentsConfig && isActive,
+    enabled: !!commentsConfig && isActive && !stackedIds.has(annotationId),
   });
 
   // Not while picking: the spotlight is about the one element feedback goes on.
   // Nor during the tour: its annotation isn't one of the samples. The wrapper and what it wraps stay.
   const showMarkers = mounted && annotationMode && !inspectorActive && tourStep === null;
+  const stacked = stackedIds.has(annotationId);
   const annotationType = annotation?.type ?? "documentation";
 
   // Feedback in this annotation's thread that the viewer has not read: a dot on its pin.
@@ -130,10 +133,14 @@ export function AnnotationMarker({
         // in one thread on one component instead of three separate buckets.
         "data-annotation-id": annotationId,
         "data-orbit-type": annotationType,
+        // Where its pin goes, for the stack it may be in.
+        "data-orbit-corner": position,
       },
       children,
 
+      // In a stack FeedbackMarkers draws it. That is on one element: others with this id keep theirs.
       showMarkers &&
+        !(stacked && wrapperElement(annotationId) === wrapperRef.current) &&
         React.createElement(MarkerBadge, {
           variant: "annotation",
           type: annotationType,
@@ -157,6 +164,7 @@ export function AnnotationMarker({
       // pins' threads: inside it, the pins out there would draw over it.
       showMarkers &&
         isActive &&
+        !stacked &&
         wrapperRef.current &&
         createPortal(
           React.createElement(AnnotationPopover, {

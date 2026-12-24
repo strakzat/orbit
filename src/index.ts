@@ -32,6 +32,7 @@ export type {
   AnnotationLabels,
   AnnotationSettings,
   AnnotationContextValue,
+  PanelView,
   AnnotationType,
   MarkerPosition,
   Comment,

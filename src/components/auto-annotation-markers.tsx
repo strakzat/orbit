@@ -51,6 +51,7 @@ export function AutoAnnotationMarkers() {
     commentsConfig,
     currentRoute,
     registeredMarkerIds,
+    stackedIds,
     labels,
   } = useAnnotationsSafe();
 
@@ -61,7 +62,7 @@ export function AutoAnnotationMarkers() {
   const popoverId = useStableId("orbit-auto-popover");
 
   // Find the active auto-badge (if any) for popover rendering
-  const activeBadge = activeAnnotationId
+  const activeBadge = activeAnnotationId && !stackedIds.has(activeAnnotationId)
     ? badges.find((b) => b.annotation.id === activeAnnotationId)
     : undefined;
   const activeAnnotation = activeBadge?.annotation;
@@ -164,6 +165,8 @@ export function AutoAnnotationMarkers() {
 
   for (const badge of badges) {
     const { annotation } = badge;
+    // It shares its spot: FeedbackMarkers draws the stack it is in, and opens its thread there.
+    if (stackedIds.has(annotation.id)) continue;
     const isActive = activeAnnotationId === annotation.id;
     const annotationType = annotation.type ?? "documentation";
     // Feedback in its thread that the viewer has not read: a dot on the pin.

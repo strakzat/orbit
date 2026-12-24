@@ -2,7 +2,8 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { SlidersIcon } from "../icons";
 import { cx } from "../utils/cx";
-import { splitVariantText } from "../utils/variants";
+import { useAnnotationsSafe } from "../context/use-annotations-safe";
+import { parseVariantLines, splitVariantText } from "../utils/variants";
 import { useStableId } from "../utils/use-stable-id";
 import { useTip } from "../hooks/use-tip";
 
@@ -10,13 +11,28 @@ interface VariantsChipProps {
   label: string;
   /** The variants off their default, as they read. */
   lines: string[];
-  /** The card's own action: the chip lies over the card's button, and a click still opens. */
-  onSelect?: (e: React.MouseEvent<HTMLElement>) => void;
+}
+
+/**
+ * The variants a comment was written in, when they differ from where the prototype starts: the ones
+ * on their default say nothing. Written without ids, Orbit can't tell which those are and applies
+ * nothing: then the chip only says what it read.
+ */
+export function CommentVariants({ varianten }: { varianten?: string }) {
+  const { labels } = useAnnotationsSafe();
+  const all = parseVariantLines(varianten);
+  const onlyText = !all.some((line) => line.id);
+  const lines = onlyText ? all : all.filter((line) => line.changed);
+  if (lines.length === 0) return null;
+  return React.createElement(VariantsChip, {
+    label: onlyText ? labels.variants : labels.variantsApplied,
+    lines: lines.map((line) => line.text),
+  });
 }
 
 /** That a comment was written in other variants, and in a tooltip which. */
-export function VariantsChip({ label, lines, onSelect }: VariantsChipProps) {
-  const { open, place, anchorRef, tipRef, close, anchorProps } = useTip<HTMLDivElement>();
+function VariantsChip({ label, lines }: VariantsChipProps) {
+  const { open, place, anchorRef, tipRef, anchorProps } = useTip<HTMLDivElement>();
   const descriptionId = useStableId("orbit-variants-chip");
 
   return React.createElement(
@@ -30,11 +46,6 @@ export function VariantsChip({ label, lines, onSelect }: VariantsChipProps) {
         className: "orbit-comment__variants-chip",
         "aria-describedby": descriptionId,
         ...anchorProps,
-        // The click may take the card out of view, without the mouse ever leaving the chip.
-        onClick: (e: React.MouseEvent<HTMLElement>) => {
-          close();
-          onSelect?.(e);
-        },
       },
       React.createElement(SlidersIcon, { size: 12 }),
       label

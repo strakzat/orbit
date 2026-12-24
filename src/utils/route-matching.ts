@@ -70,25 +70,6 @@ export function isOnPage(
   return !comment.pagina || matchRoute(route, comment.pagina);
 }
 
-/**
- * Turns a route target into a readable trail: "/projects/3?tab=kpi" reads as
- * "projects / 3 / tab=kpi". Used by the annotation cards and the feedback list,
- * which had grown two copies of this.
- */
-export function routeBreadcrumb(target: string): string {
-  if (!target) return "";
-
-  const [path, search] = target.split("?");
-  const pathParts = path.replace(/^\//, "").split("/").filter(Boolean);
-
-  if (!search) return pathParts.join(" / ") || "global";
-
-  const queryParts = Array.from(new URLSearchParams(search).entries()).map(
-    ([key, value]) => `${key}=${value}`
-  );
-  return [...pathParts, ...queryParts].join(" / ");
-}
-
 /** The pages a place keeps before its element: the ones nearest to it. */
 const PLACE_PAGES = 2;
 
@@ -102,6 +83,15 @@ export function placeTrail(pagina: string | undefined, element: string, home: st
   const trail = !pagina ? [] : pages.length ? pages : [home];
   const shown = trail.length > PLACE_PAGES ? ["…", ...trail.slice(-PLACE_PAGES)] : trail;
   return [...shown, element].filter(Boolean).join(" / ");
+}
+
+/**
+ * An element's label as a title: its text without the tag, `Doelen` for `<h2> Doelen`. The tag is
+ * for telling elements apart while picking; an element without text has nothing else.
+ */
+export function elementTitle(label: string | undefined): string {
+  const text = (label ?? "").trim();
+  return text.replace(/^<[\w-]+>\s*/, "") || text;
 }
 
 /** Pushes a route target onto history and lets a listening router pick it up. */

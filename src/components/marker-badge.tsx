@@ -2,11 +2,12 @@ import React from "react";
 import { cx } from "../utils/cx";
 import { TYPE_ICONS } from "../constants";
 import { MessageSquareTextIcon } from "../icons";
+import { avatarColor } from "../utils/format";
 import { CIRCLE_PATH, PIN_PATHS, type PinTail } from "./marker-geometry";
 import type { AnnotationType } from "../types";
 
 interface MarkerBadgeProps {
-  /** An annotation marker takes the colour of its type; a feedback marker is blue. */
+  /** An annotation marker takes the colour of its type; a feedback marker that of who wrote it. */
   variant: "annotation" | "feedback";
   type?: AnnotationType;
   /** Feedback only: every comment on this element is resolved. */
@@ -15,6 +16,8 @@ interface MarkerBadgeProps {
   count?: number;
   /** Initials, shown instead of the icon and the count: who started a feedback thread. */
   monogram?: string;
+  /** Feedback only: whose avatar colour it takes. Nobody in particular is grey. */
+  author?: string;
   /** The accessible name. Required — a coloured circle says nothing on its own. */
   label: string;
   placement: "fixed" | "absolute";
@@ -23,6 +26,8 @@ interface MarkerBadgeProps {
   active?: boolean;
   /** The thread it opens: how the spotlight finds the pin, to leave it undimmed. */
   pinId?: string;
+  /** The pins under this one, in a stack: they stick out behind it, on the side away from its tail. */
+  behind?: { type?: AnnotationType; author?: string }[];
   /** Its thread has something the viewer has not read: a white dot. Say so in `label` too. */
   unseen?: boolean;
   /** Not attached to an element — drawn with a dashed edge to say so. */
@@ -50,11 +55,13 @@ export function MarkerBadge({
   resolved,
   count,
   monogram,
+  author,
   label,
   placement,
   style,
   active,
   pinId,
+  behind,
   unseen,
   unplaced,
   tail,
@@ -65,6 +72,8 @@ export function MarkerBadge({
 }: MarkerBadgeProps) {
   const interactive = !!onClick;
   const Icon = variant === "feedback" ? MessageSquareTextIcon : TYPE_ICONS[type];
+
+  const avatar = variant === "feedback" && author ? avatarColor(author) : undefined;
 
   const className = cx(
     "orbit-root",
@@ -94,6 +103,28 @@ export function MarkerBadge({
     React.createElement("path", { className: "orbit-marker__body", d: outline })
   );
 
+  // The furthest first: each lies on the one before it.
+  const under = (behind ?? []).map((pin, i, all) => {
+    const n = all.length - i;
+    const { type: under, author: by } = all[n - 1];
+    return React.createElement(
+      "svg",
+      {
+        key: n,
+        className: cx("orbit-marker__behind", !under && "orbit-marker__behind--feedback"),
+        style: { "--orbit-stack-n": tail?.endsWith("right") ? -n : n } as React.CSSProperties,
+        width: 26,
+        height: 26,
+        viewBox: "0 0 26 26",
+        "data-orbit-type": under,
+        "data-orbit-avatar": by ? avatarColor(by) : undefined,
+        "aria-hidden": true,
+        focusable: false,
+      },
+      React.createElement("path", { className: "orbit-marker__body", d: CIRCLE_PATH })
+    );
+  });
+
   const dot = unseen
     ? React.createElement("span", { className: "orbit-marker__dot", "aria-hidden": true })
     : null;
@@ -118,11 +149,13 @@ export function MarkerBadge({
       {
         className,
         style,
+        "data-orbit-avatar": avatar,
         "data-orbit-type": variant === "annotation" ? type : undefined,
         "data-orbit-pin": pinId,
         "data-orbit-tail": tail,
       },
       React.createElement("span", { className: "orbit-sr-only" }, label),
+      ...under,
       shape,
       content,
       dot
@@ -135,6 +168,7 @@ export function MarkerBadge({
       type: "button",
       className,
       style,
+      "data-orbit-avatar": avatar,
       "data-orbit-type": variant === "annotation" ? type : undefined,
       "data-orbit-pin": pinId,
       "data-orbit-tail": tail,
@@ -145,6 +179,7 @@ export function MarkerBadge({
       onMouseEnter,
       onMouseLeave,
     },
+    ...under,
     shape,
     content,
     dot

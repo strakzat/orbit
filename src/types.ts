@@ -132,6 +132,10 @@ export interface AnnotationLabels {
   feedbackOpen: string;
   /** One with nothing open: "{count} feedback, alles opgelost". */
   feedbackAllResolved: string;
+  /** The list a stack of pins opens, and the way back to it: "Op deze plek". */
+  stackTitle: string;
+  /** A stack of pins: "{count} op deze plek: {names}". */
+  stackMarker: string;
   /** Said when the inspector starts. */
   inspectorActive: string;
   /** The comment form. */
@@ -178,6 +182,8 @@ export interface AnnotationLabels {
   /** On a card in the panel: how many replies there are, one or more. */
   replyCountOne: string;
   replyCount: string;
+  replyNewOne: string;
+  replyNew: string;
   /** The smiley on a comment, and the outcome for a screen reader. */
   emojiAdd: string;
   emojiAdded: string;
@@ -424,6 +430,9 @@ export interface OrbitShellProps {
   frame?: boolean;
 }
 
+/** The two panels on the rail: the annotations, and the feedback. */
+export type PanelView = "annotations" | "feedback";
+
 export interface AnnotationContextValue {
   /**
    * Whether the pins show on the page, annotations and feedback: the viewer's choice, else
@@ -433,10 +442,25 @@ export interface AnnotationContextValue {
   /** Shows or hides the pins, and keeps that as the viewer's choice. */
   setAnnotationMode: (value: boolean) => void;
   panelOpen: boolean;
-  /** Opening the panel stops the inspector: the two are never on together. */
-  setPanelOpen: (value: boolean) => void;
+  /** Which of the two panels `panelOpen` is about: they are never open together. */
+  panelView: PanelView;
+  /**
+   * Opening a panel stops the inspector: the two are never on together. Without a view it is the
+   * annotations, or the feedback in a project that has none.
+   */
+  setPanelOpen: (value: boolean, view?: PanelView) => void;
   activeAnnotationId: string | null;
   setActiveAnnotationId: (id: string | null) => void;
+  /**
+   * The pins that share a spot are one stack. The ids in the one that shows its list, or whose thread
+   * was picked from it; null without. `setActiveAnnotationId(null)` closes it too.
+   */
+  openStack: readonly string[] | null;
+  /** Shows a stack's list, also back from one of its threads. */
+  showStack: (ids: readonly string[]) => void;
+  /** The threads whose pin is in a stack, and that have none of their own. */
+  stackedIds: ReadonlySet<string>;
+  setStackedIds: (ids: readonly string[]) => void;
   hoveredAnnotationId: string | null;
   setHoveredAnnotationId: (id: string | null) => void;
   inspectorActive: boolean;

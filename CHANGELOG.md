@@ -1,5 +1,41 @@
 # Changelog
 
+## 4.18.0
+
+- **Annotations and feedback each have a button and a panel of their own.** Its header is only This page and
+  All pages, and each keeps its own search and filters. On a phone the rail's words give way to its icons.
+- **The panels show more.** Annotations and feedback are rows instead of cards. In the default
+  size 4 to 6 fit, where 3 did. Only the types your annotations have get a filter.
+- **Feedback is listed by what it is on:** the element is the title.
+- **New replies are in words:** "2 new replies" on the row. A dot on the Feedback button says there are some on any page,
+  and one on All pages that they are not on this one.
+- **A status has an icon:** a dotted circle is open, a clock in progress, a circle with a dot in review, a filled
+  one with a check resolved, with a cross declined. In front of each row, on the filters and in a thread.
+- **Tags look like the component's:** an annotation's type, a status and a filter that is on are dark glass with a thin
+  edge. The `--orbit-type-*` tokens have new values, the same in light and dark, and
+  statuses have their own (`--orbit-status-{open,pending,review,resolved,declined}-{bg,fg}`). If you restyled
+  statuses with the `warning`, `success`, `error` or `feedback` tokens for background, border and text, use those.
+- The variants a comment was written in and its old answer are no longer in the list, only in its thread. The answer has no
+  box of its own there.
+- For your own labels: the panels are named by `viewAnnotations` and `viewFeedback`. `panelTitle` is only
+  the title of the tour's step about them.
+- **The reply field stays at the bottom of a thread,** in the panel and in the popover on a pin, however long the
+  thread is. What you send scrolls into view. The popover has a bar at the top for its close button.
+- **A feedback pin has the colour of its author's avatar,** the author of the first comment. Without a name it is grey,
+  now with the feedback icon instead of a number.
+- **Pins in the same spot are one stack.** Click it for a list of what is there, annotations and feedback together, and
+  pick one to slide to its thread; the popover grows or shrinks along. Before, feedback stood in a row beside the
+  annotation, and two annotations on one element lay on top of each other. Pins without an element keep their column.
+- **Variants has the same header as the panels:** This page and All pages, without a title above them, and without
+  a background behind them on any of the three.
+- **Variants opens where you were, more often.** It keeps its tab on other pages too, and its place when a variant
+  writes itself into the address; before, both sent it back to the top. The focus is on the variant you changed last.
+  The list also no longer sits a little lower each time you open it.
+- The lines in a thread, above the reply field too, show on the dark glass. They use `--orbit-glass-hairline` now
+  instead of `--orbit-border-secondary`.
+- New labels: `stackTitle` and `stackMarker`.
+- The panel can no longer be scrolled sideways.
+
 ## 4.17.0
 
 - **Give a comment or a reply an emoji:** 👍 ❤️ 🎉 😄 👀 🙏. The smiley on a comment in a thread opens them;

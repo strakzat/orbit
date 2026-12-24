@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { cx } from "../utils/cx";
 import { useAnnotationsSafe } from "../context/use-annotations-safe";
 import { formatDate } from "../utils/format";
@@ -11,8 +11,14 @@ import { useReply } from "../hooks/use-reply";
 import { fill } from "../labels";
 import type { Annotation, Comment } from "../types";
 
+// Below this a composer that stays put leaves too little of the thread: then all of it scrolls.
+export const LOW_POPOVER = 280;
+
+/** The composer grows with its text to at most 40% of the room there is, so the thread stays in view. */
+export const composerMax = (room: number) => Math.max(72, Math.round(room * 0.4));
+
 interface AnnotationPopoverProps {
-  /** A section between the comments and the composer. */
+  /** A section after the comments. */
   extra?: React.ReactNode;
   /** Referenced by the trigger's aria-controls. */
   id: string;
@@ -81,9 +87,13 @@ export function AnnotationPopover({
         "orbit-glass-pane",
         // Opened from a pin, it morphs out of the pin instead (usePinMorph).
         !pinId && "orbit-animate-in",
-        variant === "inspector" && "orbit-popover--inspector"
+        variant === "inspector" && "orbit-popover--inspector",
+        typeof style?.maxHeight === "number" && style.maxHeight < LOW_POPOVER && "orbit-popover--low"
       ),
-      style,
+      style:
+        typeof style?.maxHeight === "number"
+          ? ({ ...style, "--orbit-composer-max": `${composerMax(style.maxHeight)}px` } as React.CSSProperties)
+          : style,
       lang: language,
       role: "group",
       "aria-label": annotation ? annotation.title : labels.viewFeedback,
@@ -106,6 +116,7 @@ export function AnnotationPopover({
 
     React.createElement(ThreadSections, {
       draftKey: pinId,
+      bar: true,
       annotation,
       about,
       header,
@@ -125,11 +136,13 @@ type ThreadSectionsProps = Pick<
 > & {
   /** What is typed in the composer and not sent is kept under this: the thread's id. */
   draftKey?: string;
+  /** Where it is, or its type, in a bar above what scrolls: the popover's close button is in it. */
+  bar?: boolean;
 };
 
 /**
  * What a thread is: the one thing it is about, an annotation or a comment, what was said to it in one
- * list, and the composer that adds to that list. The popover on the page and the thread page in the
+ * list, and the composer that adds to that list, which stays in place while the rest scrolls. The popover on the page and the thread page in the
  * panel both show it. Without `comments.replies` nothing can be said to a comment: then the list is
  * the comments on the element, and the composer adds another.
  */
@@ -144,12 +157,28 @@ export function ThreadSections({
   onSubmit,
   extra,
   draftKey,
+  bar,
 }: ThreadSectionsProps) {
   const { labels, commentsConfig, tourStep, announce } = useAnnotationsSafe();
   const headRef = useRef<HTMLDivElement>(null);
   // What the thread is about always stays; the list goes with its last reply.
   const focusHead = () => headRef.current?.focus();
   const sendReply = useReply();
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const sentRef = useRef(false);
+  // Only a thread that scrolls is a tab stop: its text has to be reachable with the arrow keys.
+  const [scrolls, setScrolls] = useState(false);
+  useEffect(() => {
+    const scroller = scrollRef.current;
+    if (!scroller || !contentRef.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() =>
+      setScrolls(getComputedStyle(scroller).overflowY === "auto" && scroller.scrollHeight > scroller.clientHeight + 1)
+    );
+    observer.observe(scroller);
+    observer.observe(contentRef.current);
+    return () => observer.disconnect();
+  }, []);
   const withReplies = !!commentsConfig?.replies;
   const type = annotation?.type ?? "documentation";
   const count = comments.length;
@@ -159,43 +188,65 @@ export function ThreadSections({
   const canReply = !about?.delivery || about.delivery === "sent";
   const name = about ? about.auteur : annotation?.title;
 
+  // What was just sent lands at the end of the list, which can be out of view.
+  useEffect(() => {
+    if (!sentRef.current) return;
+    sentRef.current = false;
+    // The first one brings the list with it, a render later.
+    const frame = requestAnimationFrame(() => {
+      const list = scrollRef.current?.querySelectorAll(".orbit-thread .orbit-comment");
+      list?.[list.length - 1]?.scrollIntoView({ block: "nearest" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [count]);
+
+  const send = async (data: { auteur: string; comment: string }) => {
+    sentRef.current = true;
+    try {
+      if (withReplies && about) sendReply(about, data);
+      else await onSubmit(data);
+    } catch (err) {
+      sentRef.current = false;
+      throw err;
+    }
+    if (withReplies && tourStep === null) announce(labels.replyPlaced);
+  };
+
   const composer = React.createElement(
     "div",
     { className: "orbit-popover__section orbit-popover__compose" },
     React.createElement(CommentForm, {
       key: draftKey,
       draftKey: draftKey && `thread:${draftKey}`,
-      ...(withReplies
-        ? {
-            placeholder: labels.replyPlaceholder,
-            label: name ? fill(labels.replyActionTo, { name }) : undefined,
-            onSubmit: async (data: { auteur: string; comment: string }) => {
-              if (about) sendReply(about, data);
-              else await onSubmit(data);
-              if (tourStep === null) announce(labels.replyPlaced);
-            },
-          }
-        : { onSubmit }),
+      onSubmit: send,
+      ...(withReplies && {
+        placeholder: labels.replyPlaceholder,
+        label: name ? fill(labels.replyActionTo, { name }) : undefined,
+      }),
     })
   );
 
-  return React.createElement(
+  const badge = annotation && React.createElement(TypeBadge, { type });
+  const inBar = bar ? header || badge : undefined;
+  const top = inBar === header ? undefined : header;
+
+  const sections = React.createElement(
     React.Fragment,
     null,
     about
       ? React.createElement(
           "div",
           { ref: headRef, tabIndex: -1, className: "orbit-popover__section orbit-popover__about" },
-          header,
+          top,
           React.createElement(ThreadComment, { comment: about, onDeleted: focusHead })
         )
-      : header && React.createElement("div", { className: "orbit-popover__section" }, header),
+      : top && React.createElement("div", { className: "orbit-popover__section" }, top),
 
     annotation &&
       React.createElement(
         "div",
         { ref: headRef, tabIndex: -1, className: "orbit-popover__section orbit-popover__about" },
-        React.createElement(TypeBadge, { type }),
+        inBar !== badge && badge,
         React.createElement("div", { className: "orbit-popover__title" }, annotation.title),
         React.createElement("div", { className: "orbit-popover__body" }, annotation.body),
         React.createElement(
@@ -221,8 +272,24 @@ export function ThreadSections({
         React.createElement(CommentThread, { comments, isLoading, error, headId: about?.id, onDeleted: withReplies && (about || annotation) ? focusHead : undefined })
       ),
 
-    // The composer is under a divider like the other sections: part of the thread, not a field
-    // floating in it. A reply goes right under the replies, so there it comes before the rest.
-    ...(withReplies ? [showComments && canReply && composer, extra] : [extra, showComments && composer])
+    extra
+  );
+
+  // The composer is under a divider like the sections: part of the thread, not a field floating
+  // in it. It does not scroll with them, so it is in the same place in every thread.
+  return React.createElement(
+    React.Fragment,
+    null,
+    inBar && React.createElement("div", { className: "orbit-popover__bar" }, inBar),
+    React.createElement(
+      "div",
+      {
+        ref: scrollRef,
+        className: "orbit-thread__scroll",
+        ...(scrolls && { tabIndex: 0, role: "group", "aria-label": annotation?.title ?? labels.viewFeedback }),
+      },
+      React.createElement("div", { ref: contentRef }, sections)
+    ),
+    showComments && (canReply || !withReplies) && composer
   );
 }

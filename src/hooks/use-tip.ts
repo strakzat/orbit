@@ -44,7 +44,6 @@ export function useTip<Tip extends HTMLElement>() {
     place,
     anchorRef,
     tipRef,
-    close: () => setOpen(null),
     anchorProps: {
       onMouseEnter: () => setOpen((now) => now ?? "hover"),
       onMouseLeave: () => setOpen((now) => (now === "hover" ? null : now)),

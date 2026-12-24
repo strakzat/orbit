@@ -57,6 +57,8 @@ const LIGHT: Vars = {
   // Foreground. Content greys stay >= 4.5:1 on bg-primary — timestamps, authors and
   // breadcrumbs are real text, not decoration, so they clear WCAG 1.4.3.
   "--orbit-text-primary": "#171717",
+  // How much of the text colour goes into the pins' hues for an icon on a pane: they are light.
+  "--orbit-hue-shade": "45%",
   "--orbit-text-secondary": "#525252", // 8.0:1
   "--orbit-text-tertiary": "#666666",  // 5.7:1
   "--orbit-text-quaternary": "#737373", // 4.74:1 — the muted grey, still readable
@@ -120,27 +122,27 @@ const LIGHT: Vars = {
 
   // Annotation types — kept colour-coded (icon + text carry the meaning too), toned
   // to sit quietly next to the monochrome chrome.
-  "--orbit-type-documentation-bg": "#F4F4F4",
-  "--orbit-type-documentation-border": "#E0E0E0",
-  "--orbit-type-documentation-fg": "#525252",
-  "--orbit-type-pro-bg": "#E8F6EE",
-  "--orbit-type-pro-border": "#A9DEBE",
-  "--orbit-type-pro-fg": "#0F7A3D",
-  "--orbit-type-question-bg": "#EDF4FF",
-  "--orbit-type-question-border": "#B3D3FF",
-  "--orbit-type-question-fg": "#0060D1",
-  "--orbit-type-con-bg": "#FEECEB",
-  "--orbit-type-con-border": "#F5C4C0",
-  "--orbit-type-con-fg": "#C4342B",
-  "--orbit-type-suggestion-bg": "#F1EEFE",
-  "--orbit-type-suggestion-border": "#D3C9FB",
-  "--orbit-type-suggestion-fg": "#6941C6",
-  "--orbit-type-critical-bg": "#FFF1E8",
-  "--orbit-type-critical-border": "#F7C9A4",
-  "--orbit-type-critical-fg": "#B54708",
-  "--orbit-type-user-insight-bg": "#FDEEF7",
-  "--orbit-type-user-insight-border": "#F6C2E0",
-  "--orbit-type-user-insight-fg": "#B12379",
+  "--orbit-type-documentation-bg": "#202939",
+  "--orbit-type-documentation-border": "#4B5361",
+  "--orbit-type-documentation-fg": "#E3E8EF",
+  "--orbit-type-pro-bg": "#0C3B21",
+  "--orbit-type-pro-border": "#336348",
+  "--orbit-type-pro-fg": "#BFF3D0",
+  "--orbit-type-question-bg": "#112E66",
+  "--orbit-type-question-border": "#3B5588",
+  "--orbit-type-question-fg": "#CFE1FF",
+  "--orbit-type-con-bg": "#5A1420",
+  "--orbit-type-con-border": "#7E3F49",
+  "--orbit-type-con-fg": "#FFD6DC",
+  "--orbit-type-suggestion-bg": "#2E2470",
+  "--orbit-type-suggestion-border": "#544B8F",
+  "--orbit-type-suggestion-fg": "#DAD6FF",
+  "--orbit-type-critical-bg": "#55260B",
+  "--orbit-type-critical-border": "#7A4E33",
+  "--orbit-type-critical-fg": "#FFDDC2",
+  "--orbit-type-user-insight-bg": "#581441",
+  "--orbit-type-user-insight-border": "#7D3E67",
+  "--orbit-type-user-insight-fg": "#FFD3EE",
 
   // Elevation — Vercel's soft, wide shadow, always over a hairline ring
   "--orbit-shadow-xs": "0 1px 2px 0 rgba(0, 0, 0, 0.04)",
@@ -175,6 +177,7 @@ const LIGHT: Vars = {
 // ── Dark ─────────────────────────────────────────────────────────────────────
 
 const DARK: Vars = {
+  "--orbit-hue-shade": "0%",
   // Radial's neutral ladder: 900 for a surface, 800 for its hover and the tertiary fill.
   "--orbit-bg-primary": "#121926",
   "--orbit-bg-primary_hover": "#202939",
@@ -262,27 +265,27 @@ const DARK: Vars = {
     "0 12px 16px -4px rgba(0, 0, 0, 0.36), 0 4px 6px -2px rgba(0, 0, 0, 0.2)",
   "--orbit-glass-blur": "blur(24px) saturate(190%)",
 
-  "--orbit-type-documentation-bg": "#1F1F1F",
-  "--orbit-type-documentation-border": "#2E2E2E",
-  "--orbit-type-documentation-fg": "#B4B4B4",
-  "--orbit-type-pro-bg": "#08210F",
-  "--orbit-type-pro-border": "#12572B",
-  "--orbit-type-pro-fg": "#5FD08A",
-  "--orbit-type-question-bg": "#0A1B33",
-  "--orbit-type-question-border": "#17417A",
-  "--orbit-type-question-fg": "#5EA8FF",
-  "--orbit-type-con-bg": "#2A1210",
-  "--orbit-type-con-border": "#7A2420",
-  "--orbit-type-con-fg": "#FF6166",
-  "--orbit-type-suggestion-bg": "#1A1233",
-  "--orbit-type-suggestion-border": "#3B2A73",
-  "--orbit-type-suggestion-fg": "#B39DFF",
-  "--orbit-type-critical-bg": "#241402",
-  "--orbit-type-critical-border": "#6B3D07",
-  "--orbit-type-critical-fg": "#F5A15B",
-  "--orbit-type-user-insight-bg": "#2A0E20",
-  "--orbit-type-user-insight-border": "#722052",
-  "--orbit-type-user-insight-fg": "#F09BD0",
+  "--orbit-type-documentation-bg": "#202939",
+  "--orbit-type-documentation-border": "#4B5361",
+  "--orbit-type-documentation-fg": "#E3E8EF",
+  "--orbit-type-pro-bg": "#0C3B21",
+  "--orbit-type-pro-border": "#336348",
+  "--orbit-type-pro-fg": "#BFF3D0",
+  "--orbit-type-question-bg": "#112E66",
+  "--orbit-type-question-border": "#3B5588",
+  "--orbit-type-question-fg": "#CFE1FF",
+  "--orbit-type-con-bg": "#5A1420",
+  "--orbit-type-con-border": "#7E3F49",
+  "--orbit-type-con-fg": "#FFD6DC",
+  "--orbit-type-suggestion-bg": "#2E2470",
+  "--orbit-type-suggestion-border": "#544B8F",
+  "--orbit-type-suggestion-fg": "#DAD6FF",
+  "--orbit-type-critical-bg": "#55260B",
+  "--orbit-type-critical-border": "#7A4E33",
+  "--orbit-type-critical-fg": "#FFDDC2",
+  "--orbit-type-user-insight-bg": "#581441",
+  "--orbit-type-user-insight-border": "#7D3E67",
+  "--orbit-type-user-insight-fg": "#FFD3EE",
 
   // A ring reads the elevation on a dark surface; the drop shadow only deepens it.
   "--orbit-shadow-xs": "0 0 0 1px rgba(255, 255, 255, 0.06)",
@@ -425,6 +428,19 @@ const AVATARS = `
   --orbit-avatar-violet-fg: #E2D6FF;
   --orbit-avatar-pink-bg: #7A1F5C;
   --orbit-avatar-pink-fg: #FFD3EE;
+  /* A comment's status, in the tones of the types: open is grey, as nothing happened yet. */
+  --orbit-status-open-bg: #202939;
+  --orbit-status-open-fg: #E3E8EF;
+  --orbit-status-pending-bg: #112E66;
+  --orbit-status-pending-fg: #CFE1FF;
+  --orbit-status-review-bg: #2E2470;
+  --orbit-status-review-fg: #DAD6FF;
+  --orbit-status-resolved-bg: #0C3B21;
+  --orbit-status-resolved-fg: #BFF3D0;
+  --orbit-status-declined-bg: #5A1420;
+  --orbit-status-declined-fg: #FFD6DC;
+  /* The lit top edge of a tag, the component chip's. */
+  --orbit-tag-lit: inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
   --orbit-avatar-glow: 26%;
   --orbit-avatar-rim: conic-gradient(
     from 315deg,
@@ -447,8 +463,8 @@ const PINS = `
   /* Radial's neutral 900, the film every pin is made of. */
   --orbit-pin-glass: #121926;
   --orbit-pin-fg: #F8FAFC;
-  /* Feedback is grey, though avatars have a colour: on a pin the colour is the annotation
-     type. The initials say who. Resolved is the same pin at half opacity. */
+  /* Feedback without a name. With one, its pin has the colour of the author's avatar. Resolved is
+     the same pin at half opacity. */
   --orbit-pin-feedback: #CDD5DF;
   /* Drop shadows, not box shadows: they follow the tail. */
   --orbit-pin-shadow: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.32)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.14));

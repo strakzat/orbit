@@ -5,7 +5,7 @@ import { cx } from "../utils/cx";
 import { isOnPage } from "../utils/route-matching";
 import { isOpen } from "../utils/threads";
 import { useStableId } from "../utils/use-stable-id";
-import { ClockRewindIcon, MessageChatSquareIcon, MessagePlusSquareIcon, SettingsIcon, SlidersIcon, UserIcon, XIcon } from "../icons";
+import { ClockRewindIcon, FileTextIcon, MessageChatSquareIcon, MessagePlusSquareIcon, SettingsIcon, SlidersIcon, UserIcon, XIcon } from "../icons";
 import { fill } from "../labels";
 import { avatarColor, initials } from "../utils/format";
 import { INSPECTOR_TOGGLE_ATTR } from "./inspector";
@@ -17,14 +17,16 @@ import { isChanged, variantsHere } from "../utils/variants";
 import { changeCount } from "../utils/changelog";
 import { tourSteps } from "../utils/tour";
 import { useChanges } from "../hooks/use-changes";
-import type { OrbitRelease, OrbitVariant, TourStepId } from "../types";
+import type { OrbitRelease, OrbitVariant, PanelView, TourStepId } from "../types";
 
 // The step that points at each button of the rail, and the buttons the viewer may press then.
 const TOUR_TARGET: Record<string, TourStepId> = {
   variants: "variants",
   changes: "changes",
   inspector: "feedback",
-  panel: "panel",
+  // Two buttons, one step.
+  annotations: "panel",
+  comments: "panel",
   profile: "profile",
 };
 const TOUR_PRESSABLE: TourStepId[] = ["feedback", "panel", "changes"];
@@ -49,12 +51,15 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
   const {
     labels,
     panelOpen,
+    panelView,
     setPanelOpen,
     inspectorActive,
     setInspectorActive,
     commentsConfig,
     project,
     allComments,
+    unseenReplyIds,
+    allAnnotations,
     currentAnnotations,
     currentRoute,
     componentsOnPage,
@@ -93,16 +98,17 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
   const here = variants ? variantsHere(variants, currentRoute) : [];
   // Off their defaults here: the prototype is not in the state it starts in.
   const changed = here.filter(isChanged).length;
+  // A project that writes no annotations uses Orbit for its feedback: no button for an empty list.
+  const hasAnnotations = !commentsConfig || allAnnotations.length > 0;
   // The toolbar's one tab stop, kept on a button that is there: the list shrinks when the
   // variants or the comments go.
-  const buttonCount = (hasVariants ? 1 : 0) + (hasChanges ? 1 : 0) + (commentsConfig ? 1 : 0) + 2;
+  const buttonCount = (hasVariants ? 1 : 0) + (hasChanges ? 1 : 0) + (commentsConfig ? 2 : 0) + (hasAnnotations ? 1 : 0) + 1;
   const tabStop = Math.min(focusIndex, buttonCount - 1);
 
-  // What is open on this page: unresolved feedback, and the annotations here.
+  // What is open on this page.
   const openFeedback = allComments.filter(
     (c) => isOpen(c.status) && isOnPage(c, currentRoute, componentsOnPage)
   ).length;
-  const count = currentAnnotations.length + openFeedback;
 
   // The tour starts by itself once for each viewer. The viewer is loaded by now: the shell only
   // renders the rail after mounting. Before the paint, so its black comes before the page does.
@@ -159,6 +165,9 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
     if (returnFocus) railRef.current?.querySelector<HTMLElement>("[data-orbit-profile-toggle]")?.focus();
   }, []);
 
+  // Out of sight on a phone, where the icons do; still the button's name.
+  const word = (text: string) => React.createElement("span", { className: "orbit-rail__label" }, text);
+
   const buttons: React.ReactElement[] = [];
   const item = (
     key: string,
@@ -205,6 +214,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
         variantsOpen,
         {
           "data-orbit-variants-toggle": "",
+          title: labels.variants,
           "aria-expanded": variantsOpen,
           "aria-controls": variantsOpen ? paneId : undefined,
           "aria-label": changed > 0 ? `${labels.variants}, ${changed} ${labels.variantsChanged}` : undefined,
@@ -215,7 +225,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
           },
         },
         React.createElement(SlidersIcon, { size: 16 }),
-        labels.variants,
+        word(labels.variants),
         undefined,
         changed > 0
       )
@@ -227,6 +237,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
         changesOpen,
         {
           "data-orbit-changes-toggle": "",
+          title: labels.changes,
           "aria-expanded": changesOpen,
           "aria-controls": changesOpen ? changesId : undefined,
           "aria-label":
@@ -241,7 +252,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
         React.createElement(
           React.Fragment,
           null,
-          labels.changes,
+          word(labels.changes),
           // The space is for the button's name; the gap between them is the button's.
           " ",
           React.createElement("span", { className: "orbit-rail__version" }, version)
@@ -256,6 +267,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
         inspectorActive,
         {
           [INSPECTOR_TOGGLE_ATTR]: "",
+          className: "orbit-rail__item--inspector",
           "aria-pressed": inspectorActive,
           title: settings.keyboardShortcut
             ? inspectorActive ? labels.inspectorStop : labels.placeFeedbackShortcut
@@ -267,7 +279,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
         React.createElement(
           React.Fragment,
           null,
-          labels.placeFeedback,
+          word(labels.placeFeedback),
           // While picking, a × opens up at the end: the same button ends the mode. Always
           // rendered, so it can grow in and out rather than appear.
           React.createElement(
@@ -279,22 +291,55 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
       )
     : null;
 
-  // Without feedback the panel is the annotations.
-  const panelTitle = commentsConfig ? labels.panelTitle : labels.panelTitleAnnotations;
-  const panelButton = item(
-    "panel",
-    panelOpen,
-    {
-      // Where the panel gives the focus back when it closes.
-      "data-annotation-button": "",
-      "aria-expanded": panelOpen,
-      "aria-label": count > 0 ? `${panelTitle}, ${fill(labels.onThisPage, { count })}` : undefined,
-      onClick: () => setPanelOpen(!panelOpen),
-    },
-    React.createElement(MessageChatSquareIcon, { size: 16 }),
-    panelTitle,
-    count
-  );
+  // The two lists, each a panel of its own in the same place: opening one closes the other.
+  const panelItem = (key: string, view: PanelView, label: string, icon: React.ReactNode, count: number, unseen?: boolean) => {
+    const isOn = panelOpen && panelView === view;
+    return item(
+      key,
+      isOn,
+      {
+        // Where the panel gives the focus back when it closes.
+        "data-annotation-button": view,
+        className: "orbit-rail__item--panel",
+        // In a narrow window the button is an icon and a count.
+        title: label,
+        "aria-expanded": isOn,
+        "aria-label": [label, count > 0 && fill(labels.onThisPage, { count }), unseen && labels.markerUnseen]
+          .filter(Boolean)
+          .join(", "),
+        onClick: () => setPanelOpen(!isOn, view),
+      },
+      // The dot sits on the icon: beside the count it would read as part of it.
+      React.createElement(
+        "span",
+        { className: "orbit-rail__icon" },
+        icon,
+        unseen && React.createElement("span", { className: "orbit-rail__dot orbit-rail__dot--icon", "aria-hidden": true })
+      ),
+      word(label),
+      count
+    );
+  };
+  const annotationsButton = hasAnnotations
+    ? panelItem(
+        "annotations",
+        "annotations",
+        commentsConfig ? labels.viewAnnotations : labels.panelTitleAnnotations,
+        React.createElement(FileTextIcon, { size: 16 }),
+        currentAnnotations.length
+      )
+    : null;
+  const commentsButton = commentsConfig
+    ? panelItem(
+        "comments",
+        "feedback",
+        labels.viewFeedback,
+        React.createElement(MessageChatSquareIcon, { size: 16 }),
+        openFeedback,
+        // On any page: the list says which.
+        !!commentsConfig.replies && unseenReplyIds.size > 0
+      )
+    : null;
 
   // The viewer as a monogram once they have a name, the profile icon until then. The name is for
   // feedback: without it there is no one to show, only settings.
@@ -363,7 +408,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
         onKeyDown,
       },
       React.createElement("div", { className: "orbit-rail__group" }, variantsButton, changesButton),
-      React.createElement("div", { className: "orbit-rail__group" }, inspectorButton, panelButton, profileButton),
+      React.createElement("div", { className: "orbit-rail__group" }, inspectorButton, annotationsButton, commentsButton, profileButton),
       React.createElement("p", { className: "orbit-sr-only", role: "status" }, spoken)
     ),
     hasVariants && variantsOpen

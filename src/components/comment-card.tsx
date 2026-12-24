@@ -13,57 +13,32 @@ import { FailureText } from "./failure-text";
 import { StatusPill } from "./status-pill";
 import { TrashIcon } from "../icons";
 import { answerId } from "../utils/threads";
-import { parseVariantLines } from "../utils/variants";
 import { PlaceTrail } from "./place-trail";
-import { VariantsChip } from "./variants-chip";
+import { OldAnswer } from "./feedback-row";
+import { CommentVariants } from "./variants-chip";
 import type { Comment } from "../types";
 
 export interface CommentCardProps {
   comment: Comment;
-  /** Shows the element reference the comment was left on. */
-  showLabel?: boolean;
-  /** Leaves the pages out of where it is: the list is already of one page. */
-  hidePages?: boolean;
-  /**
-   * Opens this comment's thread on the page. Leave it out for a thread inside a
-   * popover, where the comments are already shown in full.
-   */
-  onSelect?: (e: React.MouseEvent<HTMLElement>) => void;
-  isActive?: boolean;
-  activateLabel?: string;
-  onMouseEnter?: () => void;
-  onMouseLeave?: () => void;
   /** The viewer's own comment, in a thread: it can be deleted, after a question. */
   onDelete?: (closeDialog: () => void) => Promise<void>;
   /** How many replies go with it, which makes it a thread to delete. */
   deleteReplies?: number;
-  /** In the panel's list: how many replies there are, and whether the viewer has one to read. */
-  replies?: { count: number; unseen: boolean };
 }
 
 /**
- * One comment, as it appears in a thread and in the panel's feedback list. An avatar
- * monogram sits in its own column; the author, a relative time and the status share
- * the first row, the comment text and any admin reply follow beneath.
+ * One comment in a thread. An avatar monogram sits in its own column; the author, a relative time
+ * and the status share the first row, the comment text and an old answer follow beneath.
  */
 export function CommentCard({
   comment,
-  showLabel,
-  hidePages,
-  onSelect,
-  isActive,
-  activateLabel,
-  onMouseEnter,
-  onMouseLeave,
   onDelete,
   deleteReplies = 0,
-  replies,
 }: CommentCardProps) {
   const { labels, retryComment, commentsConfig, emojiOf, emojiId, setEmoji, announce } = useAnnotationsSafe();
-  // In a thread only, and only on a row of its own in Notion: not one on its way, nor an old `Antwoord`.
+  // Only on a row of its own in Notion: not one on its way, nor an old `Antwoord`.
   const canEmoji =
     !!commentsConfig?.emoji &&
-    !onSelect &&
     (!comment.delivery || comment.delivery === "sent") &&
     comment.id !== answerId(comment.parentId ?? "");
   const emoji = canEmoji ? groupEmoji(emojiOf(comment), emojiId) : [];
@@ -88,13 +63,6 @@ export function CommentCard({
   const [deleting, setDeleting] = useState(false);
   const [deleteFailed, setDeleteFailed] = useState(false);
   const trashRef = useRef<HTMLButtonElement>(null);
-  // A whole component is on many pages: the one it was written on says little.
-  const pagina = hidePages || isComponentWide(comment) ? undefined : comment.pagina;
-  // What sets this comment apart: the variants on their default say nothing. Written without ids,
-  // Orbit can't tell which those are and applies nothing: then the chip only says what it read.
-  const variantLines = parseVariantLines(comment.varianten);
-  const changedVariants = variantLines.filter((line) => line.changed);
-  const onlyText = !variantLines.some((line) => line.id);
   const words = comment.parentId
     ? { action: labels.replyDelete, title: labels.replyDeleteConfirm, body: labels.commentDeleteBody }
     : deleteReplies > 0
@@ -130,37 +98,9 @@ export function CommentCard({
     {
       className: cx(
         "orbit-comment",
-        onSelect && "orbit-comment--clickable",
-        isActive && "orbit-comment--active",
         comment.parentId && "orbit-comment--reply"
       ),
-      onMouseEnter,
-      onMouseLeave,
     },
-
-    onSelect &&
-      React.createElement(
-        "button",
-        {
-          type: "button",
-          className: "orbit-comment__target",
-          onClick: onSelect,
-          "aria-expanded": !!isActive,
-        },
-        React.createElement(
-          "span",
-          { className: "orbit-sr-only" },
-          activateLabel ?? fill(labels.feedbackFrom, { name: comment.auteur })
-        )
-      ),
-
-    showLabel &&
-      React.createElement(PlaceTrail, {
-        className: "orbit-comment__label",
-        pagina,
-        element: comment.label,
-        component: comment.component,
-      }),
 
     React.createElement(
       "span",
@@ -224,7 +164,7 @@ export function CommentCard({
       React.createElement("div", { className: "orbit-comment__text" }, comment.comment),
 
       // In a component's thread the head says which component: each comment says which instance.
-      isComponentWide(comment) && !showLabel
+      isComponentWide(comment)
         ? React.createElement(PlaceTrail, {
             className: "orbit-comment__place",
             element: comment.label,
@@ -241,9 +181,7 @@ export function CommentCard({
           { className: "orbit-comment__failure" },
           React.createElement(FailureText, { failure: comment.deliveryFailure })
         ),
-      // Not in the panel's list: the card opens the thread, and the button is there.
       comment.delivery === "failed" &&
-        !onSelect &&
         canRetry(comment.deliveryFailure) &&
         React.createElement(
           "button",
@@ -255,43 +193,10 @@ export function CommentCard({
           labels.commentRetry
         ),
 
-      // The variants it was written in, when they differ from where the prototype starts.
-      changedVariants.length > 0 || (variantLines.length > 0 && onlyText)
-        ? React.createElement(VariantsChip, {
-            label: onlyText ? labels.variants : labels.variantsApplied,
-            lines: (onlyText ? variantLines : changedVariants).map((line) => line.text),
-            onSelect,
-          })
-        : null,
-
-      replies && replies.count > 0
-        ? React.createElement(
-            "div",
-            { className: "orbit-comment__replies" },
-            replies.unseen &&
-              React.createElement("span", { className: "orbit-comment__replies-dot", "aria-hidden": true }),
-            replies.count === 1 ? labels.replyCountOne : fill(labels.replyCount, { count: replies.count }),
-            replies.unseen && React.createElement("span", { className: "orbit-sr-only" }, `, ${labels.markerUnseen}`)
-          )
-        : null,
+      React.createElement(CommentVariants, { varianten: comment.varianten }),
 
       // With replies on, it is the first of them: in the thread, and in the count.
-      comment.antwoord && !commentsConfig?.replies
-        ? React.createElement(
-            "div",
-            { className: "orbit-comment__reply" },
-            React.createElement(
-              "span",
-              { className: "orbit-comment__reply-label" },
-              labels.reply
-            ),
-            React.createElement(
-              "span",
-              { className: "orbit-comment__reply-text" },
-              comment.antwoord
-            )
-          )
-        : null,
+      comment.antwoord && !commentsConfig?.replies && React.createElement(OldAnswer, { text: comment.antwoord }),
 
       confirming &&
         React.createElement(ConfirmDialog, {

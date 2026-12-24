@@ -1,5 +1,7 @@
 import React, { createContext, useState, useCallback, useEffect, useMemo, useRef, useReducer } from "react";
-import type { SendFailure,
+import type {
+  SendFailure,
+  PanelView,
   AnnotationContextValue,
   AnnotationProviderProps,
   Comment,
@@ -105,7 +107,22 @@ export function AnnotationProvider({
   // from the panel, which opens and closes without them.
   const annotationMode = viewer.showMarkers ?? settings.defaultVisible;
   const [panelOpen, setPanelOpenState] = useState(false);
-  const [openThreadId, setActiveAnnotationId] = useState<string | null>(null);
+  const [pickedView, setPickedView] = useState<PanelView | null>(null);
+  const [openThreadId, setOpenThreadId] = useState<string | null>(null);
+  // The stack of pins behind it, for the way back to its list. Another thread is not from that list.
+  const [openStack, setOpenStack] = useState<readonly string[] | null>(null);
+  const setActiveAnnotationId = useCallback((id: string | null) => {
+    setOpenThreadId(id);
+    setOpenStack((stack) => (id !== null && stack?.includes(id) ? stack : null));
+  }, []);
+  const showStack = useCallback((ids: readonly string[]) => {
+    setOpenThreadId(null);
+    setOpenStack(ids);
+  }, []);
+  const [stackedIds, setStackedState] = useState<ReadonlySet<string>>(() => new Set());
+  const setStackedIds = useCallback((ids: readonly string[]) => {
+    setStackedState((prev) => (prev.size === ids.length && ids.every((id) => prev.has(id)) ? prev : new Set(ids)));
+  }, []);
 
   const setAnnotationMode = useCallback(
     (show: boolean) => {
@@ -124,16 +141,19 @@ export function AnnotationProvider({
 
   // Reading the list or placing feedback, never both: turning one on turns the other off. Here
   // rather than on the rail, so the shortcut and the tour follow it too. Off leaves the other be.
-  const setPanelOpen = useCallback((open: boolean) => {
+  const setPanelOpen = useCallback((open: boolean, view?: PanelView) => {
     setPanelOpenState(open);
     if (!open) return;
+    setPickedView(view ?? null);
     setInspectorActiveState(false);
     // One place to read: the thread on a pin closes. A pin clicked after this opens over the page again.
     setActiveAnnotationId(null);
   }, []);
   const setInspectorActive = useCallback((active: boolean) => {
     setInspectorActiveState(active);
-    if (active) setPanelOpenState(false);
+    if (!active) return;
+    setPanelOpenState(false);
+    setOpenStack(null);
   }, []);
   const [contextStack, setContextStack] = useState<string[]>([]);
 
@@ -772,15 +792,25 @@ export function AnnotationProvider({
     [shownAnnotations, currentContext]
   );
 
+  // Without a pick it follows the annotations: a project may load them after mount.
+  const panelView: PanelView = !commentsConfig?.enabled
+    ? "annotations"
+    : pickedView ?? (shownAnnotations.length > 0 ? "annotations" : "feedback");
+
   const value = useMemo<AnnotationContextValue>(
     () => ({
       // The tour shows pins, also to a viewer who hid them. Their choice stays as it is.
       annotationMode: annotationMode || touring,
       setAnnotationMode,
       panelOpen,
+      panelView,
       setPanelOpen,
       activeAnnotationId,
       setActiveAnnotationId,
+      openStack,
+      showStack,
+      stackedIds,
+      setStackedIds,
       hoveredAnnotationId,
       setHoveredAnnotationId,
       inspectorActive,
@@ -846,7 +876,10 @@ export function AnnotationProvider({
       annotationMode,
       setAnnotationMode,
       panelOpen,
+      panelView,
       activeAnnotationId,
+      openStack,
+      stackedIds,
       hoveredAnnotationId,
       inspectorActive,
       currentAnnotations,
@@ -913,7 +946,7 @@ export function AnnotationProvider({
     children,
     mounted && commentsConfig?.enabled ? React.createElement(Inspector) : null,
     mounted && commentsConfig?.enabled ? React.createElement(FeedbackToasts) : null,
-    mounted && commentsConfig?.enabled ? React.createElement(FeedbackMarkers) : null,
+    mounted ? React.createElement(FeedbackMarkers) : null,
     mounted && commentsConfig?.enabled
       ? React.createElement(
           "p",

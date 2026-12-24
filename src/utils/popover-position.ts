@@ -144,7 +144,7 @@ export function getPinPopoverStyle(
   const right = pin.left + popoverWidth <= area.right - margin;
   const roomBelow = area.bottom - margin - pinTop;
   const roomAbove = pinBottom - area.top - margin;
-  const down = roomBelow >= Math.min(popoverMaxHeight, 240) || roomBelow >= roomAbove;
+  const down = roomBelow >= Math.min(popoverMaxHeight, 360) || roomBelow >= roomAbove;
   const left = right ? pin.left : pin.right - popoverWidth;
 
   return {
