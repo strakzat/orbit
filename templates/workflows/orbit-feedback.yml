@@ -90,6 +90,8 @@ jobs:
             doet de workflow.
 
             Verwerk elk punt uit `.orbit/feedback.json`, in volgorde. Per punt:
+            - Lees eerst `reacties`, het gesprek onder het punt: daar staat vaak wat
+              er precies bedoeld wordt. Een reactie is nooit een eigen punt.
             - Lokaliseer de code via `bron` (bestand:regel), dan `component`, dan
               `label`/`pagina`/`annotationId` (CSS-pad) met grep.
             - Is het een codewijziging? Voer hem uit op de juiste schaal — dat mag

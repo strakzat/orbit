@@ -63,7 +63,9 @@ interface Comment {
   id: string;
   auteur: string;          // Auteur naam
   comment: string;         // Feedback tekst
-  status: "Open" | "In behandeling" | "Opgelost";
+  status: "Open" | "In behandeling" | "In review" | "Opgelost" | "Afgewezen";
+  parentId?: string;       // Een reactie: het id van de comment of reactie waarop hij antwoordt
+  deleted?: boolean;       // Verwijderd terwijl er reacties op staan: zijn plek blijft, zonder tekst en naam
   antwoord: string | null; // Admin reply
   aangemaakt: string;      // ISO date
   pagina?: string;         // Route waar feedback is geplaatst (window.location.pathname)
@@ -78,6 +80,7 @@ interface CommentsConfig {
   apiBase: string;         // Leeg string = window.location.origin
   project: string;         // Project identifier voor API calls
   screenshot?: boolean | ScreenshotCapture; // standaard aan (gebundelde html-to-image); false of eigen renderer
+  replies?: boolean;       // reageren op een comment; standaard uit, vraagt de Notion-relatie "Reactie op"
 }
 ```
 
@@ -115,7 +118,7 @@ Bestands- en mapnamen zijn `kebab-case`, componentnamen `PascalCase` — `Annota
 src/
 ├── index.ts                          — Public exports
 ├── types.ts                          — Alle TypeScript types
-├── limits.ts                         — MAX_COMMENT_LENGTH en SUPPORT_EMAIL, zonder React: ook voor de server
+├── limits.ts                         — MAX_COMMENT_LENGTH en SUPPORT_EMAIL, zonder React: ook voor de server; DELETED_NAME
 ├── constants.ts                      — Defaults, type-iconen (géén kleuren)
 ├── version.ts                        — ORBIT_VERSION: door de build gezet uit package.json
 ├── labels.ts                         — LABELS per taal (nl, en), fill() voor {templates}, resolveLabels()
@@ -152,7 +155,7 @@ src/
 │   ├── feedback-markers.tsx           — Floating feedback badges op elementen met comments
 │   ├── inspector.tsx                  — Element picker: spotlight, ↑/↓ niveaus, click-to-comment
 │   ├── spotlight.tsx                  — De spotlight: scrim, witte ring, pil; voor de inspector én het paneel
-│   ├── comment-thread.tsx             — Comment lijst
+│   ├── comment-thread.tsx             — De comments van een thread, met hun reacties als boom en de composer eronder
 │   ├── comment-card.tsx               — Eén comment (thread én panel-lijst)
 │   ├── failure-text.tsx               — Waarom een comment niet verstuurd is, met ons adres als link
 │   ├── feedback-toasts.tsx            — De meldingen voor feedback die niet verstuurd is (Sonner)
@@ -167,6 +170,7 @@ src/
 │   └── type-badge.tsx                 — Annotatietype
 ├── hooks/
 │   ├── use-comments.ts                — Fetch + submit comments voor specifiek annotationId (polls 30s)
+│   ├── use-reply.ts                   — Een reactie versturen, via de outbox
 │   ├── use-variant.ts                 — useVariant(): een variant bewaard voor de tab en uit een link
 │   ├── use-viewer.ts                  — Naam, taal en pins van de kijker, in localStorage
 │   ├── use-seen.ts                    — Wat de kijker per thread gelezen heeft, in localStorage
@@ -187,6 +191,8 @@ src/
     ├── route-matching.ts              — Route matching, breadcrumb en navigatie
     ├── changelog.ts                   — CHANGELOG.md naar data, versies vergelijken, inline markdown
     ├── variants.ts                    — Groepen, standaardwaarden, beschrijving en link-serialisatie van varianten
+    ├── threads.ts                     — De boom van reacties, wat er van een verwijderde comment blijft, isOpen()
+    ├── post-comment.ts                — De POST van een comment of reactie, met timeout
     ├── send-failure.ts                — Waarom een comment niet verstuurd is, en de zin voor de kijker
     ├── screenshot.ts                  — De screenshot bij feedback: vastleggen, bijsnijden, element omlijnen
     └── use-stable-id.ts               — DOM-id voor label/veld-koppeling (React 17-safe)
@@ -225,7 +231,7 @@ Een kijker die hem nog niet zag, krijgt één keer een rondleiding door Orbit (n
 - **De welkomstkaart gaat over het prototype, niet over Orbit.** De klant komt voor z'n prototype en kent de naam van de tool niet. De kaart zegt dat hij mag zeggen wat hij ervan vindt: zo leest het als onaf, en daar komt feedback op. Met `settings.projectName` noemt de titel het project.
 - **De stappen** (`tourSteps()`): welkom (naam en taal, `ViewerIdentity` en `LanguageChoice` uit het profiel; de naam alleen met comments), pins, feedback plaatsen (met comments), het paneel, Varianten (met `variants`), Wijzigingen (met `changelog`), het profiel. De welkomstkaart telt niet mee in "1 van 5". Elke stap zet zelf het toneel: de inspector aan voor de oefening, het paneel open voor het paneel, Wijzigingen open op de echte versies: een versie openen telt daar gewoon als gelezen.
 - **Voorbeelddata vervangt de echte data.** Zolang `tourStep` niet null is, geeft de provider `tourSample()` door als `allAnnotations`, `currentAnnotations` en `allComments`, dus pins, paneel, tellers en threads zijn de echte, zonder eigen UI. Niet gemengd: een voorbeeld is nooit met echte feedback te verwarren. `AnnotationMarker` toont dan geen pin (z'n annotatie is geen voorbeeld) en `registeredMarkerIds` is leeg, anders kreeg feedback op een wrapper geen pin. **Een oefencomment wordt nergens bewaard,** ook niet voor de rest van de tour: versturen telt alleen (`tourPractised`) en gaat door naar de volgende stap, en de status-regio zegt niet dat hij geplaatst is. Een antwoord in een voorbeeldthread blijft staan zolang die thread op de pagina is (`tourComments`) en verdwijnt zodra de pins-stap voorbij is. Het paneel opent in de tour op Annotaties, en staat erna weer op z'n gewone view.
-- **Niets gaat de deur uit.** `useComments` is de enige plek die threads ophaalt of POST: in de tour leest hij uit de context en schrijft hij met `addTourComment()`, zonder fetch of screenshot. `useSeen` krijgt de echte comments en `markSeen` doet niets, dus er komt geen voorbeeld in `@strakzat/orbit:seen`. De poller loopt gewoon door. **Een nieuwe schrijfactie naar de API hoort achter dezelfde guard.**
+- **Niets gaat de deur uit.** `useComments` en `useReply` zijn de enige plekken die POSTen (met `postComment()`), en alleen de eerste haalt threads op: in de tour lezen ze uit de context en schrijven ze met `addTourComment()`, zonder fetch of screenshot. `useSeen` krijgt de echte comments en `markSeen` doet niets, dus er komt geen voorbeeld in `@strakzat/orbit:seen`. De poller loopt gewoon door. **Een nieuwe schrijfactie naar de API hoort achter dezelfde guard.**
 - **Waar de voorbeelden staan.** `tourAnchors()` zoekt twee losse elementen van het project rond het midden van het frame, leest pas na de welkomstkaart (dan is de pagina er), en parkeert ze in de kolom linksboven als er niets is. De spotlight staat op het eerste; `[data-orbit-tour="pins"]` tilt de pins boven z'n scrim.
 - **Modaal of niet.** Welkom, Varianten en het profiel zijn om te lezen: de scrim (`.orbit-tour__scrim`, zelfde vlak als de spotlight, de rail blijft licht) vangt de klikken, Tab blijft in de kaart, `aria-modal`. Pins, paneel en Wijzigingen zijn om te gebruiken, zonder dat het project reageert: bij de pins is de scrim doorzichtig en ligt hij onder de pins, bij het paneel dimt hij de pagina, want op wit verdwijnen de sterren rond het paneel. Bij de oefening is er geen scrim, want daar is de pagina van de picker; versturen gaat vanzelf door naar het paneel. Op de rail zijn knoppen `disabled`, behalve die van de oefening, het paneel en Wijzigingen. `C`, `Shift + R` en Cmd/Ctrl + `.` doen niets.
 - **De welkomstkaart vraagt een naam.** Met comments aan staan Start en Rondleiding overslaan op `disabled` en doet Escape niets tot er een naam is (spaties tellen niet): feedback moet zeggen van wie hij komt. Zonder comments is er geen naamveld en geen drempel. Dit is geen garantie: de naam kan later leeg in het profiel, en zonder tour (`settings.tour: false`, geen storage) blijft `Anonymous` mogelijk.
@@ -247,16 +253,29 @@ Een project markeert een component met `data-orbit-component="Sidebar"` (`COMPON
 - **Instances in de thread van het component.** Een instance houdt z'n eigen thread, pin en pagina. De thread op het hele component toont onder z'n comments wat er over z'n instances is gezegd, op elke pagina (`InstanceComments`, kopje `labels.instanceFeedback`): een lijst en geen comments in de thread, dus ze tellen niet mee en je antwoordt er niet. Klikken opent de thread van die instance, in het paneel als volgende thread, op het canvas op z'n pin (ook als die pin anders verborgen is), en gaat zo nodig naar z'n pagina.
 - **Notion.** `Component` (rich text, gemaakt door `orbit-feedback init`) wordt alleen geschreven als hij gezet is, net als `Varianten`. De Vite-plugin stuurt opnieuw zonder als de kolom ontbreekt.
 
+## Reageren op een comment
+
+Opt-in met `comments.replies`. We zeggen "comment" en "reactie". Uit is er geen Reageren en worden reacties die er al staan niet getoond.
+
+- **Opslag.** Een reactie is een gewone rij in de Feedback-database met de relatie `Reactie op` naar wat hij beantwoordt (`parentId`), zonder `Status` en zonder screenshot. `annotationId`, `pagina`, `label` en `component` komen van die comment, niet van waar de kijker nu is. De naam van de rij begint met `↳`: zo is een reactie die z'n relatie kwijt is nog te herkennen, en `GET` laat die weg (`isLostReply()`), anders kwam hij terug als nieuwe open feedback. `Reactie op` staat bewust níet in `OPTIONAL_COLUMNS`: zonder de kolom wordt een reactie geweigerd.
+- **Comments en reacties gescheiden.** De provider geeft ze apart: `allComments` en `allReplies`. Wat feedback telt, leest `allComments` en telt dus nooit een reactie. `useComments()` geeft wel de hele thread. `visibleComments()` en `buildThread()` (`utils/threads.ts`) maken de lijst en de boom, alleen uit `parentId`; een reactie op iets dat er niet is, valt weg.
+- **De boom** staat in `CommentThread`, oudste eerst. Twee niveaus springen in; dieper staan ze recht onder elkaar en zegt elk aan wie hij antwoordt ("aan Klant A"), want het paneel is smal. Reageren opent `CommentForm` onder de comment, één tegelijk. Escape sluit alleen de composer.
+- **Onthouden.** Wat getypt en niet verstuurd is, blijft per composer in de provider (`getDraft`, `setDraft`, `draftKey` op `CommentForm`) tot de pagina weggaat, ook voor de composer onderaan de thread. Een thread met een half getypte reactie opent met die composer open. Niet in de tour.
+- **Oud `Antwoord`** is de eerste reactie, van Strakzat (`labels.replyAnswerAuthor`), zonder tijd, want die weet Notion niet. Een reactie daarop hangt aan de comment zelf.
+- **Ongelezen.** `unseenReplyIds` geeft de feedbackpin een witte stip, en de kaart in het paneel een stip bij "2 reacties". Alleen reacties, niet nieuwe comments: anders stond bij een nieuwe kijker overal een stip.
+- **Verwijderen met reacties eronder.** De server vraagt eerst of er reacties zijn. Zo ja, dan maakt hij de rij leeg (tekst, naam, `Antwoord`, screenshot) en heet hij `Comment verwijderd` (`DELETED_NAME`); de `Status` blijft, want het gesprek kan nog open zijn. In de thread staat dan "Comment verwijderd" met de reacties eronder; verdwijnt de laatste reactie, dan verdwijnt die plek ook.
+- **Automatisering.** Een reactie heeft geen status, dus `queryOpen()` ziet hem nooit als punt. Elk punt krijgt z'n gesprek als `reacties`. De CLI filtert nooit op `Reactie op`: Notion weigert een filter op een kolom die er niet is.
+
 ## API endpoints (verwacht door consuming project)
 
 ```
 GET  {apiBase}/api/comments?project={project}                         → Comment[]
 GET  {apiBase}/api/comments?project={project}&annotationId={id}       → Comment[]
-POST {apiBase}/api/comments  body: { project, annotationId, auteur, comment, pagina, label, varianten?, component?, screenshot? }  → Comment & { deleteToken }, of bij een fout { error, code? }
+POST {apiBase}/api/comments  body: { project, annotationId, auteur, comment, pagina, label, varianten?, component?, screenshot?, parentId? }  → Comment & { deleteToken }, of bij een fout { error, code? }
 DELETE {apiBase}/api/comments  body: { project, id, token }                                     → { id }
 ```
 
-**Je eigen comment verwijderen.** De POST geeft een `deleteToken` terug: een HMAC van het page-id (`commentDeleteToken()`, met `ORBIT_SECRET` of anders de Notion-key), dus de server bewaart niets. De browser die schreef bewaart hem (`useOwnComments()`, `@strakzat/orbit:own`, per project); `isOwnComment`, `rememberOwnComment`, `deleteComment` en `deletedCommentIds` staan op de context. Alleen in een thread (`CommentThread`), niet in de lijst van het paneel: een prullenbak in de kop, zichtbaar bij hover of focus (altijd zonder hover), die eerst in de kaart vraagt (Annuleren krijgt de focus, Escape annuleert zonder de thread te sluiten). Verwijderd verdwijnt hij meteen overal (`deletedCommentIds` filtert de lijsten tot de API hem niet meer geeft), de focus blijft in de thread en de status-regio zegt "Comment verwijderd.". DELETE archiveert de Notion-page (30 dagen in de prullenbak). Niet op naam: een naam typt iedereen.
+**Je eigen comment verwijderen.** De POST geeft een `deleteToken` terug: een HMAC van het page-id (`commentDeleteToken()`, met `ORBIT_SECRET` of anders de Notion-key), dus de server bewaart niets. De browser die schreef bewaart hem (`useOwnComments()`, `@strakzat/orbit:own`, per project); `isOwnComment`, `rememberOwnComment`, `deleteComment` en `deletedCommentIds` staan op de context. Alleen in een thread (`CommentThread`), niet in de lijst van het paneel: een prullenbak in de kop, zichtbaar bij hover of focus (altijd zonder hover), die eerst in de kaart vraagt (Annuleren krijgt de focus, Escape annuleert zonder de thread te sluiten). Verwijderd verdwijnt hij meteen overal (`deletedCommentIds` filtert de lijsten tot de API hem niet meer geeft), de focus blijft in de thread en de status-regio zegt "Comment verwijderd.". DELETE archiveert de Notion-page (30 dagen in de prullenbak), of maakt hem leeg als er reacties op staan. Niet op naam: een naam typt iedereen.
 
 Als `apiBase` leeg is, wordt `window.location.origin` gebruikt.
 
@@ -276,7 +295,7 @@ Als `apiBase` leeg is, wordt `window.location.origin` gebruikt.
 - **De thread ligt op z'n pin**, zoals een comment in Figma: de hoek van de popover op de hoek van de pin, de pin bedekt, naar rechts en omlaag; zonder ruimte rechts naar links vanaf de rechterkant van de pin, zonder ruimte eronder omhoog vanaf z'n onderkant, binnen het frame (`getPinPopoverStyle()` in `popover-position.ts`; `pinBoxAtCorner()` voor `AnnotationMarker`). Een open thread ligt altijd boven elke pin: de popover van `AnnotationMarker` gaat met een portal naar `document.body`, want in het frame (een eigen stapelcontext) tekenden de pins van `AutoAnnotationMarkers` en `FeedbackMarkers` erover; hij volgt z'n pin bij scrollen en resizen. `react-dom` is daarvoor een peer dependency (al), `@types/react-dom` een devDependency.
 - **Een pin licht niets op; z'n thread komt uit de pin.** Geen spotlight, stille highlight of rand om `.orbit-marker-wrap` bij hover of open: de popover zegt zelf waar hij vandaan komt (`usePinMorph()`, `pinId` op `AnnotationPopover`, de pin gevonden via `data-orbit-pin`). Hij begint als een cirkel zo groot als de kop van de pin, óp de pin: een `clip-path: inset(… round …)` op de hoek van de popover die het dichtst bij de pin ligt, met een `translate` naar de pin. Van daar groeit hij in 240 ms (`--orbit-ease`) tot het paneel terwijl hij naar z'n plek reist; de inhoud verschijnt pas als de vorm er grotendeels is (90 ms later, 150 ms). De insets zijn `calc(100% - …)`, want het paneel groeit nog als z'n comments binnenkomen; de clip in rust reikt 48 px buiten het paneel, zodat hij z'n schaduw niet afsnijdt. Sluiten gaat dezelfde weg terug, sneller (180 ms): React haalt de popover meteen weg, dus een inerte kopie (`.orbit-popover--leaving`) krimpt terug in de pin en verdwijnt. WAAPI, geen CSS: het beginpunt is een meting. Het effect annuleert eerst lopende animaties voor het meet (StrictMode draait het twee keer), en maakt de kopie alleen als de popover echt weg is. Met `prefers-reduced-motion` alleen een fade. De popover van de inspector heeft geen pin en houdt `orbit-animate-in`.
 - **Losse feedback wordt ook geparkeerd.** Is het element van een comment verdwenen, dan krijgt de badge een plek in dezelfde kolom linksboven, onder de losse annotaties. `marker-placement.ts` bepaalt de volgorde, zodat `AutoAnnotationMarkers` en `FeedbackMarkers` niet in hetzelfde vakje tekenen.
-- **Beide tabs tellen hetzelfde soort ding**: annotaties op deze pagina, en niet-opgeloste feedback op deze pagina.
+- **Beide tabs tellen hetzelfde soort ding**: annotaties op deze pagina, en open feedback op deze pagina (`isOpen()`: niet Opgelost en niet Afgewezen, nooit een reactie).
 - **Teller op de rail** (Annotaties en feedback): `currentAnnotations.length + openFeedbackCount` (page-gefilterd)
 - **Feedback tab badge**: toont count van niet-opgeloste feedback op huidige pagina
 - **Waar een comment staat.** `placeTrail()` (`route-matching.ts`) maakt één regel: de pagina's van de route, dan het component of element. `Home / Tabs`, `… / 40.2 / doelen / <h2> Doelen`. Zonder de query, die zegt hoe de pagina stond en niet waar hij is; meer dan twee pagina's en de eerste vallen weg (de hele route staat in de `title`). Op de tab Deze pagina (`hidePages`) en in de kop van een thread op het canvas vallen de pagina's weg: je staat er al. Bovenaan de kaart in de lijst, en in de kop van een thread (`PlaceTrail`, `place-trail.tsx`). In een component staat de pil tussen pagina's en element, en het element ernaast zoals in de pil van de spotlight: `Home / ◈ NavBar <a> Dashboard`, in de lijst en in de kop van een instance-thread. Feedback op het hele component heeft nergens pagina's, want die staat op elke pagina met dat component; de kop van z'n thread is alleen de pil, en elke comment daarin noemt z'n instance. Met die regel staat er geen paginalink meer onderaan de kaart, want klikken gaat al naar de pagina.

@@ -20,6 +20,13 @@ describe("resolveLabels", () => {
   });
 });
 
+describe("status labels", () => {
+  it("keeps a word for a status an override doesn't name", () => {
+    const status = { Open: "Nieuw" } as never;
+    expect(resolveLabels("nl", { status }).status).toMatchObject({ Open: "Nieuw", Afgewezen: "Afgewezen" });
+  });
+});
+
 describe("LABELS", () => {
   it("has every key in every language", () => {
     expect(Object.keys(LABELS.en).sort()).toEqual(Object.keys(LABELS.nl).sort());

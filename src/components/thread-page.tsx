@@ -110,6 +110,7 @@ export function ThreadPage({ thread, backLabel, backRef, onBack, onClose, onOpen
       "div",
       { className: "orbit-thread-page" },
       React.createElement(ThreadSections, {
+        draftKey: annotationId,
         annotation: thread.kind === "annotation" ? thread.annotation : undefined,
         header,
         extra:

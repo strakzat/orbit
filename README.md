@@ -206,6 +206,7 @@ The Feedback database needs these properties (Dutch names, exactly):
 | `Bron` | Text | `file:line` of the element (when available) |
 | `Antwoord` | Text | Reply shown back to the client |
 | `PR` | URL | Link to the feedback PR |
+| `Reactie op` | Relation (this database) | On a reply: the comment or reply it answers. Only needed with `comments.replies`: without the column a reply is refused. Make it two-way and Notion fills in the other side, `Reacties` |
 | `Varianten` | Text | The variants the feedback was given in, a line each. Only needed once the project has variants: without the column Notion refuses a comment that carries them |
 
 `npx orbit-feedback init --check` validates all of this.
@@ -506,6 +507,21 @@ await fetch(`https://api.notion.com/v1/pages`, {
   }),
 });
 ```
+
+### Replies
+
+`comments={{ …, replies: true }}` lets everyone reply to a comment, and to a reply. Add the relation
+`Reactie op` to the Notion database first (see the schema above; `npx orbit-feedback init --check`
+says whether it is there).
+
+- A reply is a row of its own, with `Reactie op` and no `Status`. The automation reads it as part of the
+  conversation (`reacties` in `.orbit/feedback.json`) and never picks it up as feedback.
+- `useAnnotations()` gives comments and replies apart, `allComments` and `allReplies`, so a count of
+  `allComments` stays a count of feedback. `useComments()` gives a whole thread, a reply by its
+  `parentId`.
+- A handler of your own passes `parentId` on to `buildNotionCommentProperties`. `createCommentsHandler`
+  already does.
+- Deleting a comment with replies empties the row instead of archiving it, so the replies stay.
 
 ### The screenshot with each comment
 

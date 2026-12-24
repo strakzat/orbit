@@ -21,6 +21,11 @@ interface CommentFormProps {
   autoFocus?: boolean;
   /** Small controls before the send button: beside it on one line, under the text once open. */
   tools?: React.ReactNode;
+  /** Keeps what is typed and not sent under this name, until it is sent or the page is left. */
+  draftKey?: string;
+  /** The field's text and name, when it is not for a new comment. */
+  placeholder?: string;
+  label?: string;
   className?: string;
 }
 
@@ -30,9 +35,17 @@ interface CommentFormProps {
  * Enter is a new line. The name is the viewer's, from the rail's profile; without one the
  * feedback goes out as Anonymous.
  */
-export function CommentForm({ onSubmit, autoFocus, tools, className }: CommentFormProps) {
+export function CommentForm({
+  onSubmit,
+  autoFocus,
+  tools,
+  draftKey,
+  placeholder,
+  label,
+  className,
+}: CommentFormProps) {
   useAnnotationStyles();
-  const { labels } = useAnnotationsSafe();
+  const { labels, getDraft, setDraft } = useAnnotationsSafe();
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -45,7 +58,11 @@ export function CommentForm({ onSubmit, autoFocus, tools, className }: CommentFo
   const context = useContext(AnnotationContext);
   const auteur = context?.viewer.name.trim() || ANONYMOUS;
 
-  const [comment, setComment] = useState("");
+  const [comment, setCommentState] = useState(() => (draftKey ? getDraft(draftKey) : ""));
+  const setComment = (text: string) => {
+    setCommentState(text);
+    if (draftKey) setDraft(draftKey, text);
+  };
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const expanded = comment.length > 0;
@@ -90,12 +107,12 @@ export function CommentForm({ onSubmit, autoFocus, tools, className }: CommentFo
         void send();
       },
     },
-    React.createElement("label", { className: "orbit-sr-only", htmlFor: commentId }, labels.formComment),
+    React.createElement("label", { className: "orbit-sr-only", htmlFor: commentId }, label ?? labels.formComment),
     React.createElement("textarea", {
       ref: fieldRef,
       id: commentId,
       className: "orbit-composer__field",
-      placeholder: labels.formCommentPlaceholder,
+      placeholder: placeholder ?? labels.formCommentPlaceholder,
       value: comment,
       rows: 1,
       autoFocus,

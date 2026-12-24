@@ -1,4 +1,4 @@
-import React, { useState, useRef, useCallback, useEffect } from "react";
+import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { useAnnotations } from "../context/use-annotations";
 import { useAnnotationStyles } from "../styles/inject";
 import { usePaged } from "../hooks/use-paged";
@@ -7,6 +7,7 @@ import { cx } from "../utils/cx";
 import { useStableId } from "../utils/use-stable-id";
 import { findElementByAnnotationId } from "../utils/find-element";
 import { isOnPage, matchRoute, navigateTo } from "../utils/route-matching";
+import { buildThread, isOpen, repliesOf } from "../utils/threads";
 import { STATUS_SLUGS } from "../styles/tokens";
 import { XIcon, SearchIcon } from "../icons";
 import { TYPE_ICONS } from "../constants";
@@ -20,8 +21,10 @@ import type { Comment, AnnotationType } from "../types";
 const ALL_TYPES: AnnotationType[] = [
   "documentation", "pro", "question", "con", "suggestion", "critical", "user-insight",
 ];
-const ALL_STATUSES: Comment["status"][] = ["Open", "In behandeling", "Opgelost"];
-const UNRESOLVED: Comment["status"][] = ["Open", "In behandeling"];
+const ALL_STATUSES: Comment["status"][] = ["Open", "In behandeling", "In review", "Opgelost", "Afgewezen"];
+// Only a filter once there is feedback with it: most projects never see them.
+const RARE_STATUSES: Comment["status"][] = ["In review", "Afgewezen"];
+const UNRESOLVED: Comment["status"][] = ["Open", "In behandeling", "In review"];
 
 export function AnnotationPanel() {
   useAnnotationStyles();
@@ -40,6 +43,8 @@ export function AnnotationPanel() {
     settings,
     commentsConfig,
     allComments: allFeedback,
+    allReplies,
+    unseenReplyIds,
     commentsLoading: feedbackLoading,
     commentsError: feedbackError,
     currentRoute,
@@ -176,6 +181,17 @@ export function AnnotationPanel() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [panelOpen, close, back, threadOpen]);
 
+  // What is under each comment, for its card: how many replies, and whether one is new.
+  const replies = useMemo(() => {
+    const under = new Map<string, { count: number; unseen: boolean }>();
+    if (!commentsConfig?.replies) return under;
+    for (const node of buildThread([...allFeedback, ...allReplies], labels.replyAnswerAuthor)) {
+      const list = repliesOf(node);
+      under.set(node.comment.id, { count: list.length, unseen: list.some((c) => unseenReplyIds.has(c.id)) });
+    }
+    return under;
+  }, [commentsConfig, allFeedback, allReplies, unseenReplyIds, labels]);
+
   if (!mounted || !panelOpen) return null;
 
   const sourceAnnotations = tab === "page" ? currentAnnotations : allAnnotations;
@@ -205,7 +221,7 @@ export function AnnotationPanel() {
 
   const tabCounts = {
     annotations: currentAnnotations.length,
-    feedback: pageFeedback.filter((c) => c.status !== "Opgelost").length,
+    feedback: pageFeedback.filter((c) => isOpen(c.status)).length,
   };
 
   // No separate title bar: the panel's name lives in aria-label, and repeating
@@ -345,7 +361,9 @@ export function AnnotationPanel() {
             t.charAt(0).toUpperCase() + t.slice(1)
           );
         })
-      : ALL_STATUSES.map((s) => {
+      : ALL_STATUSES.filter(
+          (s) => !RARE_STATUSES.includes(s) || allFeedback.some((c) => c.status === s)
+        ).map((s) => {
           const isOn = statusFilter.has(s);
           return React.createElement(
             "button",
@@ -435,10 +453,13 @@ export function AnnotationPanel() {
           React.createElement(CommentCard, {
             key: c.id,
             comment: c,
+            replies: replies.get(c.id),
             showLabel: true,
             hidePages: tab === "page",
             isActive: !!c.annotationId && c.annotationId === activeAnnotationId,
-            activateLabel: c.label
+            activateLabel: c.deleted
+              ? labels.commentDeletedPlace
+              : c.label
               ? fill(labels.feedbackFromOn, { name: c.auteur, label: c.label })
               : fill(labels.feedbackFrom, { name: c.auteur }),
             // Same model as an annotation card: the thread is the panel's next page.

@@ -1,4 +1,4 @@
-import type { CommentStatus } from "../types";
+import type { CommentStatus, Reactie } from "../types";
 import { queryOpen, updateStatus } from "../notion";
 import { DEFAULT_MANIFEST, writeJson, type Manifest } from "../manifest";
 import { type Args, flagStr, flagBool, fail } from "../util";
@@ -38,6 +38,13 @@ export async function fetchCommand(args: Args): Promise<void> {
   // Anyone can post feedback, and an agent reads this: a comment stays on its own line, or it
   // could write entries of its own into the list.
   const line = (text: string) => text.replace(/\s+/g, " ").trim();
+  const addReplies = (replies: Reactie[], indent: string) => {
+    for (const reply of replies) {
+      const text = reply.comment ? `**${line(reply.auteur)}**: "${line(reply.comment)}"` : "(verwijderd)";
+      out_lines.push(`${indent}- reactie van ${text}`);
+      addReplies(reply.reacties, `${indent}  `);
+    }
+  };
   for (const item of items) {
     const where = [item.bron, item.component, item.pagina, item.label]
       .filter(Boolean)
@@ -47,6 +54,7 @@ export async function fetchCommand(args: Args): Promise<void> {
     if (where) out_lines.push(`  - ${where}`);
     if (item.annotationId) out_lines.push(`  - selector: \`${line(item.annotationId)}\``);
     if (item.varianten) out_lines.push(`  - varianten: ${item.varianten.split("\n").map(line).join(" · ")}`);
+    addReplies(item.reacties, "  ");
   }
   process.stdout.write(out_lines.join("\n") + "\n");
 }

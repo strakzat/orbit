@@ -5,7 +5,9 @@ interface MockComment {
   annotationId: string;
   auteur: string;
   comment: string;
-  status: "Open" | "In behandeling" | "Opgelost";
+  status: "Open" | "In behandeling" | "In review" | "Opgelost" | "Afgewezen";
+  parentId?: string;
+  deleted?: boolean;
   antwoord: string | null;
   aangemaakt: string;
   pagina: string;
@@ -144,9 +146,25 @@ const comments: MockComment[] = [
     label: "<button> Klanten",
     component: "Sidebar",
   },
+  // A conversation under comment 1, deeper than the panel can indent.
+  ...[
+    { id: "11", parentId: "1", auteur: "Jasper", comment: "Klopt, die koppeling komt in de volgende versie.", hours: 20 },
+    { id: "12", parentId: "11", auteur: "Klant A", comment: "Fijn. Zien we dan ook het verschil met vorige maand?", hours: 18 },
+    { id: "13", parentId: "12", auteur: "Jasper", comment: "Ja, als percentage naast het bedrag.", hours: 16 },
+    { id: "14", parentId: "13", auteur: "Klant B", comment: "Graag ook in euro's.", hours: 3 },
+    { id: "15", parentId: "1", auteur: "Klant B", comment: "Bij ons staat hier nog het bedrag van vorig jaar.", hours: 2 },
+  ].map(({ hours, ...reply }) => ({
+    ...reply,
+    annotationId: "2",
+    status: "Open" as const,
+    antwoord: null,
+    aangemaakt: new Date(Date.now() - hours * 3600000).toISOString(),
+    pagina: "/",
+    label: "Omzet card",
+  })),
 ];
 
-let nextId = 11;
+let nextId = 16;
 // A Notion upload takes this long: placing feedback must not wait for it.
 const POST_DELAY_MS = 1200;
 // The Varianten choice "Versturen laten mislukken": how every POST fails until it is off again.
@@ -211,6 +229,7 @@ export function mockCommentsApi(): Plugin {
               label: data.label ?? "",
               varianten: data.varianten,
               component: data.component,
+              parentId: data.parentId,
               screenshot: data.screenshot,
             };
             if (data.screenshot) {
@@ -235,7 +254,12 @@ export function mockCommentsApi(): Plugin {
               res.end(JSON.stringify({ error: "Only the writer of a comment can delete it" }));
               return;
             }
-            comments.splice(index, 1);
+            // As the real API: with replies to it, it keeps its place without its text.
+            if (comments.some((c) => c.parentId === id)) {
+              Object.assign(comments[index], { deleted: true, auteur: "", comment: "", antwoord: null });
+            } else {
+              comments.splice(index, 1);
+            }
             res.end(JSON.stringify({ id }));
           });
           return;

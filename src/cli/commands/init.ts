@@ -105,6 +105,18 @@ async function checkSchema(): Promise<boolean> {
     problems.push(`Property "${PROPS.varianten}" heeft type ${variantenProp.type}, verwacht rich_text.`);
   }
 
+  // Optional: only a project with `comments.replies` writes it, and then Notion refuses a reply without it.
+  const replyProp = props[PROPS.reactieOp];
+  if (!replyProp) {
+    process.stdout.write(
+      `Let op: geen property "${PROPS.reactieOp}" (relatie naar deze database). Nodig zodra comments.replies aanstaat.\n`
+    );
+  } else if (replyProp.type !== "relation") {
+    problems.push(`Property "${PROPS.reactieOp}" heeft type ${replyProp.type}, verwacht relation.`);
+  } else if (replyProp.relation?.database_id !== db.id) {
+    problems.push(`Property "${PROPS.reactieOp}" wijst naar een andere database, verwacht een relatie naar deze database zelf.`);
+  }
+
   const statusProp = props[PROPS.status];
   if (statusProp?.type === "select") {
     const options = new Set(

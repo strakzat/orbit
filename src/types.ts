@@ -121,7 +121,7 @@ export interface AnnotationLabels {
   /** The admin's reply under a comment. */
   reply: string;
   /** A comment's status, as shown on its pill and in the filters. */
-  status: Record<Comment["status"], string>;
+  status: Record<CommentStatus, string>;
   /** An annotation marker: "Annotatie: {title}". */
   annotationMarker: string;
   /** One that hangs on no element, parked top left. */
@@ -156,6 +156,20 @@ export interface AnnotationLabels {
   commentDeleteSubmit: string;
   commentDeleteError: string;
   commentDeleted: string;
+  /** What stays of a deleted comment that has replies. */
+  commentDeletedPlace: string;
+  /** Replying to a comment: the button, its name for a screen reader, the field, the outcome. */
+  replyAction: string;
+  replyActionTo: string;
+  replyPlaceholder: string;
+  replyPlaced: string;
+  /** In front of a reply that sits too deep to indent: "aan {name}". */
+  replyTo: string;
+  /** Who an old `Antwoord` is from, once it shows as a reply. */
+  replyAnswerAuthor: string;
+  /** On a card in the panel: how many replies there are, one or more. */
+  replyCountOne: string;
+  replyCount: string;
   commentSending: string;
   commentNotSent: string;
   commentRetry: string;
@@ -422,7 +436,15 @@ export interface AnnotationContextValue {
   commentsConfig: CommentsConfig | null;
   /** The project's id, `comments.project`, also with feedback off. Empty without `comments`. */
   project: string;
+  /** The project's comments. Not the replies to them, so whatever counts this counts feedback. */
   allComments: Comment[];
+  /** The replies, on any comment. Empty unless `comments.replies` is on. */
+  allReplies: Comment[];
+  /** Replies the viewer has not read yet, not their own. Empty unless `comments.replies` is on. */
+  unseenReplyIds: Set<string>;
+  /** What was typed in a thread and not sent, by composer. Kept until the page is left. */
+  getDraft: (key: string) => string;
+  setDraft: (key: string, text: string) => void;
   commentsLoading: boolean;
   commentsError: string | null;
   /** Fetches the project's comments now, outside the 30-second poll. */
@@ -440,7 +462,10 @@ export interface AnnotationContextValue {
    * `allComments` as `delivery: "failed"`, for `retryComment` or `discardComment`.
    */
   sendFeedback: (
-    comment: Pick<Comment, "annotationId" | "auteur" | "comment" | "label" | "component" | "varianten">,
+    comment: Pick<
+      Comment,
+      "annotationId" | "auteur" | "comment" | "label" | "component" | "varianten" | "parentId" | "pagina"
+    >,
     deliver: () => Promise<{ id: string } | null>
   ) => void;
   retryComment: (id: string) => void;
@@ -487,7 +512,9 @@ export interface AnnotationContextValue {
   abandonTour: () => void;
   /** How many practice comments the viewer sent. Only the count: they're kept nowhere. */
   tourPractised: number;
-  addTourComment: (comment: Pick<Comment, "annotationId" | "auteur" | "comment" | "label" | "component">) => void;
+  addTourComment: (
+    comment: Pick<Comment, "annotationId" | "auteur" | "comment" | "label" | "component" | "parentId">
+  ) => void;
 }
 
 export interface AnnotationProviderProps {
@@ -505,11 +532,18 @@ export interface AnnotationProviderProps {
   children: React.ReactNode;
 }
 
+/** Every status in Notion, in the order feedback goes through them. */
+export type CommentStatus = "Open" | "In behandeling" | "In review" | "Opgelost" | "Afgewezen";
+
 export interface Comment {
   id: string;
+  /** A reply: the comment, or the reply, it answers. Its own `status` says nothing. */
+  parentId?: string;
+  /** Deleted by its writer while there were replies to it: its place stays, without text or name. */
+  deleted?: boolean;
   auteur: string;
   comment: string;
-  status: "Open" | "In behandeling" | "Opgelost";
+  status: CommentStatus;
   antwoord: string | null;
   aangemaakt: string;
   pagina?: string;
@@ -565,6 +599,11 @@ export interface CommentsConfig {
    * the html-to-image Orbit bundles; `false` sends none; a function renders it the project's way.
    */
   screenshot?: boolean | ScreenshotCapture;
+  /**
+   * Lets everyone reply to a comment, and to a reply. Off by default: it needs the relation
+   * `Reactie op` in the Notion database, and without it a reply is refused.
+   */
+  replies?: boolean;
 }
 
 export interface AnnotationConfig {

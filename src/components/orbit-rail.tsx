@@ -3,6 +3,7 @@ import { useAnnotations } from "../context/use-annotations";
 import { ORBIT_UI_ATTR } from "../constants";
 import { cx } from "../utils/cx";
 import { isOnPage } from "../utils/route-matching";
+import { isOpen } from "../utils/threads";
 import { useStableId } from "../utils/use-stable-id";
 import { ClockRewindIcon, MessageChatSquareIcon, MessagePlusSquareIcon, SettingsIcon, SlidersIcon, UserIcon, XIcon } from "../icons";
 import { fill } from "../labels";
@@ -99,7 +100,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
 
   // What is open on this page: unresolved feedback, and the annotations here.
   const openFeedback = allComments.filter(
-    (c) => c.status !== "Opgelost" && isOnPage(c, currentRoute, componentsOnPage)
+    (c) => isOpen(c.status) && isOnPage(c, currentRoute, componentsOnPage)
   ).length;
   const count = currentAnnotations.length + openFeedback;
 

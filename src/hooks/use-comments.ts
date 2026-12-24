@@ -1,12 +1,10 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useAnnotationsSafe } from "../context/use-annotations-safe";
 import { renderWithHtmlToImage, screenshotFeedback } from "../utils/screenshot";
-import { SendFailureError, failureFromResponse } from "../utils/send-failure";
+import { postComment } from "../utils/post-comment";
+import { visibleComments } from "../utils/threads";
 import { RETRY_MS } from "./use-all-comments";
 import type { Comment } from "../types";
-
-// A Notion upload takes seconds, not this: past it, the viewer hears about it.
-const SEND_TIMEOUT_MS = 30_000;
 
 interface UseCommentsProps {
   apiBase: string;
@@ -21,6 +19,7 @@ interface UseCommentsProps {
 }
 
 interface UseCommentsReturn {
+  /** The thread, oldest first. With `comments.replies` on also the replies in it, by `parentId`. */
   comments: Comment[];
   isLoading: boolean;
   error: string | null;
@@ -52,6 +51,7 @@ export function useComments({
     deletedCommentIds,
     tourStep,
     allComments,
+    allReplies,
     addTourComment,
     sendFeedback,
   } = useAnnotationsSafe();
@@ -113,50 +113,28 @@ export function useComments({
   const prepare = useCallback(
     (data: { auteur: string; comment: string }) => {
       const shooting = capture ? screenshotFeedback(annotationId, capture, label, target) : Promise.resolve(null);
-      const url = `${apiBase}/api/comments`;
       // The variants the comment was written in, as they stand when it is sent.
       const varianten = describeVariants();
       const pagina = typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
 
       const deliver = async () => {
-        const screenshot = await shooting;
-        const send = async (withScreenshot: boolean) => {
-          // A server that never answers would leave the comment on "Versturen…" for ever.
-          const controller = new AbortController();
-          const timeout = setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
-          return fetch(url, {
-            method: "POST",
-            signal: controller.signal,
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              project,
-              annotationId,
-              auteur: data.auteur,
-              comment: data.comment,
-              pagina,
-              label,
-              ...(varianten ? { varianten } : {}),
-              ...(component ? { component } : {}),
-              ...(withScreenshot && screenshot ? { screenshot } : {}),
-            }),
-          }).finally(() => clearTimeout(timeout));
-        };
-        let res = await send(true);
-        // A route with a body limit (Next.js: 1 MB) refuses the screenshot; the comment goes without.
-        if (res.status === 413 && screenshot) res = await send(false);
-        if (!res.ok) {
-          const refusal = await res.json().catch(() => null);
-          throw new SendFailureError(
-            failureFromResponse(res.status, refusal?.code),
-            `HTTP ${res.status}${refusal?.error ? `: ${refusal.error}` : ""}`
-          );
-        }
+        const created = await postComment(
+          apiBase,
+          {
+            project,
+            annotationId,
+            auteur: data.auteur,
+            comment: data.comment,
+            pagina,
+            label,
+            ...(varianten ? { varianten } : {}),
+            ...(component ? { component } : {}),
+          },
+          await shooting
+        );
         // The API's key to delete it again; a route of a project's own may not give one.
-        const created = await res.json().catch(() => null);
-        if (typeof created?.id === "string" && typeof created.deleteToken === "string") {
-          rememberOwnComment(created.id, created.deleteToken);
-        }
-        return typeof created?.id === "string" ? (created as { id: string }) : null;
+        if (created?.deleteToken) rememberOwnComment(created.id, created.deleteToken);
+        return created;
       };
 
       return { varianten, deliver };
@@ -186,19 +164,18 @@ export function useComments({
     [annotationId, label, component, prepare, sendFeedback, touring, addTourComment]
   );
 
-  // A comment deleted here leaves at once, not on the next poll.
+  const withReplies = !!commentsConfig?.replies;
   const shown = useMemo(() => {
+    if (!enabled) return [];
+    const known = [...allComments, ...allReplies].filter((c) => c.annotationId === annotationId);
     // Oldest first, as a thread reads, from the context's newest-first list.
-    if (touring) return enabled ? allComments.filter((c) => c.annotationId === annotationId).reverse() : [];
-    // On its way: in the thread now, and not twice once this thread's own fetch has it.
-    const outgoing = enabled
-      ? allComments.filter(
-          (c) => c.delivery && c.annotationId === annotationId && !comments.some((own) => own.id === c.id)
-        )
-      : [];
-    const thread = outgoing.length ? [...comments, ...outgoing] : comments;
-    return deletedCommentIds.size ? thread.filter((c) => !deletedCommentIds.has(c.id)) : thread;
-  }, [comments, deletedCommentIds, touring, enabled, allComments, annotationId]);
+    if (touring) return known.reverse();
+    // What the page's own list has and this one not yet: on its way, or just sent from here.
+    const fetched = new Set(comments.map((c) => c.id));
+    const thread = [...comments, ...known.filter((c) => !fetched.has(c.id))];
+    // A comment deleted here leaves at once, not on the next poll.
+    return visibleComments(thread, { replies: withReplies, deletedIds: deletedCommentIds });
+  }, [comments, deletedCommentIds, touring, enabled, allComments, allReplies, annotationId, withReplies]);
 
   return { comments: shown, isLoading, error, submitComment, sendComment };
 }

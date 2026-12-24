@@ -151,7 +151,9 @@ const TYPE_BRIDGE = ANNOTATION_TYPES.map(
 const STATUS_TONE: Record<string, string> = {
   open: "warning",
   pending: "feedback",
+  review: "feedback",
   resolved: "success",
+  declined: "error",
 };
 
 // One glass for a viewer wherever they show: beside a comment, on the rail, in the profile. Lit
@@ -2493,6 +2495,111 @@ const COMMENTS = `
 
 .orbit-comment__confirm-error {
   flex-basis: 100%;
+}
+
+/* A thread with replies: each comment with its replies under its text, a level in for each. */
+.orbit-thread__list,
+.orbit-thread__replies {
+  display: flex;
+  flex-direction: column;
+  gap: var(--orbit-space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.orbit-thread__replies {
+  gap: var(--orbit-space-3);
+  margin-top: var(--orbit-space-3);
+  /* The avatar's column and its gap: a reply starts where the text it answers does. */
+  padding-left: 36px;
+}
+
+.orbit-thread__replies .orbit-thread__replies {
+  padding-left: 28px;
+}
+
+/* No room to move in any further: they line up, and say who they answer. */
+.orbit-thread__replies .orbit-thread__replies--flat {
+  padding-left: 0;
+}
+
+.orbit-thread__compose {
+  margin-top: var(--orbit-space-2);
+  padding-left: 36px;
+}
+
+.orbit-thread__compose--reply {
+  padding-left: 28px;
+}
+
+.orbit-comment--reply {
+  grid-template-columns: 20px 1fr;
+  gap: var(--orbit-space-2);
+}
+
+.orbit-comment--reply > .orbit-avatar {
+  width: 20px;
+  height: 20px;
+  font-size: var(--orbit-text-2xs);
+}
+
+.orbit-comment__reply-to {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--orbit-text-xs);
+  color: var(--orbit-text-tertiary);
+}
+
+/* A reply has no status to push its bin to the end of the row. */
+.orbit-comment--reply .orbit-comment__delete {
+  margin-left: auto;
+}
+
+.orbit-comment--deleted .orbit-comment__author {
+  font-weight: 400;
+  color: var(--orbit-text-tertiary);
+}
+
+.orbit-comment__reply-action {
+  position: relative;
+  margin-top: var(--orbit-space-1);
+  border-radius: var(--orbit-radius-sm);
+  font-size: var(--orbit-text-xs);
+  font-weight: 600;
+  color: var(--orbit-text-tertiary);
+  transition: color var(--orbit-duration-fast) var(--orbit-ease);
+}
+
+/* A target of 24px without a taller row. */
+.orbit-comment__reply-action::before {
+  content: "";
+  position: absolute;
+  inset: -4px -6px;
+}
+
+.orbit-comment__reply-action:hover,
+.orbit-comment__reply-action[aria-expanded="true"] {
+  color: var(--orbit-text-primary);
+}
+
+.orbit-comment__replies {
+  display: flex;
+  align-items: center;
+  margin-top: var(--orbit-space-1-5);
+  font-size: var(--orbit-text-xs);
+  font-weight: 600;
+  color: var(--orbit-text-tertiary);
+}
+
+.orbit-comment__replies-dot {
+  width: 6px;
+  height: 6px;
+  margin-right: var(--orbit-space-1-5);
+  border-radius: var(--orbit-radius-full);
+  background: var(--orbit-text-primary);
 }
 
 /* The admin reply, as a nested note under the comment it answers. */

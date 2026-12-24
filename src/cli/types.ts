@@ -36,4 +36,14 @@ export interface FeedbackItem {
   aangemaakt: string;
   /** Last edit of the Notion page: for a claimed item, about when it was claimed. */
   bewerkt: string;
+  /** The conversation under it, oldest first. */
+  reacties: Reactie[];
+}
+
+/** A reply to a comment, or to another reply: something to read, never a point of its own. */
+export interface Reactie {
+  auteur: string;
+  comment: string;
+  aangemaakt: string;
+  reacties: Reactie[];
 }

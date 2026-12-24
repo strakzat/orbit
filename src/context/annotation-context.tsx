@@ -22,6 +22,7 @@ import { FeedbackMarkers } from "../components/feedback-markers";
 import { AutoAnnotationMarkers } from "../components/auto-annotation-markers";
 import { useAllComments } from "../hooks/use-all-comments";
 import { applyVariant, describeVariants as describe, holdsValue, threadVariants } from "../utils/variants";
+import { visibleComments } from "../utils/threads";
 import { tourAnchors, tourSample, type TourAnchor } from "../utils/tour";
 
 /** The names of the components on the page now. */
@@ -39,6 +40,7 @@ const NO_MARKERS: Set<string> = new Set();
 // How long the next variant waits for the last one to show.
 const VARIANT_WAIT_MS = 1000;
 const NOTHING_TO_MARK = () => {};
+const NO_REPLIES: Set<string> = new Set();
 
 const sameSet = (a: Set<string>, b: Set<string>) =>
   a.size === b.size && Array.from(a).every((name) => b.has(name));
@@ -487,7 +489,8 @@ export function AnnotationProvider({
           status: "Open",
           antwoord: null,
           aangemaakt: new Date().toISOString(),
-          pagina: routeRef.current,
+          // A reply is on the page of what it answers, wherever it was written.
+          pagina: comment.pagina ?? routeRef.current,
           delivery: "sending",
         },
       ]);
@@ -520,11 +523,14 @@ export function AnnotationProvider({
     return () => window.removeEventListener("beforeunload", onBeforeUnload);
   }, [unsent]);
 
+  const withReplies = !!commentsConfig?.replies;
+  // Comments and replies in one list, as the API gives them. Only the tour and this provider read
+  // it: everything else gets the two apart, so nothing counts a reply as feedback.
   const realComments = useMemo(() => {
     const fetched = new Set(fetchedComments.map((c) => c.id));
     const comments = [...fetchedComments, ...outbox.filter((c) => !fetched.has(c.id))];
-    return deletedCommentIds.size ? comments.filter((c) => !deletedCommentIds.has(c.id)) : comments;
-  }, [fetchedComments, outbox, deletedCommentIds]);
+    return visibleComments(comments, { replies: withReplies, deletedIds: deletedCommentIds });
+  }, [fetchedComments, outbox, deletedCommentIds, withReplies]);
   const isOwnComment = useCallback((id: string) => id in ownTokens, [ownTokens]);
   const apiBase = commentsConfig?.apiBase;
   const project = commentsConfig?.project ?? "";
@@ -547,10 +553,18 @@ export function AnnotationProvider({
 
   // What the viewer has not read yet: a white dot on the annotation's pin. An open popover reads
   // its thread, also what arrives while it is open; the panel's thread page does the same.
-  const { unseen: unseenAnnotationIds, markSeen: markRealSeen } = useSeen(
+  const { unseen: unseenAnnotationIds, unseenReplies, markSeen: markRealSeen } = useSeen(
     commentsConfig?.project ?? "",
     realComments,
     viewer.name
+  );
+  // By the token as well as the name: without a name, the viewer's own reply is "Anonymous" too.
+  const unseenReplyIds = useMemo(
+    () =>
+      withReplies && !touring
+        ? new Set(Array.from(unseenReplies).filter((id) => !(id in ownTokens)))
+        : NO_REPLIES,
+    [withReplies, touring, unseenReplies, ownTokens]
   );
   // Reading a sample is not reading the project's feedback.
   const markSeen = touring ? NOTHING_TO_MARK : markRealSeen;
@@ -598,11 +612,21 @@ export function AnnotationProvider({
     [touring, labels, currentRoute, anchors, commentsOn]
   );
   const shownAnnotations = sample ? sample.annotations : annotations;
-  const allComments = useMemo(
+  const { allComments, allReplies } = useMemo(() => {
     // Newest first: what the viewer wrote tops the panel's list.
-    () => (sample ? [...tourComments.slice().reverse(), ...sample.comments] : realComments),
-    [sample, tourComments, realComments]
-  );
+    const all = sample ? [...tourComments.slice().reverse(), ...sample.comments] : realComments;
+    return { allComments: all.filter((c) => !c.parentId), allReplies: all.filter((c) => c.parentId) };
+  }, [sample, tourComments, realComments]);
+
+  // Typed and not sent, so closing the panel or placing feedback doesn't throw it away. A ref: only
+  // a composer that opens reads it. Not in the tour, whose samples can sit on a real thread's element.
+  const draftsRef = useRef(new Map<string, string>());
+  const getDraft = useCallback((key: string) => (touringRef.current ? "" : draftsRef.current.get(key) ?? ""), []);
+  const setDraft = useCallback((key: string, text: string) => {
+    if (touringRef.current) return;
+    if (text) draftsRef.current.set(key, text);
+    else draftsRef.current.delete(key);
+  }, []);
 
   const currentContext = contextStack.length > 0
     ? contextStack[contextStack.length - 1]
@@ -640,6 +664,10 @@ export function AnnotationProvider({
       commentsConfig: commentsConfig?.enabled ? commentsConfig : null,
       project,
       allComments,
+      allReplies,
+      unseenReplyIds,
+      getDraft,
+      setDraft,
       commentsLoading: !touring && commentsLoading,
       commentsError: touring ? null : commentsError,
       refreshComments,
@@ -694,6 +722,10 @@ export function AnnotationProvider({
       commentsConfig,
       project,
       allComments,
+      allReplies,
+      unseenReplyIds,
+      getDraft,
+      setDraft,
       commentsLoading,
       commentsError,
       refreshComments,

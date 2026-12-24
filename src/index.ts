@@ -35,6 +35,7 @@ export type {
   AnnotationType,
   MarkerPosition,
   Comment,
+  CommentStatus,
   CommentsConfig,
   ScreenshotCapture,
   ScreenshotOptions,

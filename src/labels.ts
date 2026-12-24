@@ -61,7 +61,7 @@ export const LABELS: Record<OrbitLanguage, AnnotationLabels> = {
     feedbackFrom: "Feedback van {name}",
     feedbackFromOn: "Feedback van {name} op {label}",
     reply: "Antwoord",
-    status: { Open: "Open", "In behandeling": "In behandeling", Opgelost: "Opgelost" },
+    status: { Open: "Open", "In behandeling": "In behandeling", "In review": "In review", Opgelost: "Opgelost", Afgewezen: "Afgewezen" },
     annotationMarker: "Annotatie: {title}",
     annotationMarkerUnplaced: "Annotatie: {title} (niet aan een element gekoppeld)",
     markerUnseen: "nieuwe reacties",
@@ -83,6 +83,15 @@ export const LABELS: Record<OrbitLanguage, AnnotationLabels> = {
     commentDeleteSubmit: "Verwijderen",
     commentDeleteError: "Verwijderen mislukt. Probeer het opnieuw.",
     commentDeleted: "Comment verwijderd.",
+    commentDeletedPlace: "Comment verwijderd",
+    replyAction: "Reageren",
+    replyActionTo: "Reageren op {name}",
+    replyPlaceholder: "Schrijf een reactie...",
+    replyPlaced: "Reactie geplaatst.",
+    replyTo: "aan {name}",
+    replyAnswerAuthor: "Strakzat",
+    replyCountOne: "1 reactie",
+    replyCount: "{count} reacties",
     commentSending: "Versturen…",
     commentNotSent: "Niet verstuurd",
     commentRetry: "Opnieuw versturen",
@@ -215,7 +224,7 @@ export const LABELS: Record<OrbitLanguage, AnnotationLabels> = {
     feedbackFrom: "Feedback from {name}",
     feedbackFromOn: "Feedback from {name} on {label}",
     reply: "Reply",
-    status: { Open: "Open", "In behandeling": "In progress", Opgelost: "Resolved" },
+    status: { Open: "Open", "In behandeling": "In progress", "In review": "In review", Opgelost: "Resolved", Afgewezen: "Declined" },
     annotationMarker: "Annotation: {title}",
     annotationMarkerUnplaced: "Annotation: {title} (not attached to an element)",
     markerUnseen: "new replies",
@@ -237,6 +246,15 @@ export const LABELS: Record<OrbitLanguage, AnnotationLabels> = {
     commentDeleteSubmit: "Delete",
     commentDeleteError: "Could not delete. Please try again.",
     commentDeleted: "Comment deleted.",
+    commentDeletedPlace: "Comment deleted",
+    replyAction: "Reply",
+    replyActionTo: "Reply to {name}",
+    replyPlaceholder: "Write a reply...",
+    replyPlaced: "Reply placed.",
+    replyTo: "to {name}",
+    replyAnswerAuthor: "Strakzat",
+    replyCountOne: "1 reply",
+    replyCount: "{count} replies",
     commentSending: "Sending…",
     commentNotSent: "Not sent",
     commentRetry: "Send again",
@@ -340,5 +358,7 @@ export function resolveLabels(
   overrides?: Partial<AnnotationLabels> | Partial<Record<OrbitLanguage, Partial<AnnotationLabels>>>
 ): AnnotationLabels {
   const own = !overrides ? undefined : isPerLanguage(overrides) ? overrides[language] : overrides;
-  return { ...LABELS[language], ...own };
+  const labels = { ...LABELS[language], ...own };
+  // An override from before a status existed names only the ones it knew.
+  return own?.status ? { ...labels, status: { ...LABELS[language].status, ...own.status } } : labels;
 }

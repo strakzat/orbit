@@ -2,7 +2,7 @@ import { createServer, type Server } from "http";
 import type { AddressInfo } from "net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_COMMENT_LENGTH } from "../limits";
-import { buildNotionCommentProperties, commentDeleteToken, createCommentsHandler, handleCommentsRequest } from "../server";
+import { buildNotionCommentProperties, commentDeleteToken, createCommentsHandler, handleCommentsRequest, parseNotionComment } from "../server";
 
 const options = { apiKey: "key", databaseId: "db", projectId: "proj" };
 
@@ -182,7 +182,9 @@ describe("handleCommentsRequest", () => {
   });
 
   it("DELETE archives the page with its token, and refuses without", async () => {
-    const fetch = vi.fn(async (_url?: string, _init?: RequestInit) => json({ id: "page-1", archived: true }));
+    const fetch = vi.fn(async (url?: string, _init?: RequestInit) =>
+      json(url?.endsWith("/query") ? { results: [] } : { id: "page-1", archived: true })
+    );
     vi.stubGlobal("fetch", fetch);
     const token = await commentDeleteToken("page-1", "key");
 
@@ -193,9 +195,103 @@ describe("handleCommentsRequest", () => {
 
     const result = await handleCommentsRequest({ method: "DELETE", body: { id: "page-1", token } }, options);
     expect(result).toEqual({ status: 200, body: { id: "page-1" } });
-    expect(fetch.mock.calls[0][0]).toBe("https://api.notion.com/v1/pages/page-1");
-    expect(fetch.mock.calls[0][1]).toMatchObject({ method: "PATCH" });
-    expect(sent(fetch, 0)).toEqual({ archived: true });
+    expect(sent(fetch, 0).filter).toEqual({ property: "Reactie op", relation: { contains: "page-1" } });
+    expect(fetch.mock.calls[1][0]).toBe("https://api.notion.com/v1/pages/page-1");
+    expect(fetch.mock.calls[1][1]).toMatchObject({ method: "PATCH" });
+    expect(sent(fetch, 1)).toEqual({ archived: true });
+  });
+
+  it("DELETE empties a comment with replies, screenshot included, and keeps the row", async () => {
+    const fetch = vi.fn(async (url?: string, _init?: RequestInit) =>
+      json(
+        url?.endsWith("/query")
+          ? { results: [notionPage({})] }
+          : url?.includes("/children")
+            ? { results: [{ id: "shot", type: "image" }, { id: "note", type: "paragraph" }] }
+            : {}
+      )
+    );
+    vi.stubGlobal("fetch", fetch);
+
+    const token = await commentDeleteToken("page-1", "key");
+    const result = await handleCommentsRequest({ method: "DELETE", body: { id: "page-1", token } }, options);
+
+    expect(result).toEqual({ status: 200, body: { id: "page-1" } });
+    const { archived, properties } = sent(fetch, 1);
+    expect(archived).toBeUndefined();
+    expect(properties.Comment).toEqual({ rich_text: [] });
+    expect(properties.Auteur).toEqual({ rich_text: [] });
+    // Its status is ours, not the writer's: the conversation can still be open.
+    expect(properties).not.toHaveProperty("Status");
+    const deleted = fetch.mock.calls.filter(([, init]) => init?.method === "DELETE").map(([url]) => url);
+    expect(deleted).toEqual(["https://api.notion.com/v1/blocks/shot"]);
+
+    const page = notionPage({
+      Naam: { title: [{ plain_text: properties.Naam.title[0].text.content }] },
+      Comment: { rich_text: [] },
+    });
+    expect(parseNotionComment(page).deleted).toBe(true);
+  });
+
+  it("DELETE archives in a database without replies, and stops when it can't tell", async () => {
+    const token = await commentDeleteToken("page-1", "key");
+    const request = { method: "DELETE", body: { id: "page-1", token } };
+
+    const without = vi
+      .fn()
+      .mockResolvedValueOnce(json({ message: "Could not find property with name or id: Reactie op" }, 400))
+      .mockResolvedValueOnce(json({ id: "page-1" }));
+    vi.stubGlobal("fetch", without);
+    expect((await handleCommentsRequest(request, options)).status).toBe(200);
+    expect(sent(without, 1)).toEqual({ archived: true });
+
+    const busy = vi.fn().mockResolvedValueOnce(json({ message: "Slow down", code: "rate_limited" }, 429));
+    vi.stubGlobal("fetch", busy);
+    expect((await handleCommentsRequest(request, options)).status).toBe(502);
+    expect(busy).toHaveBeenCalledTimes(1);
+  });
+
+  it("POST writes a reply as a relation without a status, and reads it back", async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(json(notionPage({ "Reactie op": { relation: [{ id: "page-0" }] } })));
+    vi.stubGlobal("fetch", fetch);
+
+    const body = { annotationId: "a", comment: "Eens", parentId: "page-0" };
+    const result = await handleCommentsRequest({ method: "POST", body }, options);
+
+    expect((result.body as any).parentId).toBe("page-0");
+    const { properties } = sent(fetch, 0);
+    expect(properties["Reactie op"]).toEqual({ relation: [{ id: "page-0" }] });
+    expect(properties).not.toHaveProperty("Status");
+  });
+
+  it("POST refuses a reply without the column, rather than saving it as feedback", async () => {
+    const refusal = { message: "Reactie op is not a property that exists.", code: "validation_error" };
+    const fetch = vi.fn().mockResolvedValueOnce(json(refusal, 400));
+    vi.stubGlobal("fetch", fetch);
+
+    const body = { annotationId: "a", comment: "Eens", parentId: "page-0" };
+    const result = await handleCommentsRequest({ method: "POST", body }, options);
+
+    expect(result).toMatchObject({ status: 502, body: { code: "validation_error" } });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("GET leaves out a reply that lost its comment, and keeps a row without a status", async () => {
+    const row = (id: string, name: string, parent?: string) => ({
+      ...notionPage({
+        Naam: { title: [{ plain_text: name }] },
+        Status: { select: null },
+        "Reactie op": { relation: parent ? [{ id: parent }] : [] },
+      }),
+      id,
+    });
+    const results = [row("typed-in-notion", "Graag groter"), row("reply", "↳ Eens", "x"), row("lost", "↳ Eens")];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(json({ results })));
+
+    const result = await handleCommentsRequest({ method: "GET", query: {} }, options);
+    expect((result.body as { id: string }[]).map((c) => c.id)).toEqual(["typed-in-notion", "reply"]);
   });
 
   it("signs with ORBIT_SECRET when there is one", async () => {
@@ -253,7 +349,7 @@ describe("createCommentsHandler", () => {
       body: JSON.stringify({ id, token: deleteToken }),
     });
     expect(deleted.status).toBe(200);
-    expect(sent(notion, 2)).toEqual({ archived: true });
+    expect(sent(notion, 3)).toEqual({ archived: true });
   });
 
   it("takes a body the framework already parsed, as Vercel does", async () => {

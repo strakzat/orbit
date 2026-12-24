@@ -1,5 +1,26 @@
 # Changelog
 
+## 4.16.0
+
+- **Reply to a comment, and to a reply.** Turn it on with `comments.replies: true`. Every comment in a
+  thread gets Reply, for the client and for us alike. Replies sit under what they answer, oldest first;
+  past two levels they line up and say who they answer. A reply gets no pin and counts nowhere as
+  feedback. A new one puts a white dot on the pin and on the comment's card in the panel, which says how
+  many replies there are.
+- **It needs one column first**: a relation `Reactie op` in the Notion database, to that same database.
+  Without it a reply is refused, never saved as new feedback. `npx orbit-feedback init --check` says
+  whether it is there. Off, the default, there is no Reply and threads look as they did.
+- With replies on, the old `Antwoord` shows as the first reply, from Strakzat.
+- Delete a comment that has replies and its place stays, as "Comment deleted", with the replies under
+  it. Its text, name and screenshot are gone, from Notion's row too.
+- What is typed in a thread and not sent is still there after closing the thread or the panel, until the
+  page is left.
+- `orbit-feedback fetch` never picks up a reply as feedback. Each comment in `.orbit/feedback.json` has
+  its conversation under `reacties`.
+- Fixed: declined feedback no longer counts as open, and In review and Declined have their name on the
+  status, which was empty. The panel filters on them once there is feedback with them, and shows In
+  review from the start.
+
 ## 4.15.3
 
 - **Avatars have a colour.** Each name gets one of eight, the same one everywhere and in every browser, so

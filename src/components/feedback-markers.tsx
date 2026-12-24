@@ -7,6 +7,7 @@ import { pickArea } from "../utils/pick-element";
 import { getPinPopoverStyle } from "../utils/popover-position";
 import { isComponentWide, isOnPage, matchRoute } from "../utils/route-matching";
 import { hasPin } from "../utils/send-failure";
+import { answerId, isOpen } from "../utils/threads";
 import { fill } from "../labels";
 import { initials } from "../utils/format";
 import { ANONYMOUS } from "../constants";
@@ -74,6 +75,8 @@ export function FeedbackMarkers() {
     annotationMode,
     inspectorActive,
     allComments,
+    allReplies,
+    unseenReplyIds,
     allAnnotations,
     commentsConfig,
     setActiveAnnotationId,
@@ -157,14 +160,16 @@ export function FeedbackMarkers() {
       // A component's pin is on its first instance. With none here (yet), there is none: parked,
       // it would sit in the corner of every page.
       if (!el && comments.some(isComponentWide)) continue;
-      const openCount = comments.filter((c) => c.status !== "Opgelost").length;
+      const openCount = comments.filter((c) => isOpen(c.status)).length;
       // Done is done, if the viewer says so: no pin, and no place in the column either. Unless it's
       // open: a component's thread can open one of its instances, whatever its pin would be.
       if (openCount === 0 && !showResolvedPins && annotationId !== activeAnnotationId) continue;
       // An open thread stays: it follows its pin to the edge of the frame.
       if (el && annotationId !== activeAnnotationId && outOfArea(el.getBoundingClientRect(), area)) continue;
       // The thread's first comment, whatever order the API gave them in.
-      const first = comments.reduce((a, b) => (b.aangemaakt < a.aangemaakt ? b : a));
+      const first = comments
+        .filter((c) => !c.deleted)
+        .reduce<Comment | null>((a, b) => (a && a.aangemaakt <= b.aangemaakt ? a : b), null);
 
       newBadges.push({
         annotationId,
@@ -178,7 +183,7 @@ export function FeedbackMarkers() {
         sharesCorner: !!el && (annotated.has(el) || !!el.closest(".orbit-marker-wrap")),
         unplaced: !el,
         component,
-        author: first.auteur,
+        author: first?.auteur ?? "",
       });
     }
 
@@ -233,6 +238,13 @@ export function FeedbackMarkers() {
 
   const elements: React.ReactElement[] = [];
 
+  // Threads with a reply the viewer has not read: a dot on the pin, as on an annotation's.
+  const unseenThreads = new Set<string | undefined>();
+  if (unseenReplyIds.size) {
+    for (const c of allReplies) if (unseenReplyIds.has(c.id)) unseenThreads.add(c.annotationId);
+    for (const c of allComments) if (unseenReplyIds.has(answerId(c.id))) unseenThreads.add(c.annotationId);
+  }
+
   for (const badge of badges) {
     const isActive = activeAnnotationId === badge.annotationId;
     const { left, top, tail } = pinFor(badge);
@@ -243,6 +255,7 @@ export function FeedbackMarkers() {
         variant: "feedback",
         resolved: badge.allResolved,
         count: badge.openCount,
+        unseen: unseenThreads.has(badge.annotationId),
         active: isActive,
         unplaced: badge.unplaced,
         placement: "fixed",
@@ -255,7 +268,9 @@ export function FeedbackMarkers() {
         label:
           (badge.allResolved
             ? fill(labels.feedbackAllResolved, { count: badge.totalCount })
-            : fill(labels.feedbackOpen, { count: badge.openCount })) + `, ${badge.author}`,
+            : fill(labels.feedbackOpen, { count: badge.openCount })) +
+          (badge.author ? `, ${badge.author}` : "") +
+          (unseenThreads.has(badge.annotationId) ? `, ${labels.markerUnseen}` : ""),
         onClick: (e: React.MouseEvent) => {
           e.stopPropagation();
           setActiveAnnotationId(isActive ? null : badge.annotationId);

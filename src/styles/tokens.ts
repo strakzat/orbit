@@ -16,16 +16,18 @@
  * turns it light.
  */
 
-import type { AnnotationType, Comment } from "../types";
+import type { AnnotationType, CommentStatus } from "../types";
 
 export const PREFIX = "orbit";
 export const THEME_ATTR = "data-orbit-theme";
 
 /** Slug used in `data-orbit-status`, because the status values contain spaces. */
-export const STATUS_SLUGS: Record<Comment["status"], string> = {
+export const STATUS_SLUGS: Record<CommentStatus, string> = {
   "Open": "open",
   "In behandeling": "pending",
+  "In review": "review",
   "Opgelost": "resolved",
+  "Afgewezen": "declined",
 };
 
 export const ANNOTATION_TYPES: AnnotationType[] = [

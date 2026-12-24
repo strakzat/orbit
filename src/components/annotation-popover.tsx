@@ -98,6 +98,7 @@ export function AnnotationPopover({
     ),
 
     React.createElement(ThreadSections, {
+      draftKey: pinId,
       annotation,
       header,
       showComments,
@@ -113,7 +114,10 @@ export function AnnotationPopover({
 type ThreadSectionsProps = Pick<
   AnnotationPopoverProps,
   "annotation" | "header" | "extra" | "showComments" | "comments" | "isLoading" | "error" | "onSubmit"
->;
+> & {
+  /** What is typed in the composer and not sent is kept under this: the thread's id. */
+  draftKey?: string;
+};
 
 /**
  * What a thread is: the annotation, if there is one, the feedback on it, and the composer.
@@ -128,9 +132,11 @@ export function ThreadSections({
   error,
   onSubmit,
   extra,
+  draftKey,
 }: ThreadSectionsProps) {
   const { labels } = useAnnotationsSafe();
   const type = annotation?.type ?? "documentation";
+  const count = comments.filter((c) => !c.parentId && !c.deleted).length;
 
   return React.createElement(
     React.Fragment,
@@ -160,8 +166,7 @@ export function ThreadSections({
           { className: "orbit-section-heading" },
           React.createElement(MessageSquareTextIcon, { size: 12 }),
           labels.viewFeedback,
-          comments.length > 0 &&
-            React.createElement("span", { className: "orbit-count" }, comments.length)
+          count > 0 && React.createElement("span", { className: "orbit-count" }, count)
         ),
         React.createElement(CommentThread, { comments, isLoading, error })
       ),
@@ -174,7 +179,7 @@ export function ThreadSections({
       React.createElement(
         "div",
         { className: "orbit-popover__section orbit-popover__compose" },
-        React.createElement(CommentForm, { onSubmit })
+        React.createElement(CommentForm, { key: draftKey, onSubmit, draftKey: draftKey && `thread:${draftKey}` })
       )
   );
 }

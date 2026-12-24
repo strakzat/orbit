@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { answerId } from "../utils/threads";
 import type { Comment } from "../types";
 
 /**
@@ -13,7 +14,7 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 
 /** A comment, and again once it has an answer: an answer is something new to read as well. */
 function keyOf(comment: Comment): string {
-  return comment.antwoord ? `${comment.id}+antwoord` : comment.id;
+  return comment.antwoord ? answerId(comment.id) : comment.id;
 }
 
 function loadAll(): Record<string, Seen> {
@@ -45,15 +46,20 @@ export function useSeen(project: string, comments: Comment[], viewerName: string
 
   useIsomorphicLayoutEffect(() => setSeen(loadAll()[project] ?? {}), [project]);
 
-  const unseen = useMemo(() => {
-    const ids = new Set<string>();
-    if (!seen) return ids;
+  const { unseen, unseenReplies } = useMemo(() => {
+    const unseen = new Set<string>();
+    // Of those, the replies themselves, an old `Antwoord` among them.
+    const unseenReplies = new Set<string>();
+    if (!seen) return { unseen, unseenReplies };
     for (const comment of comments) {
-      if (!comment.annotationId || ids.has(comment.annotationId)) continue;
-      if (viewerName && comment.auteur === viewerName) continue;
-      if (!seen[comment.annotationId]?.includes(keyOf(comment))) ids.add(comment.annotationId);
+      if (!comment.annotationId || comment.deleted || comment.delivery) continue;
+      if (seen[comment.annotationId]?.includes(keyOf(comment))) continue;
+      const own = !!viewerName && comment.auteur === viewerName;
+      if (!own) unseen.add(comment.annotationId);
+      if (comment.antwoord) unseenReplies.add(answerId(comment.id));
+      if (comment.parentId && !own) unseenReplies.add(comment.id);
     }
-    return ids;
+    return { unseen, unseenReplies };
   }, [seen, comments, viewerName]);
 
   /** The thread is open: everything in it now is read. */
@@ -72,5 +78,5 @@ export function useSeen(project: string, comments: Comment[], viewerName: string
     [comments, project]
   );
 
-  return { unseen, markSeen };
+  return { unseen, unseenReplies, markSeen };
 }

@@ -30,6 +30,13 @@ interface CommentCardProps {
   onMouseLeave?: () => void;
   /** The viewer's own comment, in a thread: it can be deleted, after a question. */
   onDelete?: () => Promise<void>;
+  /** In the panel's list: how many replies there are, and whether the viewer has one to read. */
+  replies?: { count: number; unseen: boolean };
+  /** In a thread, with `comments.replies` on: opens the composer under this one, or closes it. */
+  onReply?: () => void;
+  isReplying?: boolean;
+  /** Too deep to indent under what it answers: whose it was. */
+  replyTo?: string;
 }
 
 /**
@@ -47,8 +54,12 @@ export function CommentCard({
   onMouseEnter,
   onMouseLeave,
   onDelete,
+  replies,
+  onReply,
+  isReplying,
+  replyTo,
 }: CommentCardProps) {
-  const { labels, retryComment } = useAnnotationsSafe();
+  const { labels, retryComment, commentsConfig } = useAnnotationsSafe();
   // Deleting asks first, in the card: Annuleren, or Verwijderen.
   const [confirming, setConfirming] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -91,7 +102,9 @@ export function CommentCard({
       className: cx(
         "orbit-comment",
         onSelect && "orbit-comment--clickable",
-        isActive && "orbit-comment--active"
+        isActive && "orbit-comment--active",
+        comment.parentId && "orbit-comment--reply",
+        comment.deleted && "orbit-comment--deleted"
       ),
       onMouseEnter,
       onMouseLeave,
@@ -124,7 +137,7 @@ export function CommentCard({
     React.createElement(
       "span",
       { className: "orbit-avatar", "data-orbit-avatar": avatarColor(comment.auteur), "aria-hidden": true },
-      initials(comment.auteur)
+      comment.deleted ? React.createElement(TrashIcon, { size: 12 }) : initials(comment.auteur)
     ),
 
     React.createElement(
@@ -134,7 +147,17 @@ export function CommentCard({
       React.createElement(
         "div",
         { className: "orbit-comment__head" },
-        React.createElement("span", { className: "orbit-comment__author" }, comment.auteur),
+        React.createElement(
+          "span",
+          { className: "orbit-comment__author" },
+          comment.deleted ? labels.commentDeletedPlace : comment.auteur
+        ),
+        replyTo &&
+          React.createElement(
+            "span",
+            { className: "orbit-comment__reply-to" },
+            fill(labels.replyTo, { name: replyTo })
+          ),
         React.createElement(
           "span",
           { className: "orbit-comment__time-rel" },
@@ -142,9 +165,10 @@ export function CommentCard({
             ? labels.commentSending
             : comment.delivery === "failed"
               ? labels.commentNotSent
-              : relativeTime(comment.aangemaakt, labels)
+              : comment.aangemaakt && relativeTime(comment.aangemaakt, labels)
         ),
-        React.createElement(StatusPill, { status: comment.status }),
+        // Only a comment has a status; a reply is part of the talk about it.
+        !comment.parentId && React.createElement(StatusPill, { status: comment.status }),
         onDelete &&
           React.createElement(
             "button",
@@ -161,7 +185,7 @@ export function CommentCard({
           )
       ),
 
-      React.createElement("div", { className: "orbit-comment__text" }, comment.comment),
+      !comment.deleted && React.createElement("div", { className: "orbit-comment__text" }, comment.comment),
 
       // In a component's thread the head says which component: each comment says which instance.
       isComponentWide(comment) && !showLabel
@@ -201,7 +225,33 @@ export function CommentCard({
           })
         : null,
 
-      comment.antwoord
+      replies && replies.count > 0
+        ? React.createElement(
+            "div",
+            { className: "orbit-comment__replies" },
+            replies.unseen &&
+              React.createElement("span", { className: "orbit-comment__replies-dot", "aria-hidden": true }),
+            replies.count === 1 ? labels.replyCountOne : fill(labels.replyCount, { count: replies.count }),
+            replies.unseen && React.createElement("span", { className: "orbit-sr-only" }, `, ${labels.markerUnseen}`)
+          )
+        : null,
+
+      onReply &&
+        React.createElement(
+          "button",
+          {
+            type: "button",
+            className: "orbit-comment__reply-action",
+            "data-orbit-reply": comment.id,
+            onClick: onReply,
+            "aria-expanded": !!isReplying,
+            "aria-label": fill(labels.replyActionTo, { name: comment.auteur }),
+          },
+          labels.replyAction
+        ),
+
+      // With replies on, it is the first of them: in the thread, and in the count.
+      comment.antwoord && !commentsConfig?.replies
         ? React.createElement(
             "div",
             { className: "orbit-comment__reply" },
@@ -218,7 +268,9 @@ export function CommentCard({
           )
         : null,
 
+      // Deleted with replies under it, the card stays, and the question has been answered.
       confirming &&
+        !comment.deleted &&
         React.createElement(
           "div",
           {
