@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback, useEffect, useLayoutEffect } from
 import { useAnnotations } from "../context/use-annotations";
 import { useAnnotationStyles } from "../styles/inject";
 import { useRowReplies } from "../hooks/use-row-replies";
+import { useThreadElement } from "../hooks/use-thread-element";
 import { usePaged } from "../hooks/use-paged";
 import { pageOf, scrollFor, useRememberedScroll, type ScrollMemory } from "../hooks/use-remembered-scroll";
 import { cx } from "../utils/cx";
@@ -30,6 +31,8 @@ const ALL_STATUSES: Comment["status"][] = ["Open", "In behandeling", "In review"
 // Only a filter once there is something with it: most projects never see these two, nor all types.
 const RARE_STATUSES: Comment["status"][] = ["In review", "Afgewezen"];
 const UNRESOLVED: Comment["status"][] = ["Open", "In behandeling", "In review"];
+
+const scrollToElement = (el: HTMLElement) => el.scrollIntoView({ behavior: "smooth", block: "center" });
 
 /**
  * The two panels over the rail, the annotations and the feedback, each under its own button and in
@@ -99,7 +102,6 @@ function PanelList({ view, asked, onSettled }: PanelListProps) {
     language,
     inspectorActive,
     tourStep,
-    threadVariantsApplied,
   } = useAnnotations();
 
   const panelOpen = anyOpen && panelView === view && !panelExpanded;
@@ -132,7 +134,6 @@ function PanelList({ view, asked, onSettled }: PanelListProps) {
   // card by its key, so a card that leaves the list under the mouse (a filter, the poll) takes
   // its spotlight with it, without a mouseleave.
   const [hover, setHover] = useState<{ key: string; el: HTMLElement | null } | null>(null);
-  const [threadEl, setThreadEl] = useState<HTMLElement | null>(null);
 
   // Before the paint: the panel comes up on the thread, without the list sliding away first.
   useIsomorphicLayoutEffect(() => {
@@ -169,37 +170,8 @@ function PanelList({ view, asked, onSettled }: PanelListProps) {
     }
   }, [panelOpen]);
 
-  // The open thread's element, also after the panel took the viewer to its page. Looked for until
-  // it's there: a route renders a frame later, and a variant when the project gets to it. Scrolled
-  // into view, then held in the spotlight.
-  useEffect(() => {
-    if (!threadOpen || !thread) {
-      setThreadEl(null);
-      return;
-    }
-    let frame = 0;
-    const observer = new MutationObserver(() => {
-      if (!frame) frame = requestAnimationFrame(look);
-    });
-    function look() {
-      frame = 0;
-      const el =
-        thread!.kind === "annotation"
-          ? findElementByAnnotationId(thread!.annotation.elementId || thread!.annotation.id)
-          : findElementByAnnotationId(thread!.annotationId, thread!.label || undefined);
-      setThreadEl(el);
-      if (!el) return;
-      observer.disconnect();
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-    observer.observe(document.body, { childList: true, subtree: true });
-    frame = requestAnimationFrame(look);
-    return () => {
-      observer.disconnect();
-      if (frame) cancelAnimationFrame(frame);
-    };
-    // Again after a variant: the element may only exist in the one the thread was written in.
-  }, [threadOpen, thread, currentRoute, threadVariantsApplied]);
+  // Scrolled into view, then held in the spotlight.
+  const threadEl = useThreadElement(threadOpen ? thread : null, scrollToElement);
 
   const { panelWidth, panelHeight } = settings;
   const title =

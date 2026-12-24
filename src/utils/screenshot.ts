@@ -144,10 +144,12 @@ function compose(source: Source, { target, options, crop, view }: Plan, rect: DO
       getComputedStyle(document.documentElement).getPropertyValue("--orbit-outline-focus-ring").trim() ||
       "blue";
     const k = canvas.width / crop.width;
-    const x = (rect.left - view.left - RING_PADDING) * k;
-    const y = (rect.top - view.top - RING_PADDING) * k;
-    const w = (rect.width + RING_PADDING * 2) * k;
-    const h = (rect.height + RING_PADDING * 2) * k;
+    // In the overview's preview the page is on the screen smaller than it is.
+    const zoom = view.width > 0 && target.offsetWidth > 0 ? target.offsetWidth / view.width : 1;
+    const x = ((rect.left - view.left) * zoom - RING_PADDING) * k;
+    const y = ((rect.top - view.top) * zoom - RING_PADDING) * k;
+    const w = (rect.width * zoom + RING_PADDING * 2) * k;
+    const h = (rect.height * zoom + RING_PADDING * 2) * k;
 
     context.save();
     context.fillStyle = ring;

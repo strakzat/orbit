@@ -30,6 +30,9 @@ interface ThreadPageProps {
   /** In a popover on the page instead of the panel: it is already where the viewer is, and the open
       thread there is `activeAnnotationId`. */
   onPin?: boolean;
+  /** In the overview, beside its list: its bar says where it is, and Back is only for where there is
+      no list beside it (the stylesheet hides it). */
+  beside?: boolean;
   /** The view it was opened from: the back button's text. */
   backLabel: string;
   backRef: React.Ref<HTMLButtonElement>;
@@ -47,7 +50,7 @@ interface ThreadPageProps {
  * panel can sit on top of. The panel keeps the element in the spotlight while it is open, so the
  * page still says where it is.
  */
-export function ThreadPage({ thread, onPin, backLabel, backRef, onBack, onClose, onGone, onOpenInstance }: ThreadPageProps) {
+export function ThreadPage({ thread, onPin, beside, backLabel, backRef, onBack, onClose, onGone, onOpenInstance }: ThreadPageProps) {
   const { labels, commentsConfig, refreshComments, markSeen, setPanelThreadId, allComments, threadIdOf } =
     useAnnotations();
 
@@ -124,7 +127,7 @@ export function ThreadPage({ thread, onPin, backLabel, backRef, onBack, onClose,
         React.createElement(ChevronLeftIcon, { size: 16 }),
         backLabel
       ),
-      React.createElement(
+      !beside && React.createElement(
         "button",
         {
           type: "button",
@@ -140,6 +143,7 @@ export function ThreadPage({ thread, onPin, backLabel, backRef, onBack, onClose,
       { className: "orbit-thread-page orbit-thread-page--composed" },
       React.createElement(ThreadSections, {
         draftKey: threadId,
+        bar: beside,
         about: lastRef.current,
         annotation: thread.kind === "annotation" ? thread.annotation : undefined,
         header,

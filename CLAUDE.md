@@ -149,7 +149,8 @@ src/
 │   ├── tour-stars.tsx                 — De sterren van de tour: het canvas, het veld rond de kaart, de boot (uit)
 │   ├── tour-corona.ts                 — De sterren die loslaten van wat een stap aanwijst
 │   ├── annotation-panel.tsx           — Side panel: annotation list + feedback list + filters + search
-│   ├── overview.tsx                   — Het overzicht: het paneel vergroot, per pagina gegroepeerd
+│   ├── overview.tsx                   — Het overzicht: het paneel vergroot: een postvak, en feedback als bord
+│   ├── page-preview.tsx               — De pagina zelf, verkleind in een venster naast de thread
 │   ├── annotation-card.tsx            — Annotation card in panel
 │   ├── annotation-marker.tsx          — Wrapper component: ring + badges + popover
 │   ├── annotation-popover.tsx         — Gedeelde popover (marker, auto-marker én inspector); ThreadSections
@@ -179,6 +180,7 @@ src/
 │   ├── use-comments.ts                — Fetch + submit comments voor specifiek annotationId (polls 30s)
 │   ├── use-reply.ts                   — Een reactie versturen, via de outbox
 │   ├── use-emoji-key.ts               — De sleutel waarmee een emoji van deze browser is, per project
+│   ├── use-thread-element.ts          — Het element van een thread, gezocht tot het er is
 │   ├── use-tip.ts                     — Een tooltip in document.body, gemeten onder z'n knop
 │   ├── use-variant.ts                 — useVariant(): een variant bewaard voor de tab en uit een link
 │   ├── use-viewer.ts                  — Naam, taal en pins van de kijker, in localStorage
@@ -200,6 +202,7 @@ src/
     ├── popover-position.ts            — Smart popover positioning (fixed + absolute varianten)
     ├── route-matching.ts              — Route matching, waar iets staat en navigatie
     ├── overview.ts                    — Annotaties en feedback per pagina, en de link naar het overzicht
+    ├── preview.ts                     — Hoe de pagina in het venster van het voorbeeld ligt
     ├── changelog.ts                   — CHANGELOG.md naar data, versies vergelijken, inline markdown
     ├── variants.ts                    — Groepen, standaardwaarden, beschrijving en link-serialisatie van varianten
     ├── notion-text.ts                 — Tekst in stukken die Notion aanneemt; voor de server en de CLI
@@ -335,10 +338,14 @@ Als `apiBase` leeg is, wordt `window.location.origin` gebruikt.
 
 Vergroten in de kop van beide panelen opent `Overview` (`overview.tsx`): dezelfde volledige pagina, op de tab van dat paneel.
 
+- **Een postvak.** Links de lijst, die blijft staan; ernaast de thread (`ThreadPage` met `beside`) en de pagina waar hij over gaat. Onder 1100px staat de pagina boven de thread, onder 768px is het de lijst of de thread, met Terug, zonder pagina. Niets gekozen: de huidige pagina, en niets telt als gelezen. ↑ en ↓ gaan van rij naar rij.
+- **Het voorbeeld is de pagina zelf** (`page-preview.tsx`, `placePreview()` in `utils/preview.ts`): geen kopie, iframe of screenshot, maar `.orbit-frame`, met `transform` en `clip-path` verkleind en over het venster gelegd (`data-orbit-preview`). Dus ingelogd, in de varianten van de thread, en niets laadt dubbel. Het frame houdt z'n breedte, dus de layout verandert niet. Element zet het element in het midden, nooit groter dan het is; Hele pagina past alles erin. Bij weggaan krijgt het frame z'n stijl terug. Niet `scrollIntoView()` in het frame: dat scrolt de shell mee. Wat in het frame meet, meet verkleind (`compose()` in `screenshot.ts` rekent terug). Het licht erop ligt in `document.body`, want het frame ligt over het overzicht. Met `frame={false}` is er geen voorbeeld.
+- **Openen op de pagina** (`onOpenThread`) leest de thread in het kleine paneel, naast het element (`asked` in `annotation-panel.tsx`). Terug en Escape gaan dan naar het overzicht, met dezelfde thread open.
+- **Bord** (alleen feedback): een kolom per status, In review en Afgewezen alleen als er iets in staat. Alleen lezen: de API van de klant schrijft geen status. Een kaart opent hetzelfde postvak; Terug en Escape gaan naar het bord.
+- **Altijd donker, zoals Radial Studio** (`STUDIO` in `tokens.ts`): bijna zwart zonder kleurzweem, ook in een licht project.
 - **Het is het paneel, groter.** `panelExpanded` op de context hoort bij `panelOpen` en `panelView`, dus de knoppen op de rail wisselen van tab, en `C`, het profiel en sluiten werken zoals altijd. Varianten en Wijzigingen openen verkleint het. Het kleine paneel is zolang weg (`PanelList` geeft niets terug), maar houdt z'n filters en plek.
-- **Niet modaal, wel de pagina eronder uit.** De rail blijft werken, dus geen `aria-modal`. `OrbitShell` zet `inert` op het frame en er zijn geen pins. Zonder frame (`frame={false}`) kan dat niet: komt de focus op de pagina, dan verkleint het.
-- **Een rij opent z'n thread in het kleine paneel,** naast waar hij over gaat (`asked` in `annotation-panel.tsx`). Terug en Escape gaan dan naar het overzicht, met de focus op die rij, dezelfde plek en dezelfde uitgeklapte feedback.
-- **Groepen** (`utils/overview.ts`): Overal eerst (globale annotaties, feedback op een component of zonder pagina), dan de pagina's op route. Feedback hoort bij de annotatie met z'n `annotationId`, ook als hij op een andere pagina is gegeven; andere feedback bij het smalste `target` dat past.
+- **Niet modaal, wel de pagina eronder uit.** De rail blijft werken, dus geen `aria-modal`. `OrbitShell` zet `inert` op het frame en er zijn geen pins. Zonder frame kan dat niet: komt de focus op de pagina, dan verkleint het.
+- **Groepen** (`utils/overview.ts`): Overal eerst (globale annotaties, feedback op een component of zonder pagina), dan de pagina's op route.
 - **Feedback** telt comments, nooit reacties. Afgerond is Opgelost en Afgewezen (`isOpen()`). De balk is voor het oog; de filters zeggen hetzelfde in woorden. Zonder filter staat alles er, ook wat opgelost is, anders dan in het paneel.
 - **De link** `?orbit.overview=feedback` (of `annotations`) wordt in de eerste render gelezen (een redirect bij het laden neemt de query mee) en daarna van het adres gehaald. `useVariant()` slaat hem over (`OVERVIEW_PARAM`). Bij een eerste bezoek gaat de rondleiding voor, daarna opent het overzicht. In de rondleiding is Vergroten `disabled`.
 

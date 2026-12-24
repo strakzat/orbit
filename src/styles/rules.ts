@@ -1813,54 +1813,118 @@ const PANEL = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 0 0 24px 24px;
   background: var(--orbit-bg-primary);
   color: var(--orbit-text-primary);
-  animation: orbit-overview-in var(--orbit-duration-slow) var(--orbit-ease);
 }
 
-@keyframes orbit-overview-in {
-  from {
-    clip-path: inset(
-      max(0px, 100% - var(--orbit-overview-from-height) - 16px) 16px 16px
-        max(0px, 100% - var(--orbit-overview-from-width) - 16px) round 16px
-    );
-  }
-  to {
-    clip-path: inset(0 round 0 0 24px 24px);
-  }
+.orbit-overview > .orbit-panel__header {
+  gap: var(--orbit-space-3);
+  height: 64px;
+  padding: 0 var(--orbit-space-4);
+}
+
+.orbit-overview__space {
+  flex: 1;
+}
+
+/* Studio's pill: the choices side by side on one film. */
+.orbit-pills {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: var(--orbit-radius-full);
+  background: var(--orbit-glass-film-faint);
+  box-shadow: var(--orbit-glass-edge);
+}
+
+.orbit-pills .orbit-tab {
+  height: 28px;
+  font-size: var(--orbit-text-sm);
+}
+
+.orbit-overview .orbit-search {
+  margin: 0;
+}
+
+.orbit-overview .orbit-search .orbit-input {
+  height: 36px;
+  padding-left: 36px;
+  border-radius: var(--orbit-radius-full);
+}
+
+.orbit-overview .orbit-search__icon {
+  left: var(--orbit-space-3);
+}
+
+/* A mailbox: the list, the thread, and the page it is about. */
+.orbit-split {
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(300px, 360px) minmax(340px, 1fr) minmax(0, 1.4fr);
+  min-height: 0;
+}
+
+.orbit-split--bare {
+  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+}
+
+.orbit-split__list,
+.orbit-split__thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--orbit-glass-hairline);
+}
+
+.orbit-split--bare .orbit-split__thread {
+  border-right: 0;
+}
+
+.orbit-split__list > .orbit-search {
+  margin: var(--orbit-space-4) var(--orbit-space-4) var(--orbit-space-1);
+}
+
+.orbit-split__pick {
+  margin: auto;
+}
+
+/* Back is for where the list isn't beside it: from the board, and in a narrow window. */
+.orbit-split__thread > .orbit-panel__header {
+  display: none;
+}
+
+.orbit-split--from-board .orbit-split__thread > .orbit-panel__header {
+  display: flex;
+}
+
+.orbit-split__thread .orbit-popover__bar {
+  padding-right: var(--orbit-space-4);
 }
 
 .orbit-overview__scroll {
   flex: 1;
   min-height: 0;
+  padding: 0 var(--orbit-space-2) var(--orbit-space-4);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.orbit-overview__content {
-  display: flex;
-  flex-direction: column;
-  max-width: 800px;
-  margin: 0 auto;
-  padding: var(--orbit-space-6) var(--orbit-space-2) var(--orbit-space-8);
-}
-
 .orbit-overview__progress {
-  padding: 0 var(--orbit-space-4) var(--orbit-space-3);
+  padding: var(--orbit-space-3) var(--orbit-space-2) 0;
 }
 
 .orbit-overview__total {
-  margin-bottom: var(--orbit-space-2-5);
-  font-size: var(--orbit-text-md);
-  font-weight: 600;
+  margin-bottom: var(--orbit-space-2);
+  color: var(--orbit-text-tertiary);
+  font-size: var(--orbit-text-xs);
   font-variant-numeric: tabular-nums;
 }
 
 .orbit-overview__bar {
   display: flex;
   gap: 2px;
-  height: 8px;
+  height: 4px;
   overflow: hidden;
   border-radius: var(--orbit-radius-full);
 }
@@ -1868,7 +1932,7 @@ const PANEL = `
 .orbit-overview__bar > span {
   flex-basis: 0;
   min-width: 4px;
-  background: color-mix(in srgb, var(--orbit-text-primary) var(--orbit-hue-shade), var(--orbit-variant-hue));
+  background: var(--orbit-variant-hue);
 }
 
 /* What is left to do is the track. */
@@ -1881,7 +1945,7 @@ const PANEL = `
 }
 
 .orbit-overview__group {
-  padding: var(--orbit-space-5) var(--orbit-space-2) 0;
+  padding-top: var(--orbit-space-5);
 }
 
 .orbit-overview__page {
@@ -1889,65 +1953,252 @@ const PANEL = `
   align-items: baseline;
   gap: var(--orbit-space-1-5);
   margin: 0 var(--orbit-space-2) var(--orbit-space-1);
-  padding-bottom: var(--orbit-space-2);
-  border-bottom: 1px solid var(--orbit-glass-hairline);
-  font-size: var(--orbit-text-md);
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-
-/* Room to write everything out. */
-.orbit-overview .orbit-card__title {
-  overflow: visible;
-  white-space: normal;
-}
-
-.orbit-overview .orbit-card__body,
-.orbit-overview .orbit-comment--short .orbit-comment__text {
-  display: block;
-  overflow: visible;
-  overflow-wrap: anywhere;
-}
-
-/* Under its annotation's text: the row's padding, icon and gap. */
-.orbit-overview__fold {
-  margin-left: calc(16px + var(--orbit-space-2-5));
-}
-
-/* The page's own, not the last annotation's. */
-.orbit-overview__fold--page {
-  margin: var(--orbit-space-1) 0 0;
-}
-
-.orbit-overview__summary {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--orbit-space-1);
-  min-height: 28px;
-  padding: 0 var(--orbit-space-2);
-  border-radius: var(--orbit-radius-full);
-  color: var(--orbit-text-tertiary);
+  color: var(--orbit-text-quaternary);
   font-size: var(--orbit-text-xs);
   font-weight: 500;
-  list-style: none;
-  cursor: pointer;
+  overflow-wrap: anywhere;
 }
 
-.orbit-overview__summary::-webkit-details-marker {
+.orbit-overview .orbit-card--active,
+.orbit-overview .orbit-comment--active {
+  border-color: transparent;
+  background: var(--orbit-glass-chip);
+  box-shadow: var(--orbit-glass-chip-edge);
+}
+
+/* The board: a pane for each status, side by side as long as they fit. */
+.orbit-overview__bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--orbit-space-3) var(--orbit-space-6);
+  padding: var(--orbit-space-4) var(--orbit-space-4) 0;
+}
+
+.orbit-overview__bar-row .orbit-search {
+  flex: 0 1 280px;
+}
+
+.orbit-overview__bar-row .orbit-overview__progress {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: var(--orbit-space-3);
+  padding: 0;
+}
+
+.orbit-overview__bar-row .orbit-overview__total {
+  margin: 0;
+}
+
+.orbit-overview__bar-row .orbit-overview__bar {
+  flex: 0 1 240px;
+}
+
+.orbit-board {
+  display: flex;
+  flex: 1;
+  gap: var(--orbit-space-3);
+  min-height: 0;
+  padding: var(--orbit-space-4);
+  overflow-x: auto;
+}
+
+.orbit-board__column {
+  display: flex;
+  flex: 1 0 264px;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: var(--orbit-radius-2xl);
+  background: var(--orbit-glass-film-faint);
+  box-shadow: var(--orbit-glass-edge);
+}
+
+.orbit-board__title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--orbit-space-2);
+  height: 44px;
+  padding: 0 var(--orbit-space-4);
+  font-size: var(--orbit-text-sm);
+  font-weight: 500;
+}
+
+.orbit-board__cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--orbit-space-2);
+  min-height: 0;
+  padding: var(--orbit-space-1) var(--orbit-space-2) var(--orbit-space-2);
+  overflow-y: auto;
+}
+
+.orbit-board .orbit-comment--row {
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--orbit-space-3);
+  border-radius: var(--orbit-radius-xl);
+  background: var(--orbit-glass-film);
+  box-shadow: var(--orbit-glass-edge);
+}
+
+.orbit-board .orbit-comment--short:hover {
+  background: var(--orbit-glass-film-strong);
+}
+
+/* The column says it. */
+.orbit-board .orbit-comment--row > .orbit-row__icon {
   display: none;
 }
 
-.orbit-overview__summary:hover {
-  background: var(--orbit-glass-film);
-  color: var(--orbit-text-primary);
+.orbit-board .orbit-comment__text {
+  -webkit-line-clamp: 4;
 }
 
-.orbit-overview__summary svg {
-  transition: transform var(--orbit-duration-fast) var(--orbit-ease);
+/* The page in a window beside the thread (page-preview.tsx), on the dots of a component's playground. */
+.orbit-preview {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 var(--orbit-space-4) var(--orbit-space-4);
 }
 
-.orbit-overview__fold[open] > .orbit-overview__summary svg {
-  transform: rotate(90deg);
+.orbit-preview__head {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--orbit-space-2);
+  height: 56px;
+}
+
+.orbit-preview__page {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--orbit-text-tertiary);
+  font-size: var(--orbit-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.orbit-preview__window {
+  flex: 1;
+  min-height: 0;
+  border-radius: var(--orbit-radius-2xl);
+  background: radial-gradient(var(--orbit-bg-quaternary) 1px, transparent 1px) center / 16px 16px var(--orbit-bg-secondary);
+  box-shadow: var(--orbit-glass-edge);
+}
+
+.orbit-preview__note:not(:empty) {
+  padding-top: var(--orbit-space-3);
+  color: var(--orbit-text-tertiary);
+  font-size: var(--orbit-text-sm);
+}
+
+@keyframes orbit-ring-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The frame, laid over that window: over the overview, which it is behind otherwise. */
+.orbit-frame[data-orbit-preview] {
+  z-index: calc(var(--orbit-z-base) + var(--orbit-z-toolbar) + 1);
+  transform-origin: 0 0;
+  border-radius: 0;
+  transition:
+    transform 320ms var(--orbit-ease),
+    clip-path 320ms var(--orbit-ease);
+}
+
+.orbit-preview__light {
+  position: fixed;
+  z-index: calc(var(--orbit-z-base) + var(--orbit-z-toolbar) + 1);
+  overflow: hidden;
+  border-radius: 12px;
+  pointer-events: none;
+  transition: all 320ms var(--orbit-ease);
+}
+
+.orbit-preview__ring {
+  position: absolute;
+  border-radius: var(--orbit-radius-xs);
+  outline: 1px solid var(--orbit-spotlight-ring);
+  box-shadow: 0 0 0 200vmax var(--orbit-scrim);
+  transition: all 320ms var(--orbit-ease);
+  animation: orbit-ring-in 320ms var(--orbit-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-frame[data-orbit-preview] {
+    transition: none;
+  }
+}
+
+/* No room for three: the page goes over the thread. */
+@media (max-width: 1099px) {
+  .orbit-split:not(.orbit-split--bare) {
+    grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(280px, 340px) minmax(0, 1fr);
+  }
+
+  .orbit-split:not(.orbit-split--bare) .orbit-split__list {
+    grid-row: 1 / 3;
+  }
+
+  .orbit-split:not(.orbit-split--bare) .orbit-split__thread {
+    grid-row: 2;
+    border-top: 1px solid var(--orbit-glass-hairline);
+    border-right: 0;
+  }
+
+  .orbit-split .orbit-preview {
+    grid-area: 1 / 2;
+  }
+}
+
+/* Nor for two: the list, or the thread in its place. */
+@media (max-width: 767px), (max-height: 480px) {
+  .orbit-split.orbit-split {
+    display: flex;
+  }
+
+  .orbit-split__list,
+  .orbit-split__thread {
+    flex: 1;
+    border: 0;
+  }
+
+  .orbit-split .orbit-preview,
+  .orbit-split:not(.orbit-split--open) .orbit-split__thread,
+  .orbit-split--open .orbit-split__list {
+    display: none;
+  }
+
+  .orbit-split__thread > .orbit-panel__header {
+    display: flex;
+  }
+
+  .orbit-overview > .orbit-panel__header {
+    gap: var(--orbit-space-1);
+    height: auto;
+    min-height: 48px;
+    padding: var(--orbit-space-2);
+    flex-wrap: wrap;
+  }
+}
+
+/* A phone's one line is for the views and the way out. */
+@media (max-width: 480px) {
+  .orbit-overview__link {
+    display: none;
+  }
+
+  .orbit-overview .orbit-pills .orbit-tab {
+    padding: 0 var(--orbit-space-2);
+    font-size: var(--orbit-text-xs);
+  }
 }
 
 /* What changed: a card for each version, and the version as the pane's next page. */

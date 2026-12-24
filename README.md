@@ -401,8 +401,9 @@ Orbit has no production or staging of its own: the project decides by what it pa
 
 #### The overview
 
-**Vergroten** in either panel opens it over the whole frame: everything on every page, grouped by page, with how much of
-the feedback is done. Send someone straight there with `?orbit.overview=feedback` (or `annotations`), or with
+**Vergroten** in the head of either panel opens everything on every page, like a mailbox: the list on the left, the open
+thread beside it, and the page it is about in a window with the element lit. Feedback can also be a board with a column
+for each status. Send someone straight there with `?orbit.overview=feedback` (or `annotations`), or with
 *Link kopiëren* in the overview. On a first visit the tour comes first.
 
 ### 2. Annotations data in your project

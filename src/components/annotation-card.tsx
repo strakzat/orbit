@@ -17,6 +17,8 @@ interface AnnotationCardProps {
   hidePage?: boolean;
   /** Its thread has something the viewer hasn't read. */
   unseen?: boolean;
+  /** How much feedback it has, in words. */
+  feedback?: string;
   onSelect: (e: React.MouseEvent<HTMLElement>) => void;
   onHoverStart?: (id: string) => void;
   onHoverEnd?: () => void;
@@ -29,6 +31,7 @@ export function AnnotationCard({
   isHovered,
   hidePage,
   unseen,
+  feedback,
   onSelect,
   onHoverStart,
   onHoverEnd,
@@ -88,6 +91,7 @@ export function AnnotationCard({
         )
       ),
       React.createElement("p", { className: "orbit-card__body" }, annotation.body),
+      feedback && React.createElement("div", { className: "orbit-card__foot" }, feedback),
       unseen &&
         React.createElement(
           "div",

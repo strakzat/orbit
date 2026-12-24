@@ -46,8 +46,19 @@ export interface AnnotationLabels {
   overviewDone: string;
   /** Under an annotation: `{count}` feedback, `{open}` of it open. */
   overviewFeedback: string;
-  /** The same for feedback on a page that is on none of its annotations. */
-  overviewOther: string;
+  /** The overview's two layouts of feedback. */
+  overviewList: string;
+  overviewBoard: string;
+  overviewLayout: string;
+  /** Beside the list, with no thread open. */
+  overviewPick: string;
+  /** A column of the board without feedback. */
+  overviewNone: string;
+  preview: string;
+  previewElement: string;
+  previewPage: string;
+  previewOpen: string;
+  previewMissing: string;
   /** The rail's button for what changed, and the pane's name. */
   changes: string;
   /** One change of a version without sections: "1 change". */
