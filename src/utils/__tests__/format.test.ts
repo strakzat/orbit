@@ -23,8 +23,8 @@ describe("avatarColor", () => {
   });
 
   it("keeps the initials readable, also over the glow", () => {
-    // Under the initials the glow is at most 0.35 of its strength (the 78% stop in rules.ts).
-    const glow = (parseInt(/--orbit-avatar-glow: (\d+)%/.exec(TOKENS_CSS)![1], 10) / 100) * 0.35;
+    // Under the initials the glow is at most 0.6 of its strength (AVATARS in rules.ts).
+    const glow = (parseInt(/--orbit-avatar-glow: (\d+)%/.exec(TOKENS_CSS)![1], 10) / 100) * 0.6;
     const mix = (bg: string, fg: string) =>
       "#" + [1, 3, 5].map((i) => Math.round(parseInt(bg.slice(i, i + 2), 16) * (1 - glow) + parseInt(fg.slice(i, i + 2), 16) * glow).toString(16).padStart(2, "0")).join("");
     for (const color of ["grey", ...AVATAR_COLORS]) {

@@ -154,22 +154,34 @@ const STATUS_TONE: Record<string, string> = {
   resolved: "success",
 };
 
-// One glass for a viewer wherever they show: beside a comment, on the rail, in the profile. The
-// glow is an ellipse, strongest at the top and the foot: at the sides it stays thin, as wide
-// initials ("MW") reach the rim there.
+// One glass for a viewer wherever they show: beside a comment, on the rail, in the profile. Lit
+// from the top left, in layers: a wide soft light there, a fainter one where it leaves at the
+// bottom right, the tint, and the rim in the transparent border.
 const AVATARS = `
 .orbit-avatar,
 .orbit-rail__monogram,
 .orbit-profile__avatar {
-  background-color: var(--orbit-avatar-bg, var(--orbit-avatar-grey-bg));
-  background-image: radial-gradient(
-    68% 50% at 50% 50%,
-    transparent 52%,
-    color-mix(in srgb, var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg)) calc(var(--orbit-avatar-glow) * 0.35), transparent) 78%,
-    color-mix(in srgb, var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg)) var(--orbit-avatar-glow), transparent)
-  );
-  box-shadow: var(--orbit-avatar-edge);
-  color: var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg));
+  --orbit-avatar-tint: var(--orbit-avatar-bg, var(--orbit-avatar-grey-bg));
+  --orbit-avatar-light: var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg));
+  border: 1px solid transparent;
+  background-color: var(--orbit-avatar-tint);
+  background-image:
+    radial-gradient(
+      120% 120% at 12% 6%,
+      color-mix(in srgb, var(--orbit-avatar-light) var(--orbit-avatar-glow), transparent),
+      color-mix(in srgb, var(--orbit-avatar-light) calc(var(--orbit-avatar-glow) * 0.35), transparent) 34%,
+      transparent 62%
+    ),
+    radial-gradient(
+      90% 90% at 92% 96%,
+      color-mix(in srgb, var(--orbit-avatar-light) calc(var(--orbit-avatar-glow) * 0.55), transparent),
+      transparent 48%
+    ),
+    linear-gradient(var(--orbit-avatar-tint), var(--orbit-avatar-tint)),
+    var(--orbit-avatar-rim);
+  background-origin: padding-box, padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, padding-box, border-box;
+  color: var(--orbit-avatar-light);
 }
 
 ${AVATAR_COLORS.map(

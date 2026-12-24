@@ -395,9 +395,9 @@ const SCALES = `
 // ── Avatars ──────────────────────────────────────────────────────────────────
 
 // The avatars, in both themes like the pins: dark glass in a colour per name (`avatarColor()`),
-// grey without one. The rim glows in the colour of the initials, as light caught in a lens, over
-// Radial's lit top edge and hairline. Under the initials it is at most about a third of its
-// strength, so they keep 4.5:1; a stronger glow has to be measured again.
+// grey without one, lit from the top left in the colour of the initials. The rim is brightest where
+// the light falls, with a second glint opposite. Under the initials the glow is at most about 0.6 of
+// its strength, so they keep 4.5:1; a stronger one has to be measured again.
 const AVATARS = `
   --orbit-avatar-grey-bg: #202939;
   --orbit-avatar-grey-fg: #E3E8EF;
@@ -417,8 +417,17 @@ const AVATARS = `
   --orbit-avatar-violet-fg: #E2D6FF;
   --orbit-avatar-pink-bg: #7A1F5C;
   --orbit-avatar-pink-fg: #FFD3EE;
-  --orbit-avatar-glow: 42%;
-  --orbit-avatar-edge: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  --orbit-avatar-glow: 26%;
+  --orbit-avatar-rim: conic-gradient(
+    from 315deg,
+    rgba(255, 255, 255, 0.42),
+    rgba(255, 255, 255, 0.07) 22%,
+    rgba(255, 255, 255, 0.07) 34%,
+    rgba(255, 255, 255, 0.2) 50%,
+    rgba(255, 255, 255, 0.07) 66%,
+    rgba(255, 255, 255, 0.07) 78%,
+    rgba(255, 255, 255, 0.42)
+  );
 `;
 
 // ── Pins ─────────────────────────────────────────────────────────────────────

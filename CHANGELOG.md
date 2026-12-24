@@ -3,7 +3,7 @@
 ## 4.15.3
 
 - **Avatars have a colour.** Each name gets one of eight, the same one everywhere and in every browser, so
-  a long thread shows who is who. They are dark glass with a glow along the rim, in light and dark. In threads, the panel, the profile and on the rail. Without a name it
+  a long thread shows who is who. They are dark glass lit from the top left, in light and dark. In threads, the panel, the profile and on the rail. Without a name it
   stays grey, and so do the pins, where colour is the kind of annotation. Override them with
   `--orbit-avatar-*`.
 
