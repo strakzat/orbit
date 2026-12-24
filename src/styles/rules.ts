@@ -137,72 +137,46 @@ const BASE = `
 // ── Type and status token bridges ────────────────────────────────────────────
 
 // A `data-orbit-type` / `data-orbit-status` attribute maps the palette for that
-// variant onto three local variables, so the rules below stay variant-agnostic.
+// variant onto local variables, so the rules below stay variant-agnostic. The hue is its pin's.
 const TYPE_BRIDGE = ANNOTATION_TYPES.map(
   (type) => `[data-orbit-type="${type}"] {
   --orbit-variant-bg: var(--orbit-type-${type}-bg);
   --orbit-variant-border: var(--orbit-type-${type}-border);
   --orbit-variant-fg: var(--orbit-type-${type}-fg);
+  --orbit-variant-hue: var(--orbit-pin-${type});
 }`
 ).join("\n");
 
-// One glass for a viewer wherever they show (beside a comment, on the rail, in the profile) and for
-// every tag: a type, as a word or as its icon alone, a status, a filter that is on. Lit from the
-// top left, in layers: a wide soft light there, a fainter one where it leaves at the bottom right,
-// the tint, and the rim in the transparent border. Under the initials the two lights add up to at
-// most 0.6 of the glow, under a tag's words to all of it, which format.test.ts counts on: measure the
-// contrast again after changing a position, size or stop here.
+// One glass for a viewer wherever they show: beside a comment, on the rail, in the profile. Lit
+// from the top left, in layers: a wide soft light there, a fainter one where it leaves at the
+// bottom right, the tint, and the rim in the transparent border. Under the initials the two lights
+// add up to at most 0.6 of the glow, which format.test.ts counts on: measure the contrast again after
+// changing a position, size or stop here.
 const AVATARS = `
 .orbit-avatar,
 .orbit-rail__monogram,
 .orbit-profile__avatar {
-  --orbit-lit-tint: var(--orbit-avatar-bg, var(--orbit-avatar-grey-bg));
-  --orbit-lit-light: var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg));
-  --orbit-lit-glow: var(--orbit-avatar-glow);
-}
-
-.orbit-type-badge,
-.orbit-type-mark,
-.orbit-status,
-.orbit-filter--active {
-  --orbit-lit-tint: var(--orbit-variant-bg);
-  /* Under the rim: a tag's edge has its colour, as the component's chip does. */
-  --orbit-lit-edge: var(--orbit-variant-border);
-  --orbit-lit-light: var(--orbit-variant-fg);
-  --orbit-lit-glow: var(--orbit-tag-glow);
-}
-
-/* An icon alone, like an avatar's initials, is clear of the brightest of the light. */
-.orbit-type-mark {
-  --orbit-lit-glow: var(--orbit-avatar-glow);
-}
-
-.orbit-avatar,
-.orbit-rail__monogram,
-.orbit-profile__avatar,
-.orbit-type-badge,
-.orbit-type-mark,
-.orbit-status,
-.orbit-filter--active {
+  --orbit-avatar-tint: var(--orbit-avatar-bg, var(--orbit-avatar-grey-bg));
+  --orbit-avatar-light: var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg));
   border: 1px solid transparent;
-  background-color: var(--orbit-lit-edge, var(--orbit-lit-tint));
+  background-color: var(--orbit-avatar-tint);
   background-image:
     radial-gradient(
       120% 120% at 12% 6%,
-      color-mix(in srgb, var(--orbit-lit-light) var(--orbit-lit-glow), transparent),
-      color-mix(in srgb, var(--orbit-lit-light) calc(var(--orbit-lit-glow) * 0.35), transparent) 34%,
+      color-mix(in srgb, var(--orbit-avatar-light) var(--orbit-avatar-glow), transparent),
+      color-mix(in srgb, var(--orbit-avatar-light) calc(var(--orbit-avatar-glow) * 0.35), transparent) 34%,
       transparent 62%
     ),
     radial-gradient(
       90% 90% at 92% 96%,
-      color-mix(in srgb, var(--orbit-lit-light) calc(var(--orbit-lit-glow) * 0.55), transparent),
+      color-mix(in srgb, var(--orbit-avatar-light) calc(var(--orbit-avatar-glow) * 0.55), transparent),
       transparent 48%
     ),
-    linear-gradient(var(--orbit-lit-tint), var(--orbit-lit-tint)),
+    linear-gradient(var(--orbit-avatar-tint), var(--orbit-avatar-tint)),
     var(--orbit-avatar-rim);
   background-origin: padding-box, padding-box, padding-box, border-box;
   background-clip: padding-box, padding-box, padding-box, border-box;
-  color: var(--orbit-lit-light);
+  color: var(--orbit-avatar-light);
 }
 
 ${AVATAR_COLORS.map(
@@ -213,12 +187,22 @@ ${AVATAR_COLORS.map(
 ).join("\n\n")}
 `;
 
+// The hue is for an icon on its own, on the pane; the pair is a tag's.
+const STATUS_HUE: Record<string, string> = {
+  open: "documentation",
+  pending: "question",
+  review: "suggestion",
+  resolved: "pro",
+  declined: "con",
+};
+
 const STATUS_BRIDGE = Object.values(STATUS_SLUGS)
   .map(
     (slug) => `[data-orbit-status="${slug}"] {
   --orbit-variant-bg: var(--orbit-status-${slug}-bg);
-  --orbit-variant-border: color-mix(in srgb, var(--orbit-status-${slug}-fg) 24%, var(--orbit-status-${slug}-bg));
+  --orbit-variant-border: color-mix(in srgb, var(--orbit-status-${slug}-fg) 22%, var(--orbit-status-${slug}-bg));
   --orbit-variant-fg: var(--orbit-status-${slug}-fg);
+  --orbit-variant-hue: var(--orbit-pin-${STATUS_HUE[slug]});
 }`
   )
   .join("\n");
@@ -1591,7 +1575,18 @@ const POPOVER = `
 // ── Badges and pills ─────────────────────────────────────────────────────────
 
 const BADGES = `
-/* The tags: a pill of the lit glass above, the shape of the component's chip. */
+/* The tags, as the component's chip: dark glass in one hue, a thin edge, light words. A filter
+   that is on is one too. */
+.orbit-type-badge,
+.orbit-status,
+.orbit-filter.orbit-filter--active {
+  background-color: color-mix(in srgb, var(--orbit-variant-bg) 88%, transparent);
+  box-shadow:
+    var(--orbit-tag-lit),
+    inset 0 0 0 1px var(--orbit-variant-border);
+  color: var(--orbit-variant-fg);
+}
+
 .orbit-type-badge,
 .orbit-status {
   display: inline-flex;
@@ -1605,9 +1600,14 @@ const BADGES = `
   white-space: nowrap;
 }
 
-.orbit-type-badge {
+/* An icon and a word: the colour never carries the meaning alone. */
+.orbit-type-badge,
+.orbit-status {
   gap: var(--orbit-space-1);
   padding: 0 var(--orbit-space-2) 0 var(--orbit-space-1-5);
+}
+
+.orbit-type-badge {
   text-transform: capitalize;
 }
 
@@ -1615,18 +1615,25 @@ const BADGES = `
   opacity: 0.8;
 }
 
-/* A status is a dot plus a word — the colour never carries the meaning alone. */
-.orbit-status {
-  gap: var(--orbit-space-1-5);
-  padding: 0 var(--orbit-space-2);
+/* What is cut out of a filled icon, the check or the cross, in what is behind it: a pane, or in a tag
+   its dark glass. */
+.orbit-icon__cut {
+  stroke: var(--orbit-bg-primary);
 }
 
-.orbit-status::before {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: var(--orbit-radius-full);
-  background: currentColor;
+.orbit-status .orbit-icon__cut,
+.orbit-filter--active .orbit-icon__cut {
+  stroke: var(--orbit-variant-bg);
+}
+
+/* In front of a row of the panel's lists: the type or the status as an icon alone, on the first
+   line of the title. */
+.orbit-row__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 20px;
+  color: color-mix(in srgb, var(--orbit-text-primary) var(--orbit-hue-shade), var(--orbit-variant-hue));
 }
 
 /* Small round monogram standing in for a user, in a thread and the composer. */
@@ -2055,16 +2062,8 @@ const PANEL = `
     color var(--orbit-duration-fast) var(--orbit-ease);
 }
 
-.orbit-filter:hover {
+.orbit-filter:not(.orbit-filter--active):hover {
   color: var(--orbit-text-primary);
-}
-
-/* On, it is the tag it filters by. */
-.orbit-filter--active,
-.orbit-filter--active:hover {
-  background-color: var(--orbit-lit-edge);
-  box-shadow: none;
-  color: var(--orbit-variant-fg);
 }
 
 .orbit-filter--active:hover {
@@ -2174,7 +2173,7 @@ const CARD = `
 /* An annotation in the panel's list, on the same grid as a comment there. */
 .orbit-card--row {
   display: grid;
-  grid-template-columns: 26px 1fr;
+  grid-template-columns: 16px 1fr;
   gap: var(--orbit-space-2-5);
   padding: var(--orbit-space-2);
   border-radius: var(--orbit-radius-lg);
@@ -2197,7 +2196,8 @@ const CARD = `
   font-size: var(--orbit-text-sm);
 }
 
-.orbit-card--row .orbit-meta {
+.orbit-card--row .orbit-meta,
+.orbit-comment--row .orbit-meta {
   flex-shrink: 1;
   min-width: 0;
   overflow: hidden;
@@ -2209,16 +2209,6 @@ const CARD = `
 
 .orbit-card--row .orbit-card__body {
   margin-bottom: 0;
-  -webkit-line-clamp: 1;
-}
-
-.orbit-type-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 26px;
-  height: 26px;
-  border-radius: var(--orbit-radius-full);
 }
 `;
 
@@ -2243,6 +2233,7 @@ const COMMENTS = `
 /* In the panel's list a comment is an entry, not the comment itself: a row without a frame of its
    own, which opens the thread. */
 .orbit-comment--row {
+  grid-template-columns: 16px 1fr;
   padding: var(--orbit-space-2);
   border-radius: var(--orbit-radius-lg);
   transition: background-color var(--orbit-duration-fast) var(--orbit-ease);
@@ -2254,18 +2245,18 @@ const COMMENTS = `
 }
 
 .orbit-comment--row .orbit-comment__head {
-  align-items: center;
+  flex-wrap: wrap;
+  align-items: baseline;
+  row-gap: 0;
+  min-height: 0;
   margin-bottom: 0;
-}
-
-/* No taller than the title's line: the tag must not cost the list a row. */
-.orbit-comment--row .orbit-status {
-  height: 18px;
 }
 
 /* What it is on, as the row's title: the component, then the element. */
 .orbit-comment__on {
   display: flex;
+  /* Without room for both, who and when go under it, as on an annotation. */
+  flex: 1 1 140px;
   align-items: center;
   gap: var(--orbit-space-1-5);
   min-width: 0;
@@ -2277,8 +2268,7 @@ const COMMENTS = `
 .orbit-comment__foot {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--orbit-space-3);
+  gap: var(--orbit-space-2);
   color: var(--orbit-text-quaternary);
   font-size: var(--orbit-text-xs);
 }
@@ -2379,11 +2369,12 @@ const COMMENTS = `
   min-width: 0;
 }
 
+/* As tall as the avatar and centred on it; the text starts under both. */
 .orbit-comment__head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--orbit-space-2);
-  margin-bottom: var(--orbit-space-1);
+  min-height: 26px;
 }
 
 .orbit-comment__author {
@@ -2761,7 +2752,6 @@ const COMMENTS = `
   flex: none;
   align-items: center;
   gap: var(--orbit-space-1);
-  margin-left: auto;
   font-size: var(--orbit-text-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;

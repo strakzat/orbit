@@ -14,6 +14,7 @@ import { TYPE_ICONS } from "../constants";
 import { fill } from "../labels";
 import { AnnotationCard } from "./annotation-card";
 import { FeedbackRow, type RowReplies } from "./feedback-row";
+import { StatusIcon } from "./status-pill";
 import { ThreadPage, panelThreadOf, type PanelThread } from "./thread-page";
 import { Spotlight } from "./spotlight";
 import type { Comment, AnnotationType, PanelView } from "../types";
@@ -215,7 +216,7 @@ function PanelList({ view }: { view: PanelView }) {
       if (c.parentId && unseenReplyIds.has(c.id)) newsRef.current.add(c.parentId);
     }
   const passesStatus = (c: Comment) =>
-    statusFilter.size === 0 || statusFilter.has(c.status) || newsRef.current.has(c.id);
+    statusFilter.size === 0 || statusFilter.has(c.status in STATUS_SLUGS ? c.status : "Open") || newsRef.current.has(c.id);
 
   if (!mounted || !panelOpen) return null;
 
@@ -376,6 +377,7 @@ function PanelList({ view }: { view: PanelView }) {
                   return next;
                 }),
             },
+            React.createElement(StatusIcon, { status: s, size: 12 }),
             labels.status[s]
           );
         })

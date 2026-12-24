@@ -3,11 +3,12 @@ import { useAnnotationsSafe } from "../context/use-annotations-safe";
 import { fill } from "../labels";
 import { MessageSquareTextIcon } from "../icons";
 import { cx } from "../utils/cx";
-import { avatarColor, initials, relativeTime } from "../utils/format";
+import { STATUS_SLUGS } from "../styles/tokens";
+import { relativeTime } from "../utils/format";
 import { elementTitle, isComponentWide, placeTrail } from "../utils/route-matching";
 import { ComponentChip } from "./component-chip";
 import { FailureText } from "./failure-text";
-import { StatusPill } from "./status-pill";
+import { StatusIcon } from "./status-pill";
 import { CommentVariants } from "./variants-chip";
 import type { Comment } from "../types";
 
@@ -29,7 +30,7 @@ interface FeedbackRowProps {
   onHoverEnd: () => void;
 }
 
-/** Feedback as a row of the panel's list: what it is on, a line or two of it, and by whom. */
+/** Feedback as a row of the panel's list: its status, what it is on, by whom, and a line or two of it. */
 export function FeedbackRow({
   comment,
   replies,
@@ -85,8 +86,9 @@ export function FeedbackRow({
 
     React.createElement(
       "span",
-      { className: "orbit-avatar", "data-orbit-avatar": avatarColor(comment.auteur), "aria-hidden": true },
-      initials(comment.auteur)
+      { className: "orbit-row__icon", "data-orbit-status": STATUS_SLUGS[comment.status] ?? "open" },
+      React.createElement(StatusIcon, { status: comment.status, size: 16 }),
+      React.createElement("span", { className: "orbit-sr-only" }, labels.status[comment.status] ?? comment.status)
     ),
 
     React.createElement(
@@ -105,7 +107,7 @@ export function FeedbackRow({
           (element || !comment.component) &&
             React.createElement("span", { className: "orbit-place__text" }, element || page || labels.viewFeedback)
         ),
-        React.createElement(StatusPill, { status: comment.status })
+        React.createElement("span", { className: "orbit-meta" }, [comment.auteur, when].filter(Boolean).join(" · "))
       ),
       React.createElement("div", { className: "orbit-comment__text" }, comment.comment),
       // The toast is gone after a while; why it wasn't sent stays here, and sending again is in the thread.
@@ -116,30 +118,27 @@ export function FeedbackRow({
           React.createElement(FailureText, { failure: comment.deliveryFailure })
         ),
       whole && React.createElement(CommentVariants, { varianten: comment.varianten }),
-      React.createElement(
-        "div",
-        { className: "orbit-comment__foot" },
+      (count > 0 || unseen > 0 || page) &&
         React.createElement(
-          "span",
-          { className: "orbit-place__text", title: page ? comment.pagina : undefined },
-          [comment.auteur, when, page].filter(Boolean).join(" · ")
-        ),
-        // New ones in words: a dot alone doesn't say what is new.
-        unseen > 0
-          ? React.createElement("span", { className: "orbit-comment__replies orbit-comment__replies--unseen" }, news)
-          : count > 0 &&
-              React.createElement(
-                "span",
-                { className: "orbit-comment__replies" },
-                React.createElement(MessageSquareTextIcon, { size: 12 }),
-                React.createElement("span", { "aria-hidden": true }, count),
+          "div",
+          { className: "orbit-comment__foot" },
+          // New ones in words: a dot alone doesn't say what is new.
+          unseen > 0
+            ? React.createElement("span", { className: "orbit-comment__replies orbit-comment__replies--unseen" }, news)
+            : count > 0 &&
                 React.createElement(
                   "span",
-                  { className: "orbit-sr-only" },
-                  count === 1 ? labels.replyCountOne : fill(labels.replyCount, { count })
-                )
-              )
-      ),
+                  { className: "orbit-comment__replies" },
+                  React.createElement(MessageSquareTextIcon, { size: 12 }),
+                  React.createElement("span", { "aria-hidden": true }, count),
+                  React.createElement(
+                    "span",
+                    { className: "orbit-sr-only" },
+                    count === 1 ? labels.replyCountOne : fill(labels.replyCount, { count })
+                  )
+                ),
+          page && React.createElement("span", { className: "orbit-place__text", title: comment.pagina }, page)
+        ),
       whole && comment.antwoord && React.createElement(OldAnswer, { text: comment.antwoord })
     )
   );

@@ -22,14 +22,12 @@ describe("avatarColor", () => {
     expect(new Set(names.map(avatarColor)).size).toBe(AVATAR_COLORS.length);
   });
 
-  // Under the initials the glow is at most 0.6 of its strength, under a tag's words all of it, and
-  // a type's icon alone is lit as an avatar (AVATARS in rules.ts).
+  // Under the initials the glow is at most 0.6 of its strength (AVATARS in rules.ts); a tag has none.
   it.each([
-    ["initials", "avatar", 0.6, ["grey", ...AVATAR_COLORS].map((color) => `avatar-${color}`)],
-    ["a type's icon", "avatar", 0.6, ANNOTATION_TYPES.map((type) => `type-${type}`)],
-    ["a tag", "tag", 1, [...ANNOTATION_TYPES.map((type) => `type-${type}`), ...Object.values(STATUS_SLUGS).map((slug) => `status-${slug}`)]],
-  ])("keeps %s readable, also over the glow", (_, token, part, names) => {
-    const glow = (parseInt(new RegExp(`--orbit-${token}-glow: (\\d+)%`).exec(TOKENS_CSS)![1], 10) / 100) * part;
+    ["initials", true, ["grey", ...AVATAR_COLORS].map((color) => `avatar-${color}`)],
+    ["tags", false, [...ANNOTATION_TYPES.map((type) => `type-${type}`), ...Object.values(STATUS_SLUGS).map((slug) => `status-${slug}`)]],
+  ])("keeps %s readable", (_, lit, names) => {
+    const glow = lit ? (parseInt(/--orbit-avatar-glow: (\d+)%/.exec(TOKENS_CSS)![1], 10) / 100) * 0.6 : 0;
     const mix = (bg: string, fg: string) =>
       "#" + [1, 3, 5].map((i) => Math.round(parseInt(bg.slice(i, i + 2), 16) * (1 - glow) + parseInt(fg.slice(i, i + 2), 16) * glow).toString(16).padStart(2, "0")).join("");
     for (const color of names) {

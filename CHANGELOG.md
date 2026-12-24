@@ -4,13 +4,15 @@
 
 - **Annotations and feedback each have a button and a panel of their own.** Its header is only This page and
   All pages, and each keeps its own search and filters. On a phone the rail's words give way to its icons.
-- **The panels show about twice as much.** Annotations and feedback are rows instead of cards. In the default
-  size 6 or 7 fit, where 3 did. Only the types your annotations have get a filter.
-- **Feedback is listed by what it is on:** the element is the title, with who and when under the text.
+- **The panels show more.** Annotations and feedback are rows instead of cards. In the default
+  size 4 to 6 fit, where 3 did. Only the types your annotations have get a filter.
+- **Feedback is listed by what it is on:** the element is the title.
 - **New replies are in words:** "2 new replies" on the row. A dot on the Feedback button says there are some on any page,
   and one on All pages that they are not on this one.
-- **Tags look like glass,** lit like the avatars: the type of an annotation, also as its icon alone, a
-  status, and a filter that is on. The `--orbit-type-*` tokens have new values, the same in light and dark, and
+- **A status has an icon:** a dotted circle is open, a clock in progress, a circle with a dot in review, a filled
+  one with a check resolved, with a cross declined. In front of each row, on the filters and in a thread.
+- **Tags look like the component's:** an annotation's type, a status and a filter that is on are dark glass with a thin
+  edge. The `--orbit-type-*` tokens have new values, the same in light and dark, and
   statuses have their own (`--orbit-status-{open,pending,review,resolved,declined}-{bg,fg}`). If you restyled
   statuses with the `warning`, `success`, `error` or `feedback` tokens for background, border and text, use those.
 - The variants a comment was written in and its old answer are no longer in the list, only in its thread. The answer has no

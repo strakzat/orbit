@@ -66,8 +66,8 @@ export function AnnotationCard({
 
     React.createElement(
       "span",
-      { className: "orbit-type-mark", "data-orbit-type": type },
-      React.createElement(Icon, { size: 14 }),
+      { className: "orbit-row__icon", "data-orbit-type": type },
+      React.createElement(Icon, { size: 16 }),
       React.createElement("span", { id: `${titleId}-type`, className: "orbit-sr-only" }, type)
     ),
 

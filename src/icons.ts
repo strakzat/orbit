@@ -215,3 +215,28 @@ export const ComponentIcon = createIcon([
   ["path", { d: "M12 15.5 15 18.5 12 21.5 9 18.5Z" }],
   ["path", { d: "M5.5 9 8.5 12 5.5 15 2.5 12Z" }],
 ]);
+
+// A comment's status by its outline, not only its colour: dotted until someone picks it up, a clock
+// while they do, filled once it is done.
+const CUT = { className: "orbit-icon__cut" };
+
+export const StatusOpenIcon = createIcon([
+  // Ten dots of 0.6 with round caps: together the whole circumference.
+  ["circle", { cx: 12, cy: 12, r: 9, strokeDasharray: "0.6 5.055" }],
+]);
+export const StatusPendingIcon = createIcon([
+  ["circle", { cx: 12, cy: 12, r: 9 }],
+  ["path", { d: "M12 7v5l3.5 2" }],
+]);
+export const StatusReviewIcon = createIcon([
+  ["circle", { cx: 12, cy: 12, r: 9 }],
+  ["circle", { cx: 12, cy: 12, r: 3, fill: "currentColor" }],
+]);
+export const StatusResolvedIcon = createIcon([
+  ["circle", { cx: 12, cy: 12, r: 9, fill: "currentColor" }],
+  ["path", { d: "m8 12.3 2.8 2.8L16 9.5", ...CUT }],
+]);
+export const StatusDeclinedIcon = createIcon([
+  ["circle", { cx: 12, cy: 12, r: 9, fill: "currentColor" }],
+  ["path", { d: "m9 9 6 6M15 9l-6 6", ...CUT }],
+]);
