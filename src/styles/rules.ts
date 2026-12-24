@@ -156,7 +156,9 @@ const STATUS_TONE: Record<string, string> = {
 
 // One glass for a viewer wherever they show: beside a comment, on the rail, in the profile. Lit
 // from the top left, in layers: a wide soft light there, a fainter one where it leaves at the
-// bottom right, the tint, and the rim in the transparent border.
+// bottom right, the tint, and the rim in the transparent border. Under the initials the two lights
+// add up to at most 0.6 of the glow, which format.test.ts counts on: measure the contrast again after
+// changing a position, size or stop here.
 const AVATARS = `
 .orbit-avatar,
 .orbit-rail__monogram,
