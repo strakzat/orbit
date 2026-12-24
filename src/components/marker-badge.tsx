@@ -2,11 +2,12 @@ import React from "react";
 import { cx } from "../utils/cx";
 import { TYPE_ICONS } from "../constants";
 import { MessageSquareTextIcon } from "../icons";
+import { avatarColor } from "../utils/format";
 import { CIRCLE_PATH, PIN_PATHS, type PinTail } from "./marker-geometry";
 import type { AnnotationType } from "../types";
 
 interface MarkerBadgeProps {
-  /** An annotation marker takes the colour of its type; a feedback marker is blue. */
+  /** An annotation marker takes the colour of its type; a feedback marker that of who wrote it. */
   variant: "annotation" | "feedback";
   type?: AnnotationType;
   /** Feedback only: every comment on this element is resolved. */
@@ -15,6 +16,8 @@ interface MarkerBadgeProps {
   count?: number;
   /** Initials, shown instead of the icon and the count: who started a feedback thread. */
   monogram?: string;
+  /** Feedback only: whose avatar colour it takes. Nobody in particular is grey. */
+  author?: string;
   /** The accessible name. Required — a coloured circle says nothing on its own. */
   label: string;
   placement: "fixed" | "absolute";
@@ -50,6 +53,7 @@ export function MarkerBadge({
   resolved,
   count,
   monogram,
+  author,
   label,
   placement,
   style,
@@ -65,6 +69,8 @@ export function MarkerBadge({
 }: MarkerBadgeProps) {
   const interactive = !!onClick;
   const Icon = variant === "feedback" ? MessageSquareTextIcon : TYPE_ICONS[type];
+
+  const avatar = variant === "feedback" && author ? avatarColor(author) : undefined;
 
   const className = cx(
     "orbit-root",
@@ -118,6 +124,7 @@ export function MarkerBadge({
       {
         className,
         style,
+        "data-orbit-avatar": avatar,
         "data-orbit-type": variant === "annotation" ? type : undefined,
         "data-orbit-pin": pinId,
         "data-orbit-tail": tail,
@@ -135,6 +142,7 @@ export function MarkerBadge({
       type: "button",
       className,
       style,
+      "data-orbit-avatar": avatar,
       "data-orbit-type": variant === "annotation" ? type : undefined,
       "data-orbit-pin": pinId,
       "data-orbit-tail": tail,

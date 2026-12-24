@@ -83,6 +83,7 @@ export function usePinMorph(ref: React.RefObject<HTMLElement>, pinId: string | u
       const box = el.getBoundingClientRect();
       const parent = el.parentNode;
       const ghost = el.cloneNode(true) as HTMLElement;
+      const scrolled = el.querySelector(".orbit-thread__scroll")?.scrollTop ?? 0;
       queueMicrotask(() => {
         if (el.isConnected || !parent?.isConnected) return;
         ghost.removeAttribute("id");
@@ -91,6 +92,8 @@ export function usePinMorph(ref: React.RefObject<HTMLElement>, pinId: string | u
         ghost.setAttribute("inert", "");
         ghost.classList.add("orbit-popover--leaving");
         parent.appendChild(ghost);
+        // A copy starts at the top; the thread leaves as the viewer had it.
+        ghost.querySelector(".orbit-thread__scroll")?.scrollTo(0, scrolled);
 
         const target = pinOf(pinId);
         const animation =

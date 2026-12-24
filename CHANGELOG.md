@@ -19,6 +19,10 @@
   box of its own there.
 - For your own labels: the panels are named by `viewAnnotations` and `viewFeedback`. `panelTitle` is only
   the title of the tour's step about them.
+- **The reply field stays at the bottom of a thread,** in the panel and in the popover on a pin, however long the
+  thread is. What you send scrolls into view. The popover has a bar at the top for its close button.
+- **A feedback pin has the colour of its author's avatar,** the author of the first comment. Without a name it is grey,
+  now with the feedback icon instead of a number.
 - The panel can no longer be scrolled sideways.
 
 ## 4.17.0

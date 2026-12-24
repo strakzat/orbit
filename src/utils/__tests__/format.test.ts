@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LABELS } from "../../labels";
 import { relativeLuminance } from "../../styles/brand";
+import { RULES_CSS } from "../../styles/rules";
 import { ANNOTATION_TYPES, STATUS_SLUGS, TOKENS_CSS } from "../../styles/tokens";
 import { AVATAR_COLORS, avatarColor, relativeTime } from "../format";
 
@@ -41,6 +42,20 @@ describe("avatarColor", () => {
         expect((light + 0.05) / (dark + 0.05), `${color} ${value} ${fg[i]}`).toBeGreaterThanOrEqual(4.5);
       });
     }
+  });
+});
+
+describe("a feedback pin", () => {
+  // The fill of `.orbit-marker--feedback[data-orbit-avatar]`, over a white page: its worst case.
+  it.each(AVATAR_COLORS)("keeps its initials readable in %s", (color) => {
+    const [, lit, alpha] = /avatar-fg\) (\d+)%, var\(--orbit-avatar-bg\)\) (\d+)%/.exec(RULES_CSS)!.map(Number);
+    const token = (part: string) => new RegExp(`--orbit-avatar-${color}-${part}: #(\\w+)`).exec(TOKENS_CSS)![1];
+    const channels = (hex: string) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const [bg, fg] = [channels(token("bg")), channels(token("fg"))];
+    const fill = bg.map((c, i) => ((c * (100 - lit) + fg[i] * lit) / 100) * (alpha / 100) + 255 * (1 - alpha / 100));
+    const hex = "#" + fill.map((c) => Math.round(c).toString(16).padStart(2, "0")).join("");
+    const contrast = (relativeLuminance(`#${token("fg")}`)! + 0.05) / (relativeLuminance(hex)! + 0.05);
+    expect(contrast, hex).toBeGreaterThanOrEqual(4.5);
   });
 });
 

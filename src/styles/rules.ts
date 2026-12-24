@@ -1376,6 +1376,18 @@ ${ANNOTATION_TYPES.map(
   --orbit-marker-hue: var(--orbit-pin-feedback);
 }
 
+/* The avatar of who started the thread, as a pin. The initials' colour lights it a little, evenly,
+   where the avatar is lit from one side: an SVG fill takes no CSS gradient. */
+.orbit-marker--feedback[data-orbit-avatar] {
+  --orbit-marker-hue: var(--orbit-avatar-fg);
+  --orbit-marker-fill: color-mix(
+    in srgb,
+    color-mix(in srgb, var(--orbit-avatar-fg) 10%, var(--orbit-avatar-bg)) 94%,
+    transparent
+  );
+  color: var(--orbit-avatar-fg);
+}
+
 /* Everything on it is resolved: the same pin, half there. Whole again under the mouse or the
    keyboard, to be read. The profile can hide these (showResolvedPins). */
 .orbit-marker--resolved {
@@ -1457,6 +1469,8 @@ ${ANNOTATION_TYPES.map(
 
 const POPOVER = `
 .orbit-popover {
+  display: flex;
+  flex-direction: column;
   position: relative;
   z-index: calc(var(--orbit-z-base) + var(--orbit-z-popover));
   min-width: 300px;
@@ -1464,8 +1478,53 @@ const POPOVER = `
   /* The inline maxHeight from popover-position.ts is the real cap; this only
      stops a popover from running past the viewport when there is no anchor. */
   max-height: calc(100vh - var(--orbit-space-8));
-  overflow-y: auto;
+  overflow: hidden;
   border-radius: var(--orbit-radius-2xl);
+}
+
+/* What was said scrolls; the composer under it stays where it is, however much that is. */
+.orbit-thread__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/* Above what scrolls, so nothing passes under the close button at its end. */
+.orbit-popover__bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 48px;
+  padding: var(--orbit-space-2) 48px var(--orbit-space-2) var(--orbit-space-4);
+  border-bottom: 1px solid var(--orbit-border-secondary);
+}
+
+.orbit-popover__bar + .orbit-thread__scroll .orbit-popover__about > .orbit-comment {
+  margin-top: 0;
+}
+
+/* Inside: the popover would clip a ring around it. */
+.orbit-root .orbit-thread__scroll:focus-visible {
+  outline-offset: -2px;
+}
+
+.orbit-thread .orbit-comment {
+  scroll-margin: var(--orbit-space-4);
+}
+
+/* Too little room between the pin and the edge for a composer that stays. */
+.orbit-popover--low {
+  display: block;
+  overflow-y: auto;
+}
+
+.orbit-popover--low .orbit-thread__scroll {
+  overflow: visible;
+}
+
+.orbit-popover__compose {
+  flex: none;
+  border-top: 1px solid var(--orbit-border-secondary);
 }
 
 .orbit-popover--inspector {
@@ -1476,16 +1535,13 @@ const POPOVER = `
 
 /* Pinned to the popover's top-right corner. The compound selector outweighs the
    .orbit-icon-button base (which sets position: relative and is declared later), so
-   the absolute positioning wins. A solid background keeps it legible over content. */
+   the absolute positioning wins. */
 .orbit-popover .orbit-popover__close {
   position: absolute;
-  /* Level with the first content row (the type badge / label at the section's
-     16px top padding), tight into the corner. */
-  top: var(--orbit-space-3);
+  /* Centred in the 48px bar. */
+  top: 10px;
   right: var(--orbit-space-2);
   z-index: 2;
-  /* The chip, so it reads over content scrolling under it. */
-  background: var(--orbit-glass-chip);
 }
 
 .orbit-popover__section {
@@ -1536,8 +1592,6 @@ const POPOVER = `
 
 .orbit-mono {
   overflow: hidden;
-  /* Clears the close button pinned in the top-right corner. */
-  padding-right: var(--orbit-space-8);
   font-family: var(--orbit-font-mono);
   font-size: var(--orbit-text-sm);
   color: var(--orbit-text-tertiary);
@@ -1836,6 +1890,27 @@ const PANEL = `
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+}
+
+/* A thread's composer stays at the foot of the panel, so here only what is above it scrolls. */
+.orbit-thread-page--composed {
+  --orbit-composer-max: 30vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+/* A very low window has no room for a composer that stays: there the whole thread scrolls. */
+@media (max-height: 480px) {
+  .orbit-popover,
+  .orbit-thread-page--composed {
+    display: block;
+    overflow-y: auto;
+  }
+
+  .orbit-thread__scroll {
+    overflow: visible;
+  }
 }
 
 /* Back to the list: the view it came from, after a chevron. */

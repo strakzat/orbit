@@ -303,7 +303,6 @@ export function FeedbackMarkers() {
         key: badge.threadId,
         variant: "feedback",
         resolved: badge.allResolved,
-        count: badge.openCount,
         unseen: unseenThreads.has(badge.threadId),
         active: isActive,
         unplaced: badge.unplaced,
@@ -312,7 +311,9 @@ export function FeedbackMarkers() {
         pinId: badge.threadId,
         controls: popoverId,
         style: { top, left },
-        // Who started it, as their avatar does on a comment. Without a name, the feedback icon.
+        // Who started it, in initials and colour, as their avatar does on a comment. Without a name,
+        // the feedback icon in grey.
+        author: badge.author,
         monogram: badge.author && badge.author !== ANONYMOUS ? initials(badge.author) : undefined,
         label:
           (badge.allResolved

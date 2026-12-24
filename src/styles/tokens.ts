@@ -463,8 +463,8 @@ const PINS = `
   /* Radial's neutral 900, the film every pin is made of. */
   --orbit-pin-glass: #121926;
   --orbit-pin-fg: #F8FAFC;
-  /* Feedback is grey, though avatars have a colour: on a pin the colour is the annotation
-     type. The initials say who. Resolved is the same pin at half opacity. */
+  /* Feedback without a name. With one, its pin has the colour of the author's avatar. Resolved is
+     the same pin at half opacity. */
   --orbit-pin-feedback: #CDD5DF;
   /* Drop shadows, not box shadows: they follow the tail. */
   --orbit-pin-shadow: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.32)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.14));

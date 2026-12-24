@@ -133,7 +133,7 @@ export function ThreadPage({ thread, backLabel, backRef, onBack, onClose, onGone
     ),
     React.createElement(
       "div",
-      { className: "orbit-thread-page" },
+      { className: "orbit-thread-page orbit-thread-page--composed" },
       React.createElement(ThreadSections, {
         draftKey: threadId,
         about: lastRef.current,
