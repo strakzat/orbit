@@ -22,10 +22,11 @@ describe("avatarColor", () => {
     expect(new Set(names.map(avatarColor)).size).toBe(AVATAR_COLORS.length);
   });
 
-  it("keeps the initials readable, also where the glow starts", () => {
-    // The glow a little way in from the rim, further out than the initials reach.
+  it("keeps the initials readable, also over the glow", () => {
+    // Under the initials the glow is at most 0.35 of its strength (the 78% stop in rules.ts).
+    const glow = (parseInt(/--orbit-avatar-glow: (\d+)%/.exec(TOKENS_CSS)![1], 10) / 100) * 0.35;
     const mix = (bg: string, fg: string) =>
-      "#" + [1, 3, 5].map((i) => Math.round(parseInt(bg.slice(i, i + 2), 16) * 0.85 + parseInt(fg.slice(i, i + 2), 16) * 0.15).toString(16).padStart(2, "0")).join("");
+      "#" + [1, 3, 5].map((i) => Math.round(parseInt(bg.slice(i, i + 2), 16) * (1 - glow) + parseInt(fg.slice(i, i + 2), 16) * glow).toString(16).padStart(2, "0")).join("");
     for (const color of ["grey", ...AVATAR_COLORS]) {
       const values = (part: string) =>
         Array.from(TOKENS_CSS.matchAll(new RegExp(`--orbit-avatar-${color}-${part}: (#\\w+)`, "g")), (m) => m[1]);

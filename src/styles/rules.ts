@@ -155,14 +155,15 @@ const STATUS_TONE: Record<string, string> = {
 };
 
 // One glass for a viewer wherever they show: beside a comment, on the rail, in the profile. The
-// glow keeps to the rim, clear of the initials.
+// glow is an ellipse, strongest at the top and the foot: at the sides it stays thin, as wide
+// initials ("MW") reach the rim there.
 const AVATARS = `
 .orbit-avatar,
 .orbit-rail__monogram,
 .orbit-profile__avatar {
   background-color: var(--orbit-avatar-bg, var(--orbit-avatar-grey-bg));
   background-image: radial-gradient(
-    closest-side,
+    68% 50% at 50% 50%,
     transparent 52%,
     color-mix(in srgb, var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg)) calc(var(--orbit-avatar-glow) * 0.35), transparent) 78%,
     color-mix(in srgb, var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg)) var(--orbit-avatar-glow), transparent)
@@ -397,7 +398,8 @@ const CHROME = `
   border-radius: var(--orbit-radius-full);
   font-size: var(--orbit-text-2xs);
   font-weight: 600;
-  letter-spacing: 0.3px;
+  /* None: at 24px "WW" would touch the rim. */
+  letter-spacing: 0;
 }
 
 /* A pane over the project: Radial's chrome glass, made dense. The panel and the popovers
@@ -668,10 +670,6 @@ const CHROME = `
   font-size: var(--orbit-text-lg);
   font-weight: 600;
   letter-spacing: 0.5px;
-}
-
-.orbit-profile__avatar svg {
-  color: var(--orbit-text-tertiary);
 }
 
 /* Typed straight onto the pane, no field around it. Focus shows as a line under the name, in

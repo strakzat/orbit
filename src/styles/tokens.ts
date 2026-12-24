@@ -392,12 +392,12 @@ const SCALES = `
   --orbit-z-tour: 1020;
 `;
 
-// ── Pins ─────────────────────────────────────────────────────────────────────
+// ── Avatars ──────────────────────────────────────────────────────────────────
 
 // The avatars, in both themes like the pins: dark glass in a colour per name (`avatarColor()`),
 // grey without one. The rim glows in the colour of the initials, as light caught in a lens, over
-// Radial's lit top edge and hairline. The middle stays the bare tint: the initials are there, and
-// keep 4.5:1.
+// Radial's lit top edge and hairline. Under the initials it is at most about a third of its
+// strength, so they keep 4.5:1; a stronger glow has to be measured again.
 const AVATARS = `
   --orbit-avatar-grey-bg: #202939;
   --orbit-avatar-grey-fg: #E3E8EF;
@@ -420,6 +420,8 @@ const AVATARS = `
   --orbit-avatar-glow: 42%;
   --orbit-avatar-edge: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 `;
+
+// ── Pins ─────────────────────────────────────────────────────────────────────
 
 // The pins on the page are glass, like the component chip: a dark film with light text, in
 // both themes, so they read on whatever the project paints. Each kind brings one hue, which
