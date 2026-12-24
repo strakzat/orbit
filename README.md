@@ -29,7 +29,8 @@ GitHub Action "Orbit feedback"  (weekdays 18:00, or Run workflow)
         ▼
 You review the PR
    • uncheck a point  ──►  its commit is reverted           (status: Afgewezen)
-   • merge            ──►  checked points kept               (status: Opgelost)
+   • edit the text under a point: what the client reads about it
+   • merge            ──►  checked points kept, text posted   (status: Opgelost)
 ```
 
 Every point is tied to its commit by a `Orbit-Feedback: <notion-page-id>` trailer,
@@ -204,7 +205,9 @@ The Feedback database needs these properties (Dutch names, exactly):
 | `Label` | Text | Tag + text of the element |
 | `Component` | Text | React component name (when available) |
 | `Bron` | Text | `file:line` of the element (when available) |
-| `Antwoord` | Text | Reply shown back to the client |
+| `Antwoord` | Text | Reply shown back to the client. The automation's too, without `ORBIT_REPLIES` |
+| `Agent` | Text | On a reply from the automation: the agent it was written with, shown beside the name |
+| `Notitie` | Text | Why the automation skipped a point. For you: the client never sees it |
 | `PR` | URL | Link to the feedback PR |
 | `Reactie op` | Relation (this database) | On a reply: the comment or reply it answers. Only needed with `comments.replies`: without the column a reply is refused. Make it two-way and Notion fills in the other side, `Reacties` |
 | `Emoji` | Text | The emoji people gave, a line each: `👍 Jasper · 7f3a…`. Only needed with `comments.emoji` |
@@ -222,10 +225,22 @@ The Feedback database needs these properties (Dutch names, exactly):
 - **Caveats.** When it makes an assumption about approach, scope or place, it makes
   the change anyway and records a `Kanttekening:` line in the commit body. These are
   collected into a **Kanttekeningen** section at the bottom of the PR.
+- **Replies to the client.** For each point it solves it writes one to three sentences on
+  what changed and where to see it. They are under the point's checkbox in the PR body: edit
+  them there, or empty them for no reply. The merge posts what is there then, once per point. By default in `Antwoord`; if the project has `comments.replies` on, set the
+  repository **variable** `ORBIT_REPLIES` to `true` (Settings → Secrets and variables →
+  Actions → Variables) and it is a reply in the thread. The automation can't see that setting
+  itself, and a reply in a project that has them off would be read by nobody.
+- **Who a reply is from.** Whoever merged the PR, with the agent named beside them: "Sam de
+  Vries met Claude". Set the repository variable `ORBIT_PEOPLE` to your team, as
+  `account=Name, other=Other Name`: the GitHub account, then the name exactly as they type it
+  in Orbit, which gives the reply their avatar. Anyone else's merge is from Strakzat. Another
+  agent than Claude? Set `ORBIT_AGENT`, or run `pr-body --agent <name>`. In `Antwoord` there is
+  no sender, only "Samen met Claude gemaakt." at the end of the text.
 - **Skips.** It only skips genuinely non-code points (a compliment, a question) or a
   target it truly can't locate; a point needing a new dependency is skipped with a
   reason (it never touches `package.json` or lockfiles). Skip reasons are written
-  back to Notion as the answer, and every run uploads its `.orbit/` folder (manifest,
+  to `Notitie` in Notion, which the client doesn't see, and every run uploads its `.orbit/` folder (manifest,
   results, PR body) as a run artifact so you can read them — the AI step hides its
   own output.
 - **No changes.** If every point is skipped, no PR is opened and each point is
@@ -253,8 +268,8 @@ npx orbit-feedback sync --pr 42 && git push
 |---------|------|
 | `orbit-feedback fetch` | Pulls open feedback → `.orbit/feedback.json` (`--claim` sets In behandeling) |
 | `orbit-feedback status` | Updates Notion status (`--set`, `--pr`, `--antwoord`, `--stale <hours>`) |
-| `orbit-feedback pr-body` | Builds the PR checklist (and Kanttekeningen) from the manifest + git trailers |
-| `orbit-feedback sync` | Handles check/uncheck: revert + status update |
+| `orbit-feedback pr-body` | Builds the PR checklist (with the replies, and Kanttekeningen) from the manifest + git trailers |
+| `orbit-feedback sync` | Handles check/uncheck: revert + status update, and after a merge the replies (`--replies` for the thread) |
 | `orbit-feedback init` | Copies skill + workflows (`--check` validates schema and PR permission) |
 
 > **Source capture** (sending the React component name and source file with a

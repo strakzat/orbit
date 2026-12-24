@@ -1,5 +1,27 @@
 # Changelog
 
+## 4.19.0
+
+- **The client reads what was done about their feedback.** For each point it solves, Claude writes one to three
+  sentences. They are under its checkbox in the feedback PR, where you can change or empty them, and the merge posts
+  them. Unticked points get none.
+- **It says who, and with which agent:** "Sam de Vries met Claude". The name is that of whoever merged the PR, from the
+  GitHub repository variable `ORBIT_PEOPLE` (`account=Name, other=Other Name`, as they type it in Orbit, so the avatar
+  matches); anyone else is Strakzat. The agent is Claude, or what `ORBIT_AGENT` or `pr-body --agent` says. It is in a new
+  text column, `Agent`; without it, and in `Antwoord`, the text ends with "Samen met Claude gemaakt."
+- New label: `replyWithAgent`. New on `Comment`: `agent`.
+- They land in `Antwoord`, which every project shows. With `comments.replies` on, set the GitHub repository variable
+  `ORBIT_REPLIES` to `true` and each is a reply in the thread instead.
+- **Why a point was skipped is no longer shown to the client.** It goes to a new text column, `Notitie`, which the
+  comments API never returns. Reasons that are already in `Antwoord` are no longer shown either. Without the column
+  the reason is in the log of the run.
+- A client's words can no longer pass for a checkbox, a reply or the PR's own settings in the feedback PR, nor for the
+  trailer of a commit: they stay on their own line, as text.
+- A point that was reverted, ticked again and merged with a merge commit is no longer set to Opgelost.
+- Feedback the client deleted while its PR was open no longer stops the merge from updating the rest.
+- **To get this in a project:** update the package and run `npx orbit-feedback init` again, which overwrites the skill
+  and both workflows. An older workflow keeps working, without the replies.
+
 ## 4.18.0
 
 - **Annotations and feedback each have a button and a panel of their own.** Its header is only This page and

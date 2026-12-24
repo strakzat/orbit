@@ -2,8 +2,8 @@ name: Orbit feedback sync
 
 # Reageert op het aan-/uitvinken van feedbackpunten in de PR-body en op het mergen
 # van de PR. Uitgevinkte punten worden teruggedraaid (revert) en in Notion op
-# "Afgewezen" gezet; bij merge gaan aangevinkte punten naar "Opgelost" en wordt de
-# feedback-branch opgeruimd.
+# "Afgewezen" gezet; bij merge gaan aangevinkte punten naar "Opgelost", leest de klant
+# de reactie die eronder staat, en wordt de feedback-branch opgeruimd.
 on:
   pull_request:
     types: [edited, closed]
@@ -19,10 +19,11 @@ permissions:
 jobs:
   sync:
     # Alleen feedback-branches, en alleen als de body wijzigde of de PR gemerged is.
+    # Wie de body na de merge nog aanpast, verandert niets meer: de klant heeft de reactie al.
     if: >-
       startsWith(github.event.pull_request.head.ref, 'feedback/') &&
       (
-        (github.event.action == 'edited' && github.event.changes.body != null) ||
+        (github.event.action == 'edited' && github.event.changes.body != null && github.event.pull_request.merged != true) ||
         (github.event.action == 'closed' && github.event.pull_request.merged == true)
       )
     runs-on: ubuntu-latest
@@ -30,6 +31,13 @@ jobs:
       NOTION_API_KEY: ${{ secrets.NOTION_API_KEY }}
       NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
       NOTION_PROJECT_ID: ${{ secrets.NOTION_PROJECT_ID }}
+      # Repository variable: "true" als het project comments.replies aan heeft. Dan komt de
+      # reactie in de thread, anders in Antwoord.
+      ORBIT_REPLIES: ${{ vars.ORBIT_REPLIES }}
+      # Van wie de reactie is: wie merget, met de naam uit ORBIT_PEOPLE
+      # (repository variable, "account=Naam, ander=Andere Naam"), anders Strakzat.
+      ORBIT_MERGED_BY: ${{ github.event.pull_request.merged_by.login }}
+      ORBIT_PEOPLE: ${{ vars.ORBIT_PEOPLE }}
       PR_BODY: ${{ github.event.pull_request.body }}
       MERGED: ${{ github.event.pull_request.merged }}
     steps:
@@ -79,7 +87,7 @@ jobs:
           git config user.email "orbit-feedback@users.noreply.github.com"
           ARGS="--pr ${{ github.event.number }} --body-file .orbit/pr-body.md"
           if [ "$MERGED" = "true" ]; then ARGS="$ARGS --merged"; fi
-          npx orbit-feedback sync $ARGS
+          npx orbit-feedback sync $ARGS --base "$BASE"
 
       - name: Push reverts
         if: github.event.action == 'edited'

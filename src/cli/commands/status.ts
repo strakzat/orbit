@@ -40,13 +40,13 @@ export async function statusCommand(args: Args): Promise<void> {
     return;
   }
 
-  // Per-item reasons from results.json.
+  // Per-item reasons from results.json: for us, so not in `Antwoord`, which the client reads.
   if (flagBool(args, "from-results")) {
     const results = readResults(flagStr(args, "results", DEFAULT_RESULTS));
-    const skipped = Object.entries(results).filter(([, r]) => r.skipped);
+    const skipped = Object.entries(results).filter(([, r]) => r?.skipped);
     for (const [id, r] of skipped) {
       await updateStatus([id], set, {
-        antwoord: `Niet automatisch verwerkt: ${r.reason ?? "onbekende reden"}`,
+        notitie: `Niet automatisch verwerkt: ${r.reason ?? "onbekende reden"}`,
       });
     }
     process.stdout.write(`${skipped.length} niet-verwerkt punt(en) → ${set}.\n`);

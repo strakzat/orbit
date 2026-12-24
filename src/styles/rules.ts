@@ -2455,6 +2455,14 @@ const COMMENTS = `
   min-height: 26px;
 }
 
+.orbit-comment__by {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  column-gap: var(--orbit-space-2);
+}
+
 .orbit-comment__author {
   font-size: var(--orbit-text-sm);
   font-weight: 600;

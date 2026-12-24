@@ -72,6 +72,7 @@ interface Comment {
   annotationId?: string;   // Element reference (data-annotation-id, id, of CSS selector path)
   varianten?: string;      // De varianten waarin de feedback is gegeven, een regel elk: "Rol: Admin (orbit.rol=admin, changed)"
   component?: string;      // Feedback op een component: z'n naam (data-orbit-component)
+  agent?: string;          // De agent waarmee een reactie is geschreven; alleen de automatisering zet hem
 }
 
 interface CommentsConfig {
@@ -198,6 +199,7 @@ src/
     ├── route-matching.ts              — Route matching, waar iets staat en navigatie
     ├── changelog.ts                   — CHANGELOG.md naar data, versies vergelijken, inline markdown
     ├── variants.ts                    — Groepen, standaardwaarden, beschrijving en link-serialisatie van varianten
+    ├── notion-text.ts                 — Tekst in stukken die Notion aanneemt; voor de server en de CLI
     ├── emoji.ts                       — De set, de kolom Emoji lezen en schrijven; ook voor de server
     ├── threads.ts                     — Een thread als één lijst, wat er met een verwijderde comment verdwijnt, isOpen()
     ├── post-comment.ts                — De POST van een comment of reactie, met timeout
@@ -275,6 +277,9 @@ Opt-in met `comments.replies`. We zeggen "comment" en "reactie". Uit blijft alle
 - **Oud `Antwoord`** is de eerste reactie, van Strakzat (`labels.replyAnswerAuthor`), zonder tijd, want die weet Notion niet.
 - **Ongelezen.** `unseenReplyIds` geeft de feedbackpin een witte stip, de rij in het paneel "2 nieuwe reacties" in plaats van het aantal, de tab waar ze staan een stip als je op de andere bent, en de knop Feedback op de rail een stip op z'n icoon, op welke pagina ze ook staan. Alleen reacties, niet nieuwe comments: anders stond bij een nieuwe kijker overal een stip. Opgeloste feedback met een ongelezen reactie heeft weer een pin en een kaart, wat de filters ook zeggen: "het gebeurt nog steeds" mag niet uit beeld landen.
 - **Verwijderen neemt de hele thread mee,** ook de reacties van anderen: een gesprek zonder begin leest niemand. Met reacties heet het Thread verwijderen, en de vraag zegt hoeveel er meegaan (`deleteReplies` op `CommentCard`); één reactie weghalen is Reactie verwijderen en neemt niets mee: wat er in Notion onder hing, verhuist naar de comment. `replyCount()` telt ook met `replies` uit, want reacties van toen het aanstond gaan ook mee. De server archiveert van onder naar boven, de comment als laatste (`archiveThread()`): stopt het halverwege, dan is de rest nog te vinden om het opnieuw te proberen. Is de thread weg, dan gaat de focus naar de knop op de rail, of in het paneel naar de tab. `announce()` op de context meldt het, want de thread is er niet meer.
+- **Claude reageert bij oplossen.** De bot schrijft per opgelost punt een `reply` in `.orbit/results.json`; `pr-body` zet hem als citaat onder het vinkje, tussen `<!-- orbit-reply:<id> -->` en `<!-- /orbit-reply -->`, en `sync --merged` plaatst wat er dán staat (`parseReplies()`, `postReply()` in `cli/notion.ts`). Leeg is geen reactie, uitgevinkt ook niet. Standaard in `Antwoord`, want de CLI ziet `comments.replies` niet en de kolom `Reactie op` zegt niets: de database is van alle projecten. `ORBIT_REPLIES=true` (repository variable) maakt er een reactie-rij van. Eén per PR: de rij draagt de `PR` van de comment, zodat een herhaalde run niets toevoegt. Eerst alle statussen, dan pas de reacties. Woorden van een klant staan ook in die PR-body en gaan daarom altijd door `inline()`; `parseReplies()` leest een marker alleen op een eigen regel, direct onder z'n eigen vinkje. Wat teruggedraaid is (`revertedFeedback()`, los van de base, want na een merge commit is `base..HEAD` leeg) krijgt geen reactie.
+- **Van wie, en met wie.** De reactie is van wie merget (`ORBIT_MERGED_BY`, naam uit `ORBIT_PEOPLE` via `nameOf()` in `cli/people.ts`), anders van Strakzat. De naam moet zijn zoals die persoon hem in Orbit typt, want daar komt de avatarkleur uit. Die lijst staat nooit in deze repo: die is openbaar. De agent staat er altijd bij, voor de openheid: `agent` op de comment, uit de kolom `Agent`, als "met Claude" achter de naam (`labels.replyWithAgent`). Zonder kolom, en in `Antwoord`, eindigt de tekst op "Samen met Claude gemaakt." `sync` leest hem uit de PR-body (`<!-- orbit-agent:… -->`, geschreven door `pr-body`), want daar is bekend wie het werk deed. Een POST kan hem niet zetten.
+- **Notitie is van ons.** Waarom een punt is overgeslagen, staat in de kolom `Notitie`, die `parseNotionComment()` nooit leest; wat er van vóór 4.19 in `Antwoord` staat (`SKIPPED_ANSWER`) laat hij weg.
 - **Automatisering.** Een reactie heeft geen status, dus `queryOpen()` ziet hem nooit als punt. Elk punt krijgt z'n gesprek als `reacties`. De CLI filtert nooit op `Reactie op`: Notion weigert een filter op een kolom die er niet is.
 
 ## Emoji op een comment

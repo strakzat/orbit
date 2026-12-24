@@ -52,6 +52,19 @@ moeten gezet zijn.
      Orbit-Feedback: <notion-page-id>
      ```
 
+     Zet de comment op één regel, ook als de klant er meer schreef; de trailer komt eronder.
+
+     Schrijf er in `.orbit/results.json` een `reply` bij: wat de klant na de merge leest,
+     van degene die merget, met jouw naam erbij ("met Claude").
+
+     ```json
+     { "<notion-page-id>": { "reply": "De knop is nu groter en staat bovenaan de pagina." } }
+     ```
+
+     1 tot 3 zinnen Nederlands: wat er aangepast is en waar je het ziet. Geen bestandsnamen,
+     vaktaal, beloftes of kanttekeningen; niets wat niet in de commit zit. Heeft de klant iets
+     gevraagd, geef dan antwoord. De reviewer kan de tekst in de PR nog aanpassen.
+
    - **Twijfel je, of is het geen codewijziging** (compliment, vraag,
      contentbeslissing)? Doe niets en noteer het in `.orbit/results.json`:
 
@@ -59,7 +72,10 @@ moeten gezet zijn.
      { "<notion-page-id>": { "skipped": true, "reason": "<reden in het Nederlands>" } }
      ```
 
-4. **Open de PR.**
+     De reden is voor ons: hij komt in de kolom `Notitie`, die de klant niet ziet.
+
+4. **Open de PR.** Ben je een andere agent dan Claude? Geef je naam mee met
+   `pr-body --agent "<naam>"`: die leest de klant bij de reactie.
 
    ```bash
    npx orbit-feedback pr-body > .orbit/pr-body.md
@@ -82,7 +98,7 @@ moeten gezet zijn.
   trailer valt het punt buiten de checklist.
 - **Geen refactors, geen dependency-wijzigingen, geen formatting-only diffs.** Raak
   alleen aan wat het feedbackpunt vraagt. Kom niet aan `package.json` of lockfiles.
-- **Taal:** code en commits in het Engels; alles wat de klant leest (Antwoord,
-  PR-body) in het Nederlands.
+- **Taal:** code en commits in het Engels; de `reply` voor de klant
+  en de PR-body in het Nederlands.
 - Kun je een punt niet met zekerheid koppelen? Sla het over met een reden — forceer
   geen gok.

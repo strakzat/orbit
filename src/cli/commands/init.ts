@@ -51,7 +51,13 @@ export async function initCommand(args: Args): Promise<void> {
       "  3. Zet 'Allow GitHub Actions to create and approve pull requests' aan\n" +
       "     (Settings → Actions → General → Workflow permissions), of zet\n" +
       "     ORBIT_GH_TOKEN op een PAT.\n" +
-      "  4. Controleer schema en permissies: npx orbit-feedback init --check\n"
+      "  4. Staat comments.replies aan in dit project? Zet dan de repository variable\n" +
+      "     ORBIT_REPLIES op true, dan komt de uitleg bij een opgelost punt als reactie\n" +
+      "     in de thread. Anders komt hij in Antwoord.\n" +
+      "  5. Zet de repository variable ORBIT_PEOPLE op wie er merget, met de naam zoals\n" +
+      "     die in Orbit staat: \"account=Naam, ander=Andere Naam\". Wie er niet in\n" +
+      "     staat, reageert als Strakzat.\n" +
+      "  6. Controleer schema en permissies: npx orbit-feedback init --check\n"
   );
 }
 
@@ -125,6 +131,26 @@ async function checkSchema(): Promise<boolean> {
     );
   } else if (emojiProp.type !== "rich_text") {
     problems.push(`Property "${PROPS.emoji}" heeft type ${emojiProp.type}, verwacht rich_text.`);
+  }
+
+  // Optional: without it a skipped point still gets its status, and its reason is only in the run's log.
+  const noteProp = props[PROPS.notitie];
+  if (!noteProp) {
+    process.stdout.write(
+      `Let op: geen property "${PROPS.notitie}" (rich_text). Daar komt waarom een punt is overgeslagen; de klant ziet hem niet.\n`
+    );
+  } else if (noteProp.type !== "rich_text") {
+    problems.push(`Property "${PROPS.notitie}" heeft type ${noteProp.type}, verwacht rich_text.`);
+  }
+
+  // Optional: without it the reply's text says which agent wrote it, instead of a label.
+  const agentProp = props[PROPS.agent];
+  if (!agentProp) {
+    process.stdout.write(
+      `Let op: geen property "${PROPS.agent}" (rich_text). Daar komt met welke agent een reactie is geschreven.\n`
+    );
+  } else if (agentProp.type !== "rich_text") {
+    problems.push(`Property "${PROPS.agent}" heeft type ${agentProp.type}, verwacht rich_text.`);
   }
 
   const statusProp = props[PROPS.status];

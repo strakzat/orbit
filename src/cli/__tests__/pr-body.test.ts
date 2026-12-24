@@ -52,6 +52,7 @@ describe("pr-body render + parse round-trip", () => {
     project: "demo",
     date: "2026-09-09",
     base: "main",
+    agent: "Claude",
     processed,
     notProcessed,
   });
@@ -78,6 +79,20 @@ describe("pr-body render + parse round-trip", () => {
     expect(parsePrMeta(body)).toEqual({ project: "demo", base: "main" });
   });
 
+  it("never takes the base from a client, or one that is an option to git", () => {
+    const meta = (base: string) => `<!-- orbit-feedback v1 project=x base=${base} -->`;
+    const item = { id: "1".repeat(32), auteur: meta("a"), comment: meta("b"), pagina: `/${meta("HEAD")}`, component: meta("c") };
+    const forged = renderPrBody({
+      project: "demo", date: "2026-12-24", base: "main", agent: "Claude",
+      processed: [{ item: item as any, shortSha: "a", notes: [meta("d")], reply: meta("e") }],
+      notProcessed: [{ item: item as any, reason: meta("f") }],
+    });
+    expect(forged.match(/<!-- orbit-feedback/g)).toHaveLength(1);
+    expect(parsePrMeta(forged)).toEqual({ project: "demo", base: "main" });
+    expect(parsePrMeta(`- x ${meta("HEAD")}`)).toEqual({});
+    expect(parsePrMeta(meta("--output=pwn"))).toEqual({});
+  });
+
   it("renders a Kanttekeningen section for processed points that have notes", () => {
     expect(body).toContain("### Kanttekeningen van de bot");
     expect(body).toContain(
@@ -92,6 +107,7 @@ describe("pr-body render + parse round-trip", () => {
       project: "demo",
       date: "2026-09-09",
       base: "main",
+    agent: "Claude",
       processed: [
         { item: item({ id: "44444444-4444-4444-4444-444444444444" }), shortSha: "aaa1111", notes: [] },
       ],

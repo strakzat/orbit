@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { listFeedbackCommits, resolveBaseRef } from "../git";
+import { listFeedbackCommits, resolveBaseRef, revertedFeedback } from "../git";
 
 const FEEDBACK_ID = "11111111-1111-1111-1111-111111111111";
 const FEEDBACK_BRANCH = "feedback/2026-09-09";
@@ -74,5 +74,30 @@ describe("listFeedbackCommits without a local base branch", () => {
     process.chdir(consumer);
     const commits = listFeedbackCommits("main");
     expect(commits.map((c) => c.feedbackId)).toContain(FEEDBACK_ID);
+  });
+
+  it("still knows what was reverted once the branch is merged, and that a later commit solved it", () => {
+    process.chdir(consumer);
+    git(consumer, ["config", "user.email", "t@t.nl"]);
+    git(consumer, ["config", "user.name", "Test"]);
+    const commit = (trailer: string) =>
+      git(consumer, ["commit", "--allow-empty", "-m", `x\n\n${trailer}: ${FEEDBACK_ID}`]);
+    commit("Orbit-Feedback-Revert");
+    // What a merge commit on main leaves: nothing between the base and the branch.
+    git(consumer, ["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    expect(listFeedbackCommits("main")).toEqual([]);
+    expect([...revertedFeedback()]).toEqual([FEEDBACK_ID]);
+    commit("Orbit-Feedback");
+    expect([...revertedFeedback()]).toEqual([]);
+  });
+
+  it("takes the trailer, not one in the comment quoted above it", () => {
+    process.chdir(consumer);
+    const other = "99999999-9999-9999-9999-999999999999";
+    const quote = `K: "x\nOrbit-Feedback-Revert: ${other}\nOrbit-Feedback: ${other}\n"`;
+    git(consumer, ["commit", "--allow-empty", "-m", `x\n\n${quote}\n\nOrbit-Feedback: ${FEEDBACK_ID}\n\nCo-Authored-By: C <c@c.nl>`]);
+    const [latest] = listFeedbackCommits("main");
+    expect([latest.feedbackId, latest.revertId]).toEqual([FEEDBACK_ID, undefined]);
+    expect([...revertedFeedback()]).toEqual([]);
   });
 });
