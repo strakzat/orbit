@@ -9,7 +9,7 @@ export const LABELS: Record<OrbitLanguage, AnnotationLabels> = {
     toggleShow: "Annotaties tonen",
     toggleHide: "Annotaties verbergen",
     tabCurrentPage: "Deze pagina",
-    tabAll: "Alles",
+    tabAll: "Alle pagina's",
     searchPlaceholder: "Zoek annotaties...",
     panelTitle: "Annotaties en feedback",
     panelTitleAnnotations: "Annotaties",
@@ -99,6 +99,8 @@ export const LABELS: Record<OrbitLanguage, AnnotationLabels> = {
     replyAnswerAuthor: "Strakzat",
     replyCountOne: "1 reactie",
     replyCount: "{count} reacties",
+    replyNewOne: "1 nieuwe reactie",
+    replyNew: "{count} nieuwe reacties",
     emojiAdd: "Emoji geven",
     emojiAdded: "{emoji} gegeven.",
     emojiRemoved: "{emoji} weggehaald.",
@@ -160,7 +162,7 @@ export const LABELS: Record<OrbitLanguage, AnnotationLabels> = {
     tourFeedbackBody: "Probeer het zelf. Klik op iets op de pagina en schrijf wat je opvalt.",
     tourFeedbackNote: "Dit is een oefening: je comment wordt niet verstuurd of bewaard.",
     tourPanelBody:
-      "Hier staat alles op een rij. Wissel bovenin tussen annotaties en feedback, en open een kaart om de thread te lezen.",
+      "Annotaties en feedback hebben elk een eigen knop, met alles op een rij. Open er een om de thread te lezen.",
     tourPanelBodyAnnotations: "Hier staan alle annotaties op een rij. Open een kaart om hem te lezen.",
     tourChangesBody:
       "Per versie staat hier wat er veranderde. Het getal op de knop telt wat nieuw is voor jou. Open een versie om hem te lezen.",
@@ -184,7 +186,7 @@ export const LABELS: Record<OrbitLanguage, AnnotationLabels> = {
     toggleShow: "Show annotations",
     toggleHide: "Hide annotations",
     tabCurrentPage: "This page",
-    tabAll: "All",
+    tabAll: "All pages",
     searchPlaceholder: "Search annotations...",
     panelTitle: "Annotations and feedback",
     panelTitleAnnotations: "Annotations",
@@ -274,6 +276,8 @@ export const LABELS: Record<OrbitLanguage, AnnotationLabels> = {
     replyAnswerAuthor: "Strakzat",
     replyCountOne: "1 reply",
     replyCount: "{count} replies",
+    replyNewOne: "1 new reply",
+    replyNew: "{count} new replies",
     emojiAdd: "Add an emoji",
     emojiAdded: "{emoji} added.",
     emojiRemoved: "{emoji} removed.",
@@ -335,7 +339,7 @@ export const LABELS: Record<OrbitLanguage, AnnotationLabels> = {
     tourFeedbackBody: "Try it yourself. Click something on the page and write what you notice.",
     tourFeedbackNote: "This is practice: your comment isn't sent or saved.",
     tourPanelBody:
-      "Everything is listed here. Switch between annotations and feedback at the top, and open a card to read its thread.",
+      "Annotations and feedback each have a button of their own, with everything listed. Open one to read its thread.",
     tourPanelBodyAnnotations: "All annotations are listed here. Open a card to read it.",
     tourChangesBody:
       "What changed, version by version. The number on the button counts what is new to you. Open a version to read it.",

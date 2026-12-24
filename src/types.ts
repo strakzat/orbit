@@ -178,6 +178,8 @@ export interface AnnotationLabels {
   /** On a card in the panel: how many replies there are, one or more. */
   replyCountOne: string;
   replyCount: string;
+  replyNewOne: string;
+  replyNew: string;
   /** The smiley on a comment, and the outcome for a screen reader. */
   emojiAdd: string;
   emojiAdded: string;
@@ -424,6 +426,9 @@ export interface OrbitShellProps {
   frame?: boolean;
 }
 
+/** The two panels on the rail: the annotations, and the feedback. */
+export type PanelView = "annotations" | "feedback";
+
 export interface AnnotationContextValue {
   /**
    * Whether the pins show on the page, annotations and feedback: the viewer's choice, else
@@ -433,8 +438,13 @@ export interface AnnotationContextValue {
   /** Shows or hides the pins, and keeps that as the viewer's choice. */
   setAnnotationMode: (value: boolean) => void;
   panelOpen: boolean;
-  /** Opening the panel stops the inspector: the two are never on together. */
-  setPanelOpen: (value: boolean) => void;
+  /** Which of the two panels `panelOpen` is about: they are never open together. */
+  panelView: PanelView;
+  /**
+   * Opening a panel stops the inspector: the two are never on together. Without a view it is the
+   * annotations, or the feedback in a project that has none.
+   */
+  setPanelOpen: (value: boolean, view?: PanelView) => void;
   activeAnnotationId: string | null;
   setActiveAnnotationId: (id: string | null) => void;
   hoveredAnnotationId: string | null;

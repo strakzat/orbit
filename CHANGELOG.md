@@ -2,12 +2,21 @@
 
 ## 4.18.0
 
-- **The panel shows about twice as much.** Annotations and feedback are rows instead of cards: the type is an
-  icon where feedback has its avatar, the text is shorter, and where it is shares a line with how many
-  replies there are. In the default size 6 or 7 fit, where 3 did.
-- Search sits next to This page and All, and only the types your annotations have get a filter.
+- **Annotations and feedback each have a button and a panel of their own.** Its header is only This page and
+  All pages, and each keeps its own search and filters. On a phone the rail's words give way to its icons.
+- **The panels show about twice as much.** Annotations and feedback are rows instead of cards. In the default
+  size 6 or 7 fit, where 3 did. Only the types your annotations have get a filter.
+- **Feedback is listed by what it is on:** the element is the title, with who and when under the text.
+- **New replies are in words:** "2 new replies" on the row. A dot on the Feedback button says there are some on any page,
+  and one on All pages that they are not on this one.
+- **Tags look like glass,** lit like the avatars: the type of an annotation, also as its icon alone, a
+  status, and a filter that is on. The `--orbit-type-*` tokens have new values, the same in light and dark, and
+  statuses have their own (`--orbit-status-{open,pending,review,resolved,declined}-{bg,fg}`). If you restyled
+  statuses with the `warning`, `success`, `error` or `feedback` tokens for background, border and text, use those.
 - The variants a comment was written in and its old answer are no longer in the list, only in its thread. The answer has no
   box of its own there.
+- For your own labels: the panels are named by `viewAnnotations` and `viewFeedback`. `panelTitle` is only
+  the title of the tour's step about them.
 - The panel can no longer be scrolled sideways.
 
 ## 4.17.0

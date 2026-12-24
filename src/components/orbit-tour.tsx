@@ -79,7 +79,7 @@ export function OrbitTour({ steps, changesOpen, onAnnounce }: OrbitTourProps) {
   useEffect(() => {
     setActiveAnnotationId(null);
     setInspectorActive(step === "feedback");
-    setPanelOpen(step === "panel");
+    setPanelOpen(step === "panel", "annotations");
   }, [step, setActiveAnnotationId, setInspectorActive, setPanelOpen]);
 
   // The pins rise above the spotlight's scrim (rules.ts).

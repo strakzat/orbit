@@ -14,7 +14,7 @@ import { annotations } from "./annotations";
 declare const __CHANGELOG__: OrbitRelease[];
 
 // ?stage=production shows what a project's production does: no feedback, no variants, but Changes.
-// With &release=1.0.0 the older version, to see what is new once it goes. &variants=1, &frame=0.
+// With &release=1.0.0 the older version, to see what is new once it goes. &variants=1, &feedback=1, &frame=0.
 const query = new URLSearchParams(window.location.search);
 const isProduction = query.get("stage") === "production";
 const withVariants = query.get("variants") === "1";
@@ -344,7 +344,7 @@ export function App() {
       annotations={annotations}
       currentRoute={route}
       comments={{
-        enabled: !isProduction,
+        enabled: !isProduction || query.get("feedback") === "1",
         apiBase: "",
         project: "demo-dashboard",
         // Off with ?replies=off, to see what a project without them gets.

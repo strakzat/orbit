@@ -7,6 +7,7 @@ const NOOP_CONTEXT: AnnotationContextValue = {
   annotationMode: false,
   setAnnotationMode: () => {},
   panelOpen: false,
+  panelView: "annotations",
   setPanelOpen: () => {},
   activeAnnotationId: null,
   setActiveAnnotationId: () => {},

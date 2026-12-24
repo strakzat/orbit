@@ -120,27 +120,27 @@ const LIGHT: Vars = {
 
   // Annotation types — kept colour-coded (icon + text carry the meaning too), toned
   // to sit quietly next to the monochrome chrome.
-  "--orbit-type-documentation-bg": "#F4F4F4",
-  "--orbit-type-documentation-border": "#E0E0E0",
-  "--orbit-type-documentation-fg": "#525252",
-  "--orbit-type-pro-bg": "#E8F6EE",
-  "--orbit-type-pro-border": "#A9DEBE",
-  "--orbit-type-pro-fg": "#0F7A3D",
-  "--orbit-type-question-bg": "#EDF4FF",
-  "--orbit-type-question-border": "#B3D3FF",
-  "--orbit-type-question-fg": "#0060D1",
-  "--orbit-type-con-bg": "#FEECEB",
-  "--orbit-type-con-border": "#F5C4C0",
-  "--orbit-type-con-fg": "#C4342B",
-  "--orbit-type-suggestion-bg": "#F1EEFE",
-  "--orbit-type-suggestion-border": "#D3C9FB",
-  "--orbit-type-suggestion-fg": "#6941C6",
-  "--orbit-type-critical-bg": "#FFF1E8",
-  "--orbit-type-critical-border": "#F7C9A4",
-  "--orbit-type-critical-fg": "#B54708",
-  "--orbit-type-user-insight-bg": "#FDEEF7",
-  "--orbit-type-user-insight-border": "#F6C2E0",
-  "--orbit-type-user-insight-fg": "#B12379",
+  "--orbit-type-documentation-bg": "#202939",
+  "--orbit-type-documentation-border": "#4B5565",
+  "--orbit-type-documentation-fg": "#E3E8EF",
+  "--orbit-type-pro-bg": "#14532D",
+  "--orbit-type-pro-border": "#2F7A4C",
+  "--orbit-type-pro-fg": "#BFF3D0",
+  "--orbit-type-question-bg": "#1B4080",
+  "--orbit-type-question-border": "#3B66B0",
+  "--orbit-type-question-fg": "#CFE1FF",
+  "--orbit-type-con-bg": "#7F1D2D",
+  "--orbit-type-con-border": "#A83E50",
+  "--orbit-type-con-fg": "#FFD6DC",
+  "--orbit-type-suggestion-bg": "#4A2C8F",
+  "--orbit-type-suggestion-border": "#6E4DBB",
+  "--orbit-type-suggestion-fg": "#E2D6FF",
+  "--orbit-type-critical-bg": "#7A3410",
+  "--orbit-type-critical-border": "#A85A2A",
+  "--orbit-type-critical-fg": "#FFDDC2",
+  "--orbit-type-user-insight-bg": "#7A1F5C",
+  "--orbit-type-user-insight-border": "#A33F81",
+  "--orbit-type-user-insight-fg": "#FFD3EE",
 
   // Elevation — Vercel's soft, wide shadow, always over a hairline ring
   "--orbit-shadow-xs": "0 1px 2px 0 rgba(0, 0, 0, 0.04)",
@@ -262,27 +262,27 @@ const DARK: Vars = {
     "0 12px 16px -4px rgba(0, 0, 0, 0.36), 0 4px 6px -2px rgba(0, 0, 0, 0.2)",
   "--orbit-glass-blur": "blur(24px) saturate(190%)",
 
-  "--orbit-type-documentation-bg": "#1F1F1F",
-  "--orbit-type-documentation-border": "#2E2E2E",
-  "--orbit-type-documentation-fg": "#B4B4B4",
-  "--orbit-type-pro-bg": "#08210F",
-  "--orbit-type-pro-border": "#12572B",
-  "--orbit-type-pro-fg": "#5FD08A",
-  "--orbit-type-question-bg": "#0A1B33",
-  "--orbit-type-question-border": "#17417A",
-  "--orbit-type-question-fg": "#5EA8FF",
-  "--orbit-type-con-bg": "#2A1210",
-  "--orbit-type-con-border": "#7A2420",
-  "--orbit-type-con-fg": "#FF6166",
-  "--orbit-type-suggestion-bg": "#1A1233",
-  "--orbit-type-suggestion-border": "#3B2A73",
-  "--orbit-type-suggestion-fg": "#B39DFF",
-  "--orbit-type-critical-bg": "#241402",
-  "--orbit-type-critical-border": "#6B3D07",
-  "--orbit-type-critical-fg": "#F5A15B",
-  "--orbit-type-user-insight-bg": "#2A0E20",
-  "--orbit-type-user-insight-border": "#722052",
-  "--orbit-type-user-insight-fg": "#F09BD0",
+  "--orbit-type-documentation-bg": "#202939",
+  "--orbit-type-documentation-border": "#4B5565",
+  "--orbit-type-documentation-fg": "#E3E8EF",
+  "--orbit-type-pro-bg": "#14532D",
+  "--orbit-type-pro-border": "#2F7A4C",
+  "--orbit-type-pro-fg": "#BFF3D0",
+  "--orbit-type-question-bg": "#1B4080",
+  "--orbit-type-question-border": "#3B66B0",
+  "--orbit-type-question-fg": "#CFE1FF",
+  "--orbit-type-con-bg": "#7F1D2D",
+  "--orbit-type-con-border": "#A83E50",
+  "--orbit-type-con-fg": "#FFD6DC",
+  "--orbit-type-suggestion-bg": "#4A2C8F",
+  "--orbit-type-suggestion-border": "#6E4DBB",
+  "--orbit-type-suggestion-fg": "#E2D6FF",
+  "--orbit-type-critical-bg": "#7A3410",
+  "--orbit-type-critical-border": "#A85A2A",
+  "--orbit-type-critical-fg": "#FFDDC2",
+  "--orbit-type-user-insight-bg": "#7A1F5C",
+  "--orbit-type-user-insight-border": "#A33F81",
+  "--orbit-type-user-insight-fg": "#FFD3EE",
 
   // A ring reads the elevation on a dark surface; the drop shadow only deepens it.
   "--orbit-shadow-xs": "0 0 0 1px rgba(255, 255, 255, 0.06)",
@@ -425,7 +425,20 @@ const AVATARS = `
   --orbit-avatar-violet-fg: #E2D6FF;
   --orbit-avatar-pink-bg: #7A1F5C;
   --orbit-avatar-pink-fg: #FFD3EE;
+  /* A comment's status, in the same colours. */
+  --orbit-status-open-bg: #5E4A08;
+  --orbit-status-open-fg: #FBE9A6;
+  --orbit-status-pending-bg: #1B4080;
+  --orbit-status-pending-fg: #CFE1FF;
+  --orbit-status-review-bg: #0F4F55;
+  --orbit-status-review-fg: #B5EFF2;
+  --orbit-status-resolved-bg: #14532D;
+  --orbit-status-resolved-fg: #BFF3D0;
+  --orbit-status-declined-bg: #7F1D2D;
+  --orbit-status-declined-fg: #FFD6DC;
   --orbit-avatar-glow: 26%;
+  /* Lower on a tag: its words run through the brightest of the light. */
+  --orbit-tag-glow: 14%;
   --orbit-avatar-rim: conic-gradient(
     from 315deg,
     rgba(255, 255, 255, 0.42),

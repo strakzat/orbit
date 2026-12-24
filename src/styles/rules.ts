@@ -6,7 +6,7 @@
  * this module's CSS out of the host: `.orbit-root *` outweighs a bare `button {}` or
  * `* {}` from the page around us.
  *
- * The reset block comes first on purpose. `.orbit-root *` and `.orbit-panel__title`
+ * The reset block comes first on purpose. `.orbit-root *` and `.orbit-comment__text`
  * have the same specificity, so source order decides, and the component rules have
  * to win.
  *
@@ -143,49 +143,66 @@ const TYPE_BRIDGE = ANNOTATION_TYPES.map(
   --orbit-variant-bg: var(--orbit-type-${type}-bg);
   --orbit-variant-border: var(--orbit-type-${type}-border);
   --orbit-variant-fg: var(--orbit-type-${type}-fg);
-  --orbit-variant-ring: var(--orbit-type-${type}-border);
-  --orbit-variant-ring: color-mix(in oklab, var(--orbit-type-${type}-fg) 16%, transparent);
 }`
 ).join("\n");
 
-const STATUS_TONE: Record<string, string> = {
-  open: "warning",
-  pending: "feedback",
-  review: "feedback",
-  resolved: "success",
-  declined: "error",
-};
-
-// One glass for a viewer wherever they show: beside a comment, on the rail, in the profile. Lit
-// from the top left, in layers: a wide soft light there, a fainter one where it leaves at the
-// bottom right, the tint, and the rim in the transparent border. Under the initials the two lights
-// add up to at most 0.6 of the glow, which format.test.ts counts on: measure the contrast again after
-// changing a position, size or stop here.
+// One glass for a viewer wherever they show (beside a comment, on the rail, in the profile) and for
+// every tag: a type, as a word or as its icon alone, a status, a filter that is on. Lit from the
+// top left, in layers: a wide soft light there, a fainter one where it leaves at the bottom right,
+// the tint, and the rim in the transparent border. Under the initials the two lights add up to at
+// most 0.6 of the glow, under a tag's words to all of it, which format.test.ts counts on: measure the
+// contrast again after changing a position, size or stop here.
 const AVATARS = `
 .orbit-avatar,
 .orbit-rail__monogram,
 .orbit-profile__avatar {
-  --orbit-avatar-tint: var(--orbit-avatar-bg, var(--orbit-avatar-grey-bg));
-  --orbit-avatar-light: var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg));
+  --orbit-lit-tint: var(--orbit-avatar-bg, var(--orbit-avatar-grey-bg));
+  --orbit-lit-light: var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg));
+  --orbit-lit-glow: var(--orbit-avatar-glow);
+}
+
+.orbit-type-badge,
+.orbit-type-mark,
+.orbit-status,
+.orbit-filter--active {
+  --orbit-lit-tint: var(--orbit-variant-bg);
+  /* Under the rim: a tag's edge has its colour, as the component's chip does. */
+  --orbit-lit-edge: var(--orbit-variant-border);
+  --orbit-lit-light: var(--orbit-variant-fg);
+  --orbit-lit-glow: var(--orbit-tag-glow);
+}
+
+/* An icon alone, like an avatar's initials, is clear of the brightest of the light. */
+.orbit-type-mark {
+  --orbit-lit-glow: var(--orbit-avatar-glow);
+}
+
+.orbit-avatar,
+.orbit-rail__monogram,
+.orbit-profile__avatar,
+.orbit-type-badge,
+.orbit-type-mark,
+.orbit-status,
+.orbit-filter--active {
   border: 1px solid transparent;
-  background-color: var(--orbit-avatar-tint);
+  background-color: var(--orbit-lit-edge, var(--orbit-lit-tint));
   background-image:
     radial-gradient(
       120% 120% at 12% 6%,
-      color-mix(in srgb, var(--orbit-avatar-light) var(--orbit-avatar-glow), transparent),
-      color-mix(in srgb, var(--orbit-avatar-light) calc(var(--orbit-avatar-glow) * 0.35), transparent) 34%,
+      color-mix(in srgb, var(--orbit-lit-light) var(--orbit-lit-glow), transparent),
+      color-mix(in srgb, var(--orbit-lit-light) calc(var(--orbit-lit-glow) * 0.35), transparent) 34%,
       transparent 62%
     ),
     radial-gradient(
       90% 90% at 92% 96%,
-      color-mix(in srgb, var(--orbit-avatar-light) calc(var(--orbit-avatar-glow) * 0.55), transparent),
+      color-mix(in srgb, var(--orbit-lit-light) calc(var(--orbit-lit-glow) * 0.55), transparent),
       transparent 48%
     ),
-    linear-gradient(var(--orbit-avatar-tint), var(--orbit-avatar-tint)),
+    linear-gradient(var(--orbit-lit-tint), var(--orbit-lit-tint)),
     var(--orbit-avatar-rim);
   background-origin: padding-box, padding-box, padding-box, border-box;
   background-clip: padding-box, padding-box, padding-box, border-box;
-  color: var(--orbit-avatar-light);
+  color: var(--orbit-lit-light);
 }
 
 ${AVATAR_COLORS.map(
@@ -196,23 +213,14 @@ ${AVATAR_COLORS.map(
 ).join("\n\n")}
 `;
 
-// The feedback tone has no `-primary` suffix, so its slug maps a little differently.
 const STATUS_BRIDGE = Object.values(STATUS_SLUGS)
-  .map((slug) => {
-    const tone = STATUS_TONE[slug];
-    if (tone === "feedback") {
-      return `[data-orbit-status="${slug}"] {
-  --orbit-variant-bg: var(--orbit-bg-feedback);
-  --orbit-variant-border: var(--orbit-border-feedback);
-  --orbit-variant-fg: var(--orbit-text-feedback);
-}`;
-    }
-    return `[data-orbit-status="${slug}"] {
-  --orbit-variant-bg: var(--orbit-bg-${tone}-primary);
-  --orbit-variant-border: var(--orbit-border-${tone});
-  --orbit-variant-fg: var(--orbit-text-${tone}-primary);
-}`;
-  })
+  .map(
+    (slug) => `[data-orbit-status="${slug}"] {
+  --orbit-variant-bg: var(--orbit-status-${slug}-bg);
+  --orbit-variant-border: color-mix(in srgb, var(--orbit-status-${slug}-fg) 24%, var(--orbit-status-${slug}-bg));
+  --orbit-variant-fg: var(--orbit-status-${slug}-fg);
+}`
+  )
   .join("\n");
 
 // ── Shell and rail ───────────────────────────────────────────────────────────
@@ -268,19 +276,55 @@ const CHROME = `
   font-variant-numeric: tabular-nums;
 }
 
-/* No room on a phone; the version is on the newest card of Changes too. */
-@media (max-width: 480px) {
+/* Without room the words give way to the icons, the two panels' first and Feedback plaatsen last:
+   out of sight, but still each button's name. With Changes it is sooner. */
+@media (max-width: 840px) {
+  .orbit-rail--changes .orbit-rail__item--panel .orbit-rail__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 700px) {
+  .orbit-rail__item--panel .orbit-rail__label,
+  .orbit-rail--changes .orbit-rail__item:not(.orbit-rail__item--inspector) .orbit-rail__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 520px) {
+  /* On the newest card of Changes too. */
   .orbit-root .orbit-rail__version {
     display: none;
   }
 
-  .orbit-rail--changes .orbit-rail__item:not(.orbit-rail__item--avatar) {
+  .orbit-rail__item:not(.orbit-rail__item--avatar) {
     padding: 0 var(--orbit-space-2);
   }
 
-  /* Variants and Changes side by side: the words stay, the icons give way. */
-  .orbit-rail--changes:has([data-orbit-variants-toggle]) .orbit-rail__item:not(.orbit-rail__item--avatar) > svg {
-    display: none;
+  .orbit-rail__item:not(.orbit-rail__item--inspector) .orbit-rail__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 450px) {
+  .orbit-rail .orbit-rail__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }
 
@@ -396,6 +440,21 @@ const CHROME = `
   margin-right: calc(var(--orbit-space-1) * -1);
   border-radius: var(--orbit-radius-full);
   background: var(--orbit-bg-brand-solid);
+}
+
+/* New replies: on the icon, with a black edge to keep it off the lines. */
+.orbit-rail__icon {
+  position: relative;
+  display: flex;
+}
+
+.orbit-rail__dot--icon {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  box-sizing: content-box !important;
+  margin: 0;
+  border: 2px solid var(--orbit-bg-chrome);
 }
 
 /* The profile: the viewer's monogram, a round chip the height of the rail's buttons. */
@@ -1532,38 +1591,34 @@ const POPOVER = `
 // ── Badges and pills ─────────────────────────────────────────────────────────
 
 const BADGES = `
-.orbit-type-badge {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--orbit-space-1);
-  height: 20px;
-  padding: 0 var(--orbit-space-1-5);
-  border: 1px solid var(--orbit-variant-border);
-  border-radius: var(--orbit-radius-sm);
-  background: var(--orbit-variant-bg);
-  color: var(--orbit-variant-fg);
-  font-size: var(--orbit-text-2xs);
-  font-weight: 500;
-  line-height: var(--orbit-leading-none);
-  letter-spacing: 0.3px;
-  text-transform: capitalize;
-}
-
-/* A status is a dot plus a word — the colour never carries the meaning alone. */
+/* The tags: a pill of the lit glass above, the shape of the component's chip. */
+.orbit-type-badge,
 .orbit-status {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
-  gap: var(--orbit-space-1-5);
   height: 20px;
-  padding: 0 var(--orbit-space-2);
-  border: 1px solid var(--orbit-variant-border);
   border-radius: var(--orbit-radius-full);
-  background: var(--orbit-variant-bg);
-  color: var(--orbit-variant-fg);
   font-size: var(--orbit-text-xs);
   font-weight: 500;
+  line-height: var(--orbit-leading-none);
+  white-space: nowrap;
+}
+
+.orbit-type-badge {
+  gap: var(--orbit-space-1);
+  padding: 0 var(--orbit-space-2) 0 var(--orbit-space-1-5);
+  text-transform: capitalize;
+}
+
+.orbit-type-badge svg {
+  opacity: 0.8;
+}
+
+/* A status is a dot plus a word — the colour never carries the meaning alone. */
+.orbit-status {
+  gap: var(--orbit-space-1-5);
+  padding: 0 var(--orbit-space-2);
 }
 
 .orbit-status::before {
@@ -1807,18 +1862,6 @@ const PANEL = `
   border-bottom: 1px solid var(--orbit-glass-hairline);
 }
 
-/* The panel without feedback: its name, where the two views are otherwise. */
-.orbit-panel__title {
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: var(--orbit-space-2);
-  padding-left: var(--orbit-space-2);
-  color: var(--orbit-text-primary);
-  font-size: var(--orbit-text-md);
-  font-weight: 600;
-}
-
 .orbit-panel__header .orbit-icon-button {
   align-self: center;
 }
@@ -1876,7 +1919,17 @@ const PANEL = `
   color: var(--orbit-text-secondary);
   font-size: var(--orbit-text-md);
   font-weight: 500;
+  white-space: nowrap;
   transition: color var(--orbit-duration) var(--orbit-ease);
+}
+
+/* Both tabs, their counts and the close button on one line of a phone. */
+@media (max-width: 400px) {
+  .orbit-root .orbit-tab {
+    gap: var(--orbit-space-1);
+    padding: 0 var(--orbit-space-2);
+    font-size: var(--orbit-text-xs);
+  }
 }
 
 .orbit-tab:hover {
@@ -1890,12 +1943,7 @@ const PANEL = `
   font-weight: 600;
 }
 
-/* The counter says how much is waiting in the tab you are not looking at. Once
-   you are in it, the list below answers that. */
-.orbit-tab--active .orbit-count {
-  display: none;
-}
-
+/* The tabs in a pane that has a title above them: the variants. */
 .orbit-subtabs {
   display: flex;
   gap: var(--orbit-space-1);
@@ -1939,9 +1987,29 @@ const PANEL = `
   color: var(--orbit-text-secondary);
 }
 
+.orbit-tab__count {
+  min-width: 14px;
+  color: var(--orbit-text-quaternary);
+  font-size: var(--orbit-text-2xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.orbit-tab--active .orbit-tab__count {
+  color: var(--orbit-text-secondary);
+}
+
+.orbit-tab__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--orbit-radius-full);
+  background: var(--orbit-text-primary);
+}
+
 .orbit-search {
   position: relative;
-  flex: 1 1 140px;
+  margin: var(--orbit-space-3) var(--orbit-space-4) var(--orbit-space-1);
 }
 
 .orbit-search__icon {
@@ -1959,19 +2027,6 @@ const PANEL = `
   min-height: 0;
   padding-left: var(--orbit-space-8);
   font-size: var(--orbit-text-sm);
-}
-
-/* The two tabs and the search share a row, and in a narrow panel each takes its own. */
-.orbit-panel__tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--orbit-space-2);
-  padding: var(--orbit-space-3) var(--orbit-space-4) var(--orbit-space-1);
-}
-
-.orbit-panel__tools .orbit-subtabs {
-  padding: 0;
 }
 
 .orbit-filters {
@@ -2004,15 +2059,16 @@ const PANEL = `
   color: var(--orbit-text-primary);
 }
 
-.orbit-filter--active {
-  border-color: var(--orbit-variant-border);
-  background: var(--orbit-variant-bg);
+/* On, it is the tag it filters by. */
+.orbit-filter--active,
+.orbit-filter--active:hover {
+  background-color: var(--orbit-lit-edge);
+  box-shadow: none;
   color: var(--orbit-variant-fg);
 }
 
 .orbit-filter--active:hover {
-  border-color: var(--orbit-variant-fg);
-  color: var(--orbit-variant-fg);
+  filter: brightness(1.12);
 }
 
 .orbit-list {
@@ -2162,10 +2218,7 @@ const CARD = `
   justify-content: center;
   width: 26px;
   height: 26px;
-  border: 1px solid var(--orbit-variant-border);
   border-radius: var(--orbit-radius-full);
-  background: var(--orbit-variant-bg);
-  color: var(--orbit-variant-fg);
 }
 `;
 
@@ -2201,26 +2254,24 @@ const COMMENTS = `
 }
 
 .orbit-comment--row .orbit-comment__head {
+  align-items: center;
   margin-bottom: 0;
 }
 
-.orbit-comment--row .orbit-comment__author {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
+/* No taller than the title's line: the tag must not cost the list a row. */
 .orbit-comment--row .orbit-status {
-  height: auto;
-  padding: 0;
-  border: 0;
-  background: none;
-  /* Without its pill the word is on the glass itself: only the dot keeps the colour. */
-  color: var(--orbit-text-secondary);
+  height: 18px;
 }
 
-.orbit-comment--row .orbit-status::before {
-  background: var(--orbit-variant-fg);
+/* What it is on, as the row's title: the component, then the element. */
+.orbit-comment__on {
+  display: flex;
+  align-items: center;
+  gap: var(--orbit-space-1-5);
+  min-width: 0;
+  color: var(--orbit-text-primary);
+  font-size: var(--orbit-text-sm);
+  font-weight: 600;
 }
 
 .orbit-comment__foot {
@@ -2228,6 +2279,8 @@ const COMMENTS = `
   align-items: center;
   justify-content: space-between;
   gap: var(--orbit-space-3);
+  color: var(--orbit-text-quaternary);
+  font-size: var(--orbit-text-xs);
 }
 
 /* The row's one action, as large as the row. */
@@ -2269,12 +2322,6 @@ const COMMENTS = `
 .orbit-place__text--pages {
   flex-shrink: 0;
   max-width: 50%;
-}
-
-.orbit-comment__label {
-  font-family: var(--orbit-font-mono);
-  font-size: var(--orbit-text-xs);
-  color: var(--orbit-text-quaternary);
 }
 
 .orbit-instance-comments {

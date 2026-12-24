@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LABELS } from "../../labels";
 import { relativeLuminance } from "../../styles/brand";
-import { TOKENS_CSS } from "../../styles/tokens";
+import { ANNOTATION_TYPES, STATUS_SLUGS, TOKENS_CSS } from "../../styles/tokens";
 import { AVATAR_COLORS, avatarColor, relativeTime } from "../format";
 
 describe("avatarColor", () => {
@@ -22,14 +22,19 @@ describe("avatarColor", () => {
     expect(new Set(names.map(avatarColor)).size).toBe(AVATAR_COLORS.length);
   });
 
-  it("keeps the initials readable, also over the glow", () => {
-    // Under the initials the glow is at most 0.6 of its strength (AVATARS in rules.ts).
-    const glow = (parseInt(/--orbit-avatar-glow: (\d+)%/.exec(TOKENS_CSS)![1], 10) / 100) * 0.6;
+  // Under the initials the glow is at most 0.6 of its strength, under a tag's words all of it, and
+  // a type's icon alone is lit as an avatar (AVATARS in rules.ts).
+  it.each([
+    ["initials", "avatar", 0.6, ["grey", ...AVATAR_COLORS].map((color) => `avatar-${color}`)],
+    ["a type's icon", "avatar", 0.6, ANNOTATION_TYPES.map((type) => `type-${type}`)],
+    ["a tag", "tag", 1, [...ANNOTATION_TYPES.map((type) => `type-${type}`), ...Object.values(STATUS_SLUGS).map((slug) => `status-${slug}`)]],
+  ])("keeps %s readable, also over the glow", (_, token, part, names) => {
+    const glow = (parseInt(new RegExp(`--orbit-${token}-glow: (\\d+)%`).exec(TOKENS_CSS)![1], 10) / 100) * part;
     const mix = (bg: string, fg: string) =>
       "#" + [1, 3, 5].map((i) => Math.round(parseInt(bg.slice(i, i + 2), 16) * (1 - glow) + parseInt(fg.slice(i, i + 2), 16) * glow).toString(16).padStart(2, "0")).join("");
-    for (const color of ["grey", ...AVATAR_COLORS]) {
+    for (const color of names) {
       const values = (part: string) =>
-        Array.from(TOKENS_CSS.matchAll(new RegExp(`--orbit-avatar-${color}-${part}: (#\\w+)`, "g")), (m) => m[1]);
+        Array.from(TOKENS_CSS.matchAll(new RegExp(`--orbit-${color}-${part}: (#\\w+)`, "g")), (m) => m[1]);
       const [bg, fg] = [values("bg"), values("fg")];
       expect(bg.length).toBeGreaterThanOrEqual(1);
       expect(fg.length).toBe(bg.length);

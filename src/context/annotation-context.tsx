@@ -1,5 +1,7 @@
 import React, { createContext, useState, useCallback, useEffect, useMemo, useRef, useReducer } from "react";
-import type { SendFailure,
+import type {
+  SendFailure,
+  PanelView,
   AnnotationContextValue,
   AnnotationProviderProps,
   Comment,
@@ -105,6 +107,7 @@ export function AnnotationProvider({
   // from the panel, which opens and closes without them.
   const annotationMode = viewer.showMarkers ?? settings.defaultVisible;
   const [panelOpen, setPanelOpenState] = useState(false);
+  const [pickedView, setPickedView] = useState<PanelView | null>(null);
   const [openThreadId, setActiveAnnotationId] = useState<string | null>(null);
 
   const setAnnotationMode = useCallback(
@@ -124,9 +127,10 @@ export function AnnotationProvider({
 
   // Reading the list or placing feedback, never both: turning one on turns the other off. Here
   // rather than on the rail, so the shortcut and the tour follow it too. Off leaves the other be.
-  const setPanelOpen = useCallback((open: boolean) => {
+  const setPanelOpen = useCallback((open: boolean, view?: PanelView) => {
     setPanelOpenState(open);
     if (!open) return;
+    setPickedView(view ?? null);
     setInspectorActiveState(false);
     // One place to read: the thread on a pin closes. A pin clicked after this opens over the page again.
     setActiveAnnotationId(null);
@@ -772,12 +776,18 @@ export function AnnotationProvider({
     [shownAnnotations, currentContext]
   );
 
+  // Without a pick it follows the annotations: a project may load them after mount.
+  const panelView: PanelView = !commentsConfig?.enabled
+    ? "annotations"
+    : pickedView ?? (shownAnnotations.length > 0 ? "annotations" : "feedback");
+
   const value = useMemo<AnnotationContextValue>(
     () => ({
       // The tour shows pins, also to a viewer who hid them. Their choice stays as it is.
       annotationMode: annotationMode || touring,
       setAnnotationMode,
       panelOpen,
+      panelView,
       setPanelOpen,
       activeAnnotationId,
       setActiveAnnotationId,
@@ -846,6 +856,7 @@ export function AnnotationProvider({
       annotationMode,
       setAnnotationMode,
       panelOpen,
+      panelView,
       activeAnnotationId,
       hoveredAnnotationId,
       inspectorActive,

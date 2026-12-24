@@ -2,7 +2,8 @@ import React from "react";
 import { createPortal } from "react-dom";
 import { SlidersIcon } from "../icons";
 import { cx } from "../utils/cx";
-import { splitVariantText } from "../utils/variants";
+import { useAnnotationsSafe } from "../context/use-annotations-safe";
+import { parseVariantLines, splitVariantText } from "../utils/variants";
 import { useStableId } from "../utils/use-stable-id";
 import { useTip } from "../hooks/use-tip";
 
@@ -12,8 +13,25 @@ interface VariantsChipProps {
   lines: string[];
 }
 
+/**
+ * The variants a comment was written in, when they differ from where the prototype starts: the ones
+ * on their default say nothing. Written without ids, Orbit can't tell which those are and applies
+ * nothing: then the chip only says what it read.
+ */
+export function CommentVariants({ varianten }: { varianten?: string }) {
+  const { labels } = useAnnotationsSafe();
+  const all = parseVariantLines(varianten);
+  const onlyText = !all.some((line) => line.id);
+  const lines = onlyText ? all : all.filter((line) => line.changed);
+  if (lines.length === 0) return null;
+  return React.createElement(VariantsChip, {
+    label: onlyText ? labels.variants : labels.variantsApplied,
+    lines: lines.map((line) => line.text),
+  });
+}
+
 /** That a comment was written in other variants, and in a tooltip which. */
-export function VariantsChip({ label, lines }: VariantsChipProps) {
+function VariantsChip({ label, lines }: VariantsChipProps) {
   const { open, place, anchorRef, tipRef, anchorProps } = useTip<HTMLDivElement>();
   const descriptionId = useStableId("orbit-variants-chip");
 

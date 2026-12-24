@@ -141,7 +141,7 @@ export function FeedbackMarkers() {
       setActiveAnnotationId(null);
       // Unless the viewer is somewhere else: someone else can have deleted it.
       if (!document.activeElement || document.activeElement === document.body) {
-        document.querySelector<HTMLElement>("[data-annotation-button]")?.focus();
+        document.querySelector<HTMLElement>('[data-annotation-button="feedback"]')?.focus();
       }
     }
   }, [about, activeAnnotationId, setActiveAnnotationId]);

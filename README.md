@@ -287,8 +287,8 @@ export default function RootLayout() {
 
 `OrbitShell` puts the app in a frame on top and the rail behind it, on black, in the
 studio's Radial look. The app scrolls in the frame: size its root with `100%`, not
-`100vh` or `h-screen`, or it runs 48px under the rail. **Feedback plaatsen** (the inspector) and **Annotaties en
-feedback** (the panel, bottom right above it). It renders the panel itself.
+`100vh` or `h-screen`, or it runs 48px under the rail. **Feedback plaatsen** is the inspector;
+**Annotaties** and **Feedback** each open their list, bottom right above it. It renders the panels itself.
 
 **The app's own popups.** Fixed elements inside the frame stay in it. Dialogs,
 popovers and toasts that portal to `document.body` would cover the rail; point them
@@ -648,7 +648,7 @@ follows the switch. A text in `{braces}` is a template (`"{count} open feedback"
 <AnnotationProvider
   annotations={data}
   currentRoute={pathname}
-  labels={{ nl: { panelTitle: "Notities" }, en: { panelTitle: "Notes" } }}
+  labels={{ nl: { viewAnnotations: "Notities" }, en: { viewAnnotations: "Notes" } }}
 >
 ```
 

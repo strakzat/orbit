@@ -7,16 +7,16 @@ import { cx } from "../utils/cx";
 import { useStableId } from "../utils/use-stable-id";
 import { findElementByAnnotationId } from "../utils/find-element";
 import { isOnPage, matchRoute, navigateTo } from "../utils/route-matching";
-import { answerId, isOpen } from "../utils/threads";
+import { answerId } from "../utils/threads";
 import { STATUS_SLUGS } from "../styles/tokens";
 import { XIcon, SearchIcon } from "../icons";
 import { TYPE_ICONS } from "../constants";
 import { fill } from "../labels";
 import { AnnotationCard } from "./annotation-card";
-import { CommentCard } from "./comment-card";
+import { FeedbackRow, type RowReplies } from "./feedback-row";
 import { ThreadPage, panelThreadOf, type PanelThread } from "./thread-page";
 import { Spotlight } from "./spotlight";
-import type { Comment, AnnotationType } from "../types";
+import type { Comment, AnnotationType, PanelView } from "../types";
 
 const ALL_TYPES: AnnotationType[] = [
   "documentation", "pro", "question", "con", "suggestion", "critical", "user-insight",
@@ -26,13 +26,28 @@ const ALL_STATUSES: Comment["status"][] = ["Open", "In behandeling", "In review"
 const RARE_STATUSES: Comment["status"][] = ["In review", "Afgewezen"];
 const UNRESOLVED: Comment["status"][] = ["Open", "In behandeling", "In review"];
 
+/**
+ * The two panels over the rail, the annotations and the feedback, each under its own button and in
+ * the same place. Both stay mounted while closed, so each keeps its own tab, filters and search.
+ */
 export function AnnotationPanel() {
   useAnnotationStyles();
+  const { commentsConfig } = useAnnotations();
+  return React.createElement(
+    React.Fragment,
+    null,
+    React.createElement(PanelList, { view: "annotations" }),
+    commentsConfig && React.createElement(PanelList, { view: "feedback" })
+  );
+}
+
+function PanelList({ view }: { view: PanelView }) {
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const {
-    panelOpen,
+    panelOpen: anyOpen,
+    panelView,
     setPanelOpen,
     activeAnnotationId,
     setActiveAnnotationId,
@@ -56,21 +71,16 @@ export function AnnotationPanel() {
     threadVariantsApplied,
   } = useAnnotations();
 
-  // A project that writes no annotations uses Orbit for its feedback: open there.
-  // Until the viewer picks one, it follows the annotations: a project may load them after mount.
-  const [pickedView, setView] = useState<"annotations" | "feedback" | null>(null);
-  const view = !commentsConfig
-    ? "annotations"
-    : pickedView ?? (allAnnotations.length > 0 ? "annotations" : "feedback");
+  const panelOpen = anyOpen && panelView === view;
   const [tab, setTab] = useState<"page" | "all">("page");
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<Set<AnnotationType>>(new Set());
   const [statusFilter, setStatusFilter] = useState<Set<Comment["status"]>>(new Set(UNRESOLVED));
   const panelRef = useRef<HTMLDivElement>(null);
-  // Where each list stood, kept while the panel is closed: it opens there again. Each view and tab
+  // Where each list stood, kept while the panel is closed: it opens there again. Each tab
   // its own, and "Deze pagina" per route, as it is another list on another page.
   const scrolls = useRef(new Map<string, ScrollMemory>());
-  const scrollKey = tab === "page" ? `${view}:page:${currentRoute}` : `${view}:all`;
+  const scrollKey = tab === "page" ? `page:${currentRoute}` : "all";
   if (!scrolls.current.has(scrollKey)) scrolls.current.set(scrollKey, { top: 0 });
   const listScroll = useRememberedScroll<HTMLDivElement>(scrolls.current.get(scrollKey)!);
   const activeCardRef = useRef<HTMLDivElement>(null);
@@ -101,19 +111,14 @@ export function AnnotationPanel() {
     openPage(next, opener);
   };
 
-  // In the tour the panel opens on the sample annotation, and after it on what it usually does.
-  // The panel stays mounted while it's closed, so what was filtered before a replay would hide it.
+  // The panel stays mounted while it's closed, so what was filtered before a replay of the tour
+  // would hide its samples. After it, a type picked among them may not be among the project's.
   useEffect(() => {
     if (tourStep === "panel") {
-      setView("annotations");
       setSearchQuery("");
-      setTypeFilter(new Set());
       setStatusFilter(new Set(UNRESOLVED));
-    } else if (tourStep === null) {
-      setView(null);
-      // A type picked among the samples may not be among the project's.
-      setTypeFilter(new Set());
     }
+    if (tourStep === "panel" || tourStep === null) setTypeFilter(new Set());
   }, [tourStep]);
 
   // A closed panel opens on the list again.
@@ -157,6 +162,8 @@ export function AnnotationPanel() {
   }, [threadOpen, thread, currentRoute, threadVariantsApplied]);
 
   const { panelWidth, panelHeight } = settings;
+  const title =
+    view === "feedback" ? labels.viewFeedback : commentsConfig ? labels.viewAnnotations : labels.panelTitleAnnotations;
 
   // Auto-scroll to active annotation card
   useEffect(() => {
@@ -169,8 +176,8 @@ export function AnnotationPanel() {
     // Move focus out before unmounting, and hand it back to the rail's button that
     // opened the panel rather than dropping it at the top of the document.
     setPanelOpen(false);
-    document.querySelector<HTMLElement>("[data-annotation-button]")?.focus();
-  }, [setPanelOpen]);
+    document.querySelector<HTMLElement>(`[data-annotation-button="${view}"]`)?.focus();
+  }, [setPanelOpen, view]);
 
   useEffect(() => {
     if (!panelOpen) return;
@@ -185,13 +192,13 @@ export function AnnotationPanel() {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [panelOpen, close, back, threadOpen]);
 
-  // What is under each comment, for its card: how many replies, and whether one is new.
+  // What is under each comment, for its card: how many replies, and how many are new.
   const replies = useMemo(() => {
-    const under = new Map<string, { count: number; unseen: boolean }>();
+    const under = new Map<string, RowReplies>();
     if (!commentsConfig?.replies) return under;
     const add = (id: string, replyId: string) => {
-      const { count, unseen } = under.get(id) ?? { count: 0, unseen: false };
-      under.set(id, { count: count + 1, unseen: unseen || unseenReplyIds.has(replyId) });
+      const { count, unseen } = under.get(id) ?? { count: 0, unseen: 0 };
+      under.set(id, { count: count + 1, unseen: unseen + (unseenReplyIds.has(replyId) ? 1 : 0) });
     };
     for (const c of allReplies) if (c.parentId) add(c.parentId, c.id);
     // An old answer is a reply too.
@@ -237,50 +244,56 @@ export function AnnotationPanel() {
     return true;
   });
 
-  const tabCounts = {
-    annotations: currentAnnotations.length,
-    feedback: pageFeedback.filter((c) => isOpen(c.status)).length,
-  };
+  const tabs = [
+    {
+      key: "page" as const,
+      label: labels.tabCurrentPage,
+      count: view === "annotations" ? currentAnnotations.length : pageFeedback.filter(passesStatus).length,
+      unseen: view === "feedback" && pageFeedback.some((c) => !!replies.get(c.id)?.unseen),
+    },
+    {
+      key: "all" as const,
+      label: labels.tabAll,
+      count: view === "annotations" ? allAnnotations.length : allFeedback.filter(passesStatus).length,
+      // Only what the other tab doesn't have: this one is where to look for it.
+      unseen: view === "feedback" && allFeedback.some((c) => !!replies.get(c.id)?.unseen && !pageFeedback.includes(c)),
+    },
+  ];
 
-  // No separate title bar: the panel's name lives in aria-label, and repeating
-  // "Annotaties & Feedback" above two tabs called Annotaties and Feedback was a
-  // row that said nothing. Close moves into the tab row. The panel no longer drags:
-  // it stays above the rail's button that opens it.
+  // No title: the panel's name is its button on the rail, which is lit, and its aria-label. The panel
+  // doesn't drag: it stays above the button that opens it.
   //
   // Two toggle buttons rather than an ARIA tablist: a tablist announces arrow-key
   // navigation, and we would be claiming a keyboard contract we do not implement.
   const header = React.createElement(
     "div",
     { className: "orbit-panel__header" },
-    // Without feedback there is one view, and nothing to switch between.
-    !commentsConfig
-      ? React.createElement(
-          "h2",
-          { className: "orbit-panel__title" },
-          labels.panelTitleAnnotations,
-          tabCounts.annotations > 0 && React.createElement("span", { className: "orbit-count" }, tabCounts.annotations)
-        )
-      : React.createElement(
-          "div",
-          { className: "orbit-tabs" },
-          ...(["annotations", "feedback"] as const).map((v) =>
+    React.createElement(
+      "div",
+      { className: "orbit-tabs" },
+      ...tabs.map((t) =>
+        React.createElement(
+          "button",
+          {
+            key: t.key,
+            type: "button",
+            className: cx("orbit-tab", tab === t.key && "orbit-tab--active"),
+            onClick: () => setTab(t.key),
+            "aria-pressed": tab === t.key,
+          },
+          t.label,
+          React.createElement("span", { className: "orbit-tab__count" }, t.count),
+          // New replies behind the tab you are not on; on it, the rows say so.
+          t.unseen &&
+            tab !== t.key &&
             React.createElement(
-              "button",
-              {
-                key: v,
-                type: "button",
-                className: cx("orbit-tab", view === v && "orbit-tab--active"),
-                onClick: () => setView(v),
-                "aria-pressed": view === v,
-              },
-              v === "annotations" ? labels.viewAnnotations : labels.viewFeedback,
-              // Both counters are page-filtered, so the two tabs answer the same
-              // question: how much is there to look at right here.
-              tabCounts[v] > 0 &&
-                React.createElement("span", { className: "orbit-count" }, tabCounts[v])
+              "span",
+              { className: "orbit-tab__dot" },
+              React.createElement("span", { className: "orbit-sr-only" }, `, ${labels.markerUnseen}`)
             )
-          )
-        ),
+        )
+      )
+    ),
     React.createElement(
       "button",
       {
@@ -290,42 +303,6 @@ export function AnnotationPanel() {
         "aria-label": labels.closePanel,
       },
       React.createElement(XIcon, { size: 16 })
-    )
-  );
-
-  const subTabs = React.createElement(
-    "div",
-    { className: "orbit-subtabs" },
-    ...[
-      {
-        key: "page" as const,
-        label: labels.tabCurrentPage,
-        count:
-          view === "annotations"
-            ? currentAnnotations.length
-            : pageFeedback.filter(passesStatus).length,
-      },
-      {
-        key: "all" as const,
-        label: labels.tabAll,
-        count:
-          view === "annotations"
-            ? allAnnotations.length
-            : allFeedback.filter(passesStatus).length,
-      },
-    ].map((t) =>
-      React.createElement(
-        "button",
-        {
-          key: t.key,
-          type: "button",
-          className: cx("orbit-subtab", tab === t.key && "orbit-subtab--active"),
-          onClick: () => setTab(t.key),
-          "aria-pressed": tab === t.key,
-        },
-        t.label,
-        React.createElement("span", { className: "orbit-subtab__count" }, t.count)
-      )
     )
   );
 
@@ -475,18 +452,14 @@ export function AnnotationPanel() {
           feedbackEmpty.message
         )
       : filteredFeedback.map((c: Comment) =>
-          React.createElement(CommentCard, {
+          React.createElement(FeedbackRow, {
             key: c.id,
             comment: c,
             replies: replies.get(c.id),
-            inList: true,
-            hidePages: tab === "page",
+            hidePage: tab === "page",
             isActive:
               activeAnnotationId !== null &&
               (c.annotationId === activeAnnotationId || threadIdOf(c) === activeAnnotationId),
-            activateLabel: c.label
-              ? fill(labels.feedbackFromOn, { name: c.auteur, label: c.label })
-              : fill(labels.feedbackFrom, { name: c.auteur }),
             // Same model as an annotation card: the thread is the panel's next page.
             onSelect: c.annotationId
               ? (e: React.MouseEvent<HTMLElement>) => {
@@ -495,10 +468,10 @@ export function AnnotationPanel() {
                   if (c.pagina && !isOnPage(c, currentRoute, componentsOnPage)) navigateTo(c.pagina);
                 }
               : undefined,
-            onMouseEnter: c.annotationId
+            onHoverStart: c.annotationId
               ? () => setHover({ key: `f:${c.id}`, el: findElementByAnnotationId(c.annotationId!, c.label) })
               : undefined,
-            onMouseLeave: () => setHover(null),
+            onHoverEnd: () => setHover(null),
           })
         )
   );
@@ -523,7 +496,7 @@ export function AnnotationPanel() {
         // Bottom right above the rail, by the stylesheet; only the project's size is inline.
         style: { width: panelWidth, height: panelHeight },
         role: "complementary",
-        "aria-label": commentsConfig ? labels.panelTitle : labels.panelTitleAnnotations,
+        "aria-label": title,
         lang: language,
       },
       // Two pages over each other: the list, and the thread pushed over it. The one out of view is
@@ -532,7 +505,7 @@ export function AnnotationPanel() {
         "div",
         { className: cx("orbit-panel__page", "orbit-panel__page--list", !threadOpen && "orbit-panel__page--in") },
         header,
-        React.createElement("div", { className: "orbit-panel__tools" }, subTabs, search),
+        search,
         filters,
         view === "annotations" ? annotationList : feedbackList
       ),
@@ -550,7 +523,7 @@ export function AnnotationPanel() {
             // A new thread is a new page: its comments start empty rather than the last one's.
             key: thread.kind === "annotation" ? `a:${thread.annotation.id}` : `f:${thread.id}`,
             thread,
-            backLabel: view === "annotations" ? labels.viewAnnotations : labels.viewFeedback,
+            backLabel: title,
             backRef,
             onBack: back,
             onClose: close,

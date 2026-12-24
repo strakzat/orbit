@@ -85,6 +85,15 @@ export function placeTrail(pagina: string | undefined, element: string, home: st
   return [...shown, element].filter(Boolean).join(" / ");
 }
 
+/**
+ * An element's label as a title: its text without the tag, `Doelen` for `<h2> Doelen`. The tag is
+ * for telling elements apart while picking; an element without text has nothing else.
+ */
+export function elementTitle(label: string | undefined): string {
+  const text = (label ?? "").trim();
+  return text.replace(/^<[\w-]+>\s*/, "") || text;
+}
+
 /** Pushes a route target onto history and lets a listening router pick it up. */
 export function navigateTo(target: string): void {
   if (!target || target === "global") return;
