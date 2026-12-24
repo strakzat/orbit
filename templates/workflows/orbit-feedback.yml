@@ -29,6 +29,8 @@ jobs:
       NOTION_DATABASE_ID: ${{ secrets.NOTION_DATABASE_ID }}
       NOTION_PROJECT_ID: ${{ github.event.inputs.project || secrets.NOTION_PROJECT_ID }}
       GH_TOKEN: ${{ secrets.ORBIT_GH_TOKEN || github.token }}
+      # Repository variable: de agent die de klant bij een reactie leest; leeg is Claude.
+      ORBIT_AGENT: ${{ vars.ORBIT_AGENT }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -106,8 +108,11 @@ jobs:
 
                   Orbit-Feedback: <notion-page-id>
 
+              Zet de comment op één regel, ook als de klant er meer schreef; de
+              trailer komt eronder.
+
             - Schrijf bij elk gecommit punt een `reply` in `.orbit/results.json`: wat de
-              klant na de merge leest, namens Strakzat.
+              klant na de merge leest, van degene die merget, met jouw naam erbij.
               { "<id>": { "reply": "<1 tot 3 zinnen Nederlands>" } }
               Zeg wat er aangepast is en waar je het ziet. Geen bestandsnamen, vaktaal,
               beloftes of kanttekeningen; niets wat niet in de commit zit. Heeft de
@@ -167,8 +172,11 @@ jobs:
           # Alleen echt gecommitte punten naar "In review"; de rest — overgeslagen
           # of, bij een max-turns stop, half werk zonder commit — terug naar Open,
           # zodat geen enkel punt op "In review" blijft hangen zonder wijziging.
-          COMMITTED=$(git log "$BASE..HEAD" --format=%b \
-            | sed -n 's/^Orbit-Feedback:[[:space:]]*//p' | sort -u)
+          # Alleen punten van deze run: een comment staat geciteerd in de commit.
+          COMMITTED=$(comm -12 \
+            <(jq -r '.items[].id' .orbit/feedback.json | sort -u) \
+            <(git log "$BASE..HEAD" --format=%b \
+              | sed -n 's/^Orbit-Feedback:[[:space:]]*//p' | sort -u))
           if [ -n "$COMMITTED" ]; then
             npx orbit-feedback status $COMMITTED --set "In review" --pr "$PR_URL"
           fi

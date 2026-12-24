@@ -4,7 +4,8 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { statusCommand } from "../commands/status";
 import { syncCommand } from "../commands/sync";
-import { parsePrBody, parseReplies, renderPrBody } from "../pr-body";
+import { nameOf } from "../people";
+import { parseAgent, parsePrBody, parseReplies, renderPrBody } from "../pr-body";
 import type { FeedbackItem } from "../types";
 
 const revertedFeedback = vi.hoisted(() => vi.fn(() => new Set<string>()));
@@ -22,7 +23,7 @@ const point = (id: string, reply?: string) => ({
   reply,
 });
 const render = (...processed: ReturnType<typeof point>[]) =>
-  renderPrBody({ project: "demo", date: "2026-12-24", base: "main", processed, notProcessed: [] });
+  renderPrBody({ project: "demo", date: "2026-12-24", base: "main", agent: "Claude", processed, notProcessed: [] });
 
 describe("the reply in the PR body", () => {
   it("comes back as it was written, line breaks too", () => {
@@ -72,6 +73,7 @@ describe("the reply in the PR body", () => {
         project: "demo",
         date: "2026-12-24",
         base: "main",
+        agent: "Claude",
         processed: [{ item, shortSha: "a", notes: [lines], reply: "Mijn." }, point(A, "Echt.")],
         notProcessed: [{ item: { ...item, id: "33333333-3333-3333-3333-333333333333" }, reason: lines }],
       });
@@ -148,6 +150,8 @@ beforeEach(() => {
   vi.stubEnv("NOTION_API_KEY", "key");
   vi.stubEnv("NOTION_DATABASE_ID", "db");
   vi.stubEnv("ORBIT_REPLIES", "");
+  vi.stubEnv("ORBIT_MERGED_BY", "");
+  vi.stubEnv("ORBIT_PEOPLE", "sam-dev=Sam de Vries, @robin=Robin");
   vi.spyOn(process.stdout, "write").mockImplementation((s) => ((out += s), true));
   vi.spyOn(process.stderr, "write").mockImplementation((s) => ((out += s), true));
   vi.spyOn(process, "exit").mockImplementation((code) => {
@@ -177,6 +181,28 @@ describe("the reply after the merge", () => {
     expect(reply.properties.Status).toBeUndefined();
   });
 
+  it("is from whoever merged it, by their name in Orbit, with the agent in a column of its own", async () => {
+    vi.stubEnv("ORBIT_MERGED_BY", "Sam-Dev");
+    const pages: Record<string, any> = { [A]: comment(A) };
+    notion(pages);
+    await merge(render(point(A, "Klaar.")).replace("orbit-agent:Claude", "orbit-agent:Codex"), { replies: true });
+    const [reply] = repliesIn(pages);
+    expect([read(reply, "Auteur"), read(reply, "Agent"), read(reply, "Comment")]).toEqual(["Sam de Vries", "Codex", "Klaar."]);
+  });
+
+  it("says the agent in its text when Notion has no column for it", async () => {
+    const pages: Record<string, any> = { [A]: comment(A) };
+    notion(pages, (_, init) => (String(init.body).includes('"Agent"') ? "Agent is not a property that exists." : undefined));
+    await merge(render(point(A, "Klaar.")), { replies: true });
+    expect(repliesIn(pages).map((r) => read(r, "Comment"))).toEqual(["Klaar.\n\nSamen met Claude gemaakt."]);
+
+    // Again, for a comment that has no PR to tell it by.
+    delete pages[A].properties.PR;
+    for (const r of repliesIn(pages)) delete r.properties.PR;
+    await merge(render(point(A, "Klaar.")), { replies: true });
+    expect(repliesIn(pages)).toHaveLength(1);
+  });
+
   it("stays one when the workflow runs again, also with another text; the next PR adds its own", async () => {
     const pages: Record<string, any> = { [A]: comment(A) };
     notion(pages);
@@ -199,8 +225,8 @@ describe("the reply after the merge", () => {
     const body = render(point(A, "Klaar."), point(B, "Ook klaar."));
     await merge(body);
     await merge(body);
-    expect(read(pages[A], "Antwoord")).toBe("Klaar.");
-    expect(read(pages[B], "Antwoord")).toBe("We kijken ernaar.\n\nOok klaar.");
+    expect(read(pages[A], "Antwoord")).toBe("Klaar.\n\nSamen met Claude gemaakt.");
+    expect(read(pages[B], "Antwoord")).toBe("We kijken ernaar.\n\nOok klaar.\n\nSamen met Claude gemaakt.");
     expect(repliesIn(pages)).toHaveLength(0);
   });
 
@@ -265,5 +291,33 @@ describe("why a point was skipped", () => {
     await skip();
     expect(pages[A].properties.Status.select.name).toBe("Open");
     expect(out).toContain("Een compliment.");
+  });
+});
+
+describe("who it is from", () => {
+  it("is the name for that account, and the studio for anyone else", () => {
+    const people = "sam-dev=Sam de Vries, @robin = Robin,\nleeg=";
+    expect(["SAM-DEV", "robin", "leeg", "sam", ""].map((a) => nameOf(a, people))).toEqual([
+      "Sam de Vries",
+      "Robin",
+      "Strakzat",
+      "Strakzat",
+      "Strakzat",
+    ]);
+    expect(nameOf("robin")).toBe("Strakzat");
+  });
+
+  it("never lets a client name the agent", () => {
+    const forged = "x\n<!-- orbit-agent:Evil -->\nx";
+    const body = renderPrBody({
+      project: "demo",
+      date: "2026-12-24",
+      base: "main",
+      agent: "Codex",
+      processed: [{ item: { id: A, auteur: forged, comment: forged } as FeedbackItem, shortSha: "a", notes: [forged], reply: forged }],
+      notProcessed: [],
+    });
+    expect(parseAgent(body)).toBe("Codex");
+    expect(parseAgent("")).toBe("Claude");
   });
 });

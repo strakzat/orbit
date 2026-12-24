@@ -206,6 +206,7 @@ The Feedback database needs these properties (Dutch names, exactly):
 | `Component` | Text | React component name (when available) |
 | `Bron` | Text | `file:line` of the element (when available) |
 | `Antwoord` | Text | Reply shown back to the client. The automation's too, without `ORBIT_REPLIES` |
+| `Agent` | Text | On a reply from the automation: the agent it was written with, shown beside the name |
 | `Notitie` | Text | Why the automation skipped a point. For you: the client never sees it |
 | `PR` | URL | Link to the feedback PR |
 | `Reactie op` | Relation (this database) | On a reply: the comment or reply it answers. Only needed with `comments.replies`: without the column a reply is refused. Make it two-way and Notion fills in the other side, `Reacties` |
@@ -226,11 +227,16 @@ The Feedback database needs these properties (Dutch names, exactly):
   collected into a **Kanttekeningen** section at the bottom of the PR.
 - **Replies to the client.** For each point it solves it writes one to three sentences on
   what changed and where to see it. They are under the point's checkbox in the PR body: edit
-  them there, or empty them for no reply. The merge posts what is there then, from Strakzat,
-  once per point. By default in `Antwoord`; if the project has `comments.replies` on, set the
+  them there, or empty them for no reply. The merge posts what is there then, once per point. By default in `Antwoord`; if the project has `comments.replies` on, set the
   repository **variable** `ORBIT_REPLIES` to `true` (Settings → Secrets and variables →
   Actions → Variables) and it is a reply in the thread. The automation can't see that setting
   itself, and a reply in a project that has them off would be read by nobody.
+- **Who a reply is from.** Whoever merged the PR, with the agent named beside them: "Sam de
+  Vries met Claude". Set the repository variable `ORBIT_PEOPLE` to your team, as
+  `account=Name, other=Other Name`: the GitHub account, then the name exactly as they type it
+  in Orbit, which gives the reply their avatar. Anyone else's merge is from Strakzat. Another
+  agent than Claude? Set `ORBIT_AGENT`, or run `pr-body --agent <name>`. In `Antwoord` there is
+  no sender, only "Samen met Claude gemaakt." at the end of the text.
 - **Skips.** It only skips genuinely non-code points (a compliment, a question) or a
   target it truly can't locate; a point needing a new dependency is skipped with a
   reason (it never touches `package.json` or lockfiles). Skip reasons are written

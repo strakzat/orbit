@@ -1,8 +1,9 @@
 import { readFileSync } from "node:fs";
-import { postReply, updateStatus } from "../notion";
+import { postReply, updateStatus, type ReplyFrom } from "../notion";
 import { listFeedbackCommits, liveFeedback, revert, revertedFeedback } from "../git";
-import { parsePrBody, parsePrMeta, parseReplies } from "../pr-body";
-import { type Args, flagStr, flagBool, fail, run, sleep } from "../util";
+import { parseAgent, parsePrBody, parsePrMeta, parseReplies } from "../pr-body";
+import { nameOf } from "../people";
+import { type Args, flagStr, flagBool, fail, run, tryRun, sleep } from "../util";
 
 export async function syncCommand(args: Args): Promise<void> {
   const pr = flagStr(args, "pr");
@@ -81,7 +82,11 @@ export async function syncCommand(args: Args): Promise<void> {
       process.stdout.write(`${alsoRejected.length} punt(en) → Afgewezen.\n`);
     }
     // Last: a reply Notion refuses must not keep the rest from its status.
-    await postReplies(resolved, parseReplies(body), flagBool(args, "replies") || process.env.ORBIT_REPLIES === "true");
+    await postReplies(resolved, parseReplies(body), {
+      asReply: flagBool(args, "replies") || process.env.ORBIT_REPLIES === "true",
+      auteur: nameOf(process.env.ORBIT_MERGED_BY || (bodyFile ? "" : mergedBy(pr)), process.env.ORBIT_PEOPLE),
+      agent: parseAgent(body),
+    });
   }
 
   if (rejected.length === 0 && !merged) {
@@ -89,7 +94,13 @@ export async function syncCommand(args: Args): Promise<void> {
   }
 }
 
-async function postReplies(ids: string[], replies: Map<string, string | null>, asReply: boolean): Promise<void> {
+/** The GitHub account that merged it, on a run by hand. */
+function mergedBy(pr: string): string {
+  const res = tryRun("gh", ["pr", "view", pr, "--json", "mergedBy", "-q", ".mergedBy.login"]);
+  return res.ok ? res.stdout : "";
+}
+
+async function postReplies(ids: string[], replies: Map<string, string | null>, from: ReplyFrom): Promise<void> {
   let posted = 0;
   const failed: string[] = [];
   for (const id of ids) {
@@ -99,7 +110,7 @@ async function postReplies(ids: string[], replies: Map<string, string | null>, a
     }
     if (!text) continue;
     try {
-      if (await postReply(id, text, asReply)) posted++;
+      if (await postReply(id, text, from)) posted++;
     } catch (err) {
       failed.push(`${id}: ${err instanceof Error ? err.message : String(err)}`);
     }

@@ -93,6 +93,14 @@ export function CommentCard({
       setDeleting(false);
     }
   };
+  const when =
+    comment.delivery === "sending"
+      ? labels.commentSending
+      : comment.delivery === "failed"
+        ? labels.commentNotSent
+        : comment.aangemaakt && relativeTime(comment.aangemaakt, labels);
+  // Never the name alone for what an agent wrote along with them.
+  const byline = [comment.agent && fill(labels.replyWithAgent, { agent: comment.agent }), when].filter(Boolean).join(" · ");
   return React.createElement(
     "div",
     {
@@ -115,19 +123,12 @@ export function CommentCard({
       React.createElement(
         "div",
         { className: "orbit-comment__head" },
+        // Together, so that beside a long name who it was written with moves down as one.
         React.createElement(
           "span",
-          { className: "orbit-comment__author" },
-          comment.auteur
-        ),
-        React.createElement(
-          "span",
-          { className: "orbit-comment__time-rel" },
-          comment.delivery === "sending"
-            ? labels.commentSending
-            : comment.delivery === "failed"
-              ? labels.commentNotSent
-              : comment.aangemaakt && relativeTime(comment.aangemaakt, labels)
+          { className: "orbit-comment__by" },
+          React.createElement("span", { className: "orbit-comment__author" }, comment.auteur),
+          React.createElement("span", { className: "orbit-comment__time-rel" }, byline)
         ),
         // Before the status, so the status stays at the edge while this is out of sight.
         canEmoji &&

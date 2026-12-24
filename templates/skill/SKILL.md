@@ -52,8 +52,10 @@ moeten gezet zijn.
      Orbit-Feedback: <notion-page-id>
      ```
 
+     Zet de comment op één regel, ook als de klant er meer schreef; de trailer komt eronder.
+
      Schrijf er in `.orbit/results.json` een `reply` bij: wat de klant na de merge leest,
-     namens Strakzat.
+     van degene die merget, met jouw naam erbij ("met Claude").
 
      ```json
      { "<notion-page-id>": { "reply": "De knop is nu groter en staat bovenaan de pagina." } }
@@ -72,7 +74,8 @@ moeten gezet zijn.
 
      De reden is voor ons: hij komt in de kolom `Notitie`, die de klant niet ziet.
 
-4. **Open de PR.**
+4. **Open de PR.** Ben je een andere agent dan Claude? Geef je naam mee met
+   `pr-body --agent "<naam>"`: die leest de klant bij de reactie.
 
    ```bash
    npx orbit-feedback pr-body > .orbit/pr-body.md

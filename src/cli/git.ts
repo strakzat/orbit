@@ -3,6 +3,7 @@ import { run, tryRun } from "./util";
 export const TRAILER = "Orbit-Feedback";
 export const REVERT_TRAILER = "Orbit-Feedback-Revert";
 export const NOTE_TRAILER = "Kanttekening";
+const TRAILER_RE = new RegExp(`^(${TRAILER}|${REVERT_TRAILER}):\\s*(.+)$`, "gim");
 
 export interface FeedbackCommit {
   sha: string;
@@ -65,21 +66,18 @@ function readCommits(range: string[]): FeedbackCommit[] {
   const records = raw.split("\x1e").map((r) => r.trim()).filter(Boolean);
   return records.map((record) => {
     const [sha, subject, body = ""] = record.split("\x00");
+    // A commit is about one point, and its trailer comes last: the client's comment is quoted above it.
+    const trailer = [...body.matchAll(TRAILER_RE)].pop();
+    const isRevert = trailer?.[1].toLowerCase() === REVERT_TRAILER.toLowerCase();
     return {
       sha,
       shortSha: sha.slice(0, 7),
       subject: subject ?? "",
-      feedbackId: trailerValue(body, TRAILER),
-      revertId: trailerValue(body, REVERT_TRAILER),
+      feedbackId: isRevert ? undefined : trailer?.[2].trim(),
+      revertId: isRevert ? trailer?.[2].trim() : undefined,
       notes: trailerValues(body, NOTE_TRAILER),
     };
   });
-}
-
-function trailerValue(body: string, key: string): string | undefined {
-  const re = new RegExp(`^${key}:\\s*(.+)$`, "im");
-  const m = body.match(re);
-  return m ? m[1].trim() : undefined;
 }
 
 /** All values for a line-anchored `key: ...` trailer (a commit may have several). */

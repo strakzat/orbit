@@ -179,6 +179,8 @@ export interface AnnotationLabels {
   repliesLabel: string;
   /** Who an old `Antwoord` is from, once it shows as a reply. */
   replyAnswerAuthor: string;
+  /** After the author's name, `{agent}`: the agent it was written with. */
+  replyWithAgent: string;
   /** On a card in the panel: how many replies there are, one or more. */
   replyCountOne: string;
   replyCount: string;
@@ -625,6 +627,8 @@ export interface Comment {
    * comment shows on every page the component is on, and `annotationId` is the component's selector.
    */
   component?: string;
+  /** The agent that wrote it with `auteur`, who approved it: "Claude". Only the automation sets it. */
+  agent?: string;
   /** Emoji given to it, with `comments.emoji` on. */
   emoji?: CommentEmoji[];
   /** Only in the browser that wrote it, until the API's list has it. */

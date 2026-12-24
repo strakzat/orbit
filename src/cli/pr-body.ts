@@ -18,9 +18,13 @@ export interface RenderInput {
   project: string;
   date: string;
   base: string;
+  /** Who does the work and writes the replies: "Claude". */
+  agent: string;
   processed: ProcessedEntry[];
   notProcessed: NotProcessedEntry[];
 }
+
+export const DEFAULT_AGENT = "Claude";
 
 const NOTION_ID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}/;
 const CHECKLIST_LINE_RE = new RegExp(
@@ -46,7 +50,7 @@ function truncate(text: string, max = 120): string {
 function meta(item: FeedbackItem): string {
   return [item.pagina, item.component]
     .filter(Boolean)
-    .map((s) => `\`${s.replace(/[\s`]+/g, " ").trim()}\``)
+    .map((s) => `\`${s.replace(/[\s`<]+/g, " ").trim()}\``)
     .join(" · ");
 }
 
@@ -63,7 +67,7 @@ function renderReply(id: string, reply: unknown): string[] {
 
 /** Renders the PR body with a machine-parseable checklist. */
 export function renderPrBody(input: RenderInput): string {
-  const { project, date, base, processed, notProcessed } = input;
+  const { project, date, base, agent, processed, notProcessed } = input;
   const lines: string[] = [];
 
   lines.push(`## Feedback ${date} · ${project}`);
@@ -75,8 +79,8 @@ export function renderPrBody(input: RenderInput): string {
   );
   lines.push("");
   lines.push(
-    "De tekst onder een punt leest de klant na de merge, als reactie van Strakzat. Pas hem " +
-      "hier gerust aan. Leeg is geen reactie."
+    "De tekst onder een punt leest de klant na de merge, als reactie van wie merget, met " +
+      `${inline(agent)} erbij genoemd. Pas hem hier gerust aan. Leeg is geen reactie.`
   );
   lines.push("");
 
@@ -121,6 +125,7 @@ export function renderPrBody(input: RenderInput): string {
     lines.push("");
   }
 
+  lines.push(`<!-- orbit-agent:${inline(agent)} -->`);
   lines.push(`<!-- orbit-feedback v1 project=${project} base=${base} -->`);
   lines.push("");
 
@@ -175,8 +180,16 @@ export function parseReplies(body: string): Map<string, string | null> {
   return replies;
 }
 
-/** Extracts `project`/`base` from the trailing HTML comment, if present. */
+/** Who wrote the replies in it. Alone on its line, so a client's words can't name another. */
+export function parseAgent(body: string): string {
+  return body.match(/^<!-- orbit-agent:(.+) -->\r?$/m)?.[1].trim() || DEFAULT_AGENT;
+}
+
+/**
+ * Extracts `project`/`base` from the trailing HTML comment, if present: the last one alone on its
+ * line, so a client's words can't name another base. Never one that git would read as an option.
+ */
 export function parsePrMeta(body: string): { project?: string; base?: string } {
-  const m = body.match(/<!-- orbit-feedback v1 project=(\S+) base=(\S+) -->/);
+  const m = [...body.matchAll(/^<!-- orbit-feedback v1 project=(\S+) base=([^\s-]\S*) -->\r?$/gm)].pop();
   return m ? { project: m[1], base: m[2] } : {};
 }

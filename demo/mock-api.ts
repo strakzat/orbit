@@ -14,6 +14,7 @@ interface MockComment {
   varianten?: string;
   component?: string;
   screenshot?: string;
+  agent?: string;
   emoji?: { emoji: string; name: string; by: string }[];
 }
 
@@ -168,7 +169,7 @@ const comments: MockComment[] = [
   ...[
     { id: "c11", parentId: "c1", on: "2", auteur: "Jasper", comment: "Klopt, die koppeling komt in de volgende versie.", hours: 20 },
     { id: "c12", parentId: "c11", on: "2", auteur: "Klant A", comment: "Fijn. Zien we dan ook het verschil met vorige maand?", hours: 18 },
-    { id: "c13", parentId: "c8", on: "card-omzet", auteur: "Jasper", comment: "Dit is het bedrag tot en met gisteren.", hours: 16 },
+    { id: "c13", parentId: "c8", on: "card-omzet", auteur: "Sam de Vries", agent: "Claude", comment: "Bij het bedrag staat nu tot en met welke dag het telt.", hours: 16 },
     { id: "c14", parentId: "c13", on: "card-omzet", auteur: "Klant D", comment: "Dan klopt het, dank je.", hours: 3 },
     { id: "c15", parentId: "c8", on: "card-omzet", auteur: "Klant B", comment: "Zet dat er graag bij.", hours: 2 },
   ].map(({ hours, on, ...reply }) => ({

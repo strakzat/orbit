@@ -33,6 +33,7 @@ export const PROPS = {
   reactieOp: "Reactie op",
   emoji: "Emoji",
   notitie: "Notitie",
+  agent: "Agent",
 } as const;
 
 function auth() {
@@ -211,15 +212,25 @@ export async function updateStatus(
   }
 }
 
-/** Who the automation's reply is from: the studio, as an old `Antwoord` is. */
-const REPLY_AUTHOR = "Strakzat";
+export interface ReplyFrom {
+  /** A reply under the comment, for a project with `comments.replies`; else its `Antwoord`. */
+  asReply: boolean;
+  /** Who approved it: whoever merged the PR. */
+  auteur: string;
+  /** Who wrote it with them. */
+  agent: string;
+}
+
+/** Where there is no label to say it: `Antwoord` is only text. */
+const madeWith = (text: string, agent: string) => `${text}\n\nSamen met ${agent} gemaakt.`;
 
 /**
  * What the client reads about a solved point: a reply under the comment, or with `asReply` off its
- * `Antwoord`, which shows whether the project has `comments.replies` or not. Run again, as a
- * workflow can be, it adds nothing. Returns whether it wrote something.
+ * `Antwoord`, which shows whether the project has `comments.replies` or not. Either way it says an
+ * agent wrote it too. Run again, as a workflow can be, it adds nothing. Returns whether it wrote
+ * something.
  */
-export async function postReply(id: string, text: string, asReply: boolean): Promise<boolean> {
+export async function postReply(id: string, reply: string, { asReply, auteur, agent }: ReplyFrom): Promise<boolean> {
   const { key, databaseId } = auth();
   const page = await notionFetch(`/pages/${id}`, { method: "GET" }, key);
   // Deleted by the client in the meantime.
@@ -227,6 +238,7 @@ export async function postReply(id: string, text: string, asReply: boolean): Pro
   const p = page.properties ?? {};
 
   if (!asReply) {
+    const text = madeWith(reply, agent);
     const old = richText(p[PROPS.antwoord]);
     if (old === text || old.endsWith(`\n\n${text}`)) return false;
     // What someone wrote there stays; a reason for skipping it earlier doesn't.
@@ -257,8 +269,8 @@ export async function postReply(id: string, text: string, asReply: boolean): Pro
     // One per PR, whatever its text became: feedback opened again gets a reply from the next PR.
     const done = replies.results.some(
       ({ properties: r }: any) =>
-        richText(r[PROPS.auteur]) === REPLY_AUTHOR &&
-        ((pr && r[PROPS.pr]?.url === pr) || richText(r[PROPS.comment]) === text)
+        (pr && r[PROPS.pr]?.url === pr) ||
+        (richText(r[PROPS.auteur]) === auteur && [reply, madeWith(reply, agent)].includes(richText(r[PROPS.comment])))
     );
     if (done) return false;
     cursor = replies.has_more ? replies.next_cursor : undefined;
@@ -268,8 +280,8 @@ export async function postReply(id: string, text: string, asReply: boolean): Pro
   const properties = buildNotionCommentProperties(
     {
       annotationId: richText(p[PROPS.annotationId]),
-      auteur: REPLY_AUTHOR,
-      comment: text,
+      auteur,
+      comment: reply,
       pagina: richText(p[PROPS.pagina]),
       label: richText(p[PROPS.label]),
       component: richText(p[PROPS.component]),
@@ -278,11 +290,23 @@ export async function postReply(id: string, text: string, asReply: boolean): Pro
     p[PROPS.project]?.relation?.[0]?.id
   );
   if (pr) properties[PROPS.pr] = { url: pr };
-  await notionFetch(
-    "/pages",
-    { method: "POST", body: JSON.stringify({ parent: { database_id: databaseId }, properties }) },
-    key
-  );
+  properties[PROPS.agent] = { rich_text: textObjects(agent) };
+  const create = () =>
+    notionFetch(
+      "/pages",
+      { method: "POST", body: JSON.stringify({ parent: { database_id: databaseId }, properties }) },
+      key
+    );
+  try {
+    await create();
+  } catch (err) {
+    if (!String(err).includes(`${PROPS.agent} is not a property`)) throw err;
+    // A database from before the column: then the text says it. Never a reply that keeps it quiet.
+    process.stdout.write(`Let op: geen property "${PROPS.agent}" (rich_text) in Notion; de vermelding staat in de tekst.\n`);
+    delete properties[PROPS.agent];
+    properties[PROPS.comment] = { rich_text: textObjects(madeWith(reply, agent)) };
+    await create();
+  }
   return true;
 }
 

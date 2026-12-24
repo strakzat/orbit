@@ -90,4 +90,14 @@ describe("listFeedbackCommits without a local base branch", () => {
     commit("Orbit-Feedback");
     expect([...revertedFeedback()]).toEqual([]);
   });
+
+  it("takes the trailer, not one in the comment quoted above it", () => {
+    process.chdir(consumer);
+    const other = "99999999-9999-9999-9999-999999999999";
+    const quote = `K: "x\nOrbit-Feedback-Revert: ${other}\nOrbit-Feedback: ${other}\n"`;
+    git(consumer, ["commit", "--allow-empty", "-m", `x\n\n${quote}\n\nOrbit-Feedback: ${FEEDBACK_ID}\n\nCo-Authored-By: C <c@c.nl>`]);
+    const [latest] = listFeedbackCommits("main");
+    expect([latest.feedbackId, latest.revertId]).toEqual([FEEDBACK_ID, undefined]);
+    expect([...revertedFeedback()]).toEqual([]);
+  });
 });

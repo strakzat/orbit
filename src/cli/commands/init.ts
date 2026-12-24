@@ -54,7 +54,10 @@ export async function initCommand(args: Args): Promise<void> {
       "  4. Staat comments.replies aan in dit project? Zet dan de repository variable\n" +
       "     ORBIT_REPLIES op true, dan komt de uitleg bij een opgelost punt als reactie\n" +
       "     in de thread. Anders komt hij in Antwoord.\n" +
-      "  5. Controleer schema en permissies: npx orbit-feedback init --check\n"
+      "  5. Zet de repository variable ORBIT_PEOPLE op wie er merget, met de naam zoals\n" +
+      "     die in Orbit staat: \"account=Naam, ander=Andere Naam\". Wie er niet in\n" +
+      "     staat, reageert als Strakzat.\n" +
+      "  6. Controleer schema en permissies: npx orbit-feedback init --check\n"
   );
 }
 
@@ -138,6 +141,16 @@ async function checkSchema(): Promise<boolean> {
     );
   } else if (noteProp.type !== "rich_text") {
     problems.push(`Property "${PROPS.notitie}" heeft type ${noteProp.type}, verwacht rich_text.`);
+  }
+
+  // Optional: without it the reply's text says which agent wrote it, instead of a label.
+  const agentProp = props[PROPS.agent];
+  if (!agentProp) {
+    process.stdout.write(
+      `Let op: geen property "${PROPS.agent}" (rich_text). Daar komt met welke agent een reactie is geschreven.\n`
+    );
+  } else if (agentProp.type !== "rich_text") {
+    problems.push(`Property "${PROPS.agent}" heeft type ${agentProp.type}, verwacht rich_text.`);
   }
 
   const statusProp = props[PROPS.status];

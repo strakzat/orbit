@@ -30,6 +30,7 @@ interface CommentInput {
 const REPLY_MARK = "↳ ";
 const REPLY_COLUMN = "Reactie op";
 const EMOJI_COLUMN = "Emoji";
+const AGENT_COLUMN = "Agent";
 const MAX_NAME_LENGTH = 100;
 
 const NOTION_BASE = "https://api.notion.com/v1";
@@ -560,6 +561,8 @@ export function parseNotionComment(page: any): Comment {
     pagina: getPlainText(page.properties["Pagina"]),
     varianten: getPlainText(page.properties["Varianten"]) || undefined,
     component: getPlainText(page.properties["Component"]) || undefined,
+    // Read, and never taken from a POST: only the automation can say it was an agent.
+    agent: getPlainText(page.properties[AGENT_COLUMN]) || undefined,
     ...(emoji.length ? { emoji } : {}),
   };
 }

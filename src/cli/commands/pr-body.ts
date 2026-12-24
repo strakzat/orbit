@@ -6,6 +6,7 @@ import {
 } from "../manifest";
 import { listFeedbackCommits, liveFeedback } from "../git";
 import {
+  DEFAULT_AGENT,
   renderPrBody,
   type ProcessedEntry,
   type NotProcessedEntry,
@@ -16,6 +17,8 @@ export function prBodyCommand(args: Args): void {
   const manifest = readManifest(flagStr(args, "manifest", DEFAULT_MANIFEST));
   const results = readResults(flagStr(args, "results", DEFAULT_RESULTS));
   const base = flagStr(args, "base", manifest.base || "main");
+
+  const agent = flagStr(args, "agent") || process.env.ORBIT_AGENT || DEFAULT_AGENT;
 
   const live = liveFeedback(listFeedbackCommits(base));
 
@@ -41,6 +44,6 @@ export function prBodyCommand(args: Args): void {
   const date = (manifest.generatedAt || new Date().toISOString()).slice(0, 10);
 
   process.stdout.write(
-    renderPrBody({ project: manifest.project, date, base, processed, notProcessed })
+    renderPrBody({ project: manifest.project, date, base, agent, processed, notProcessed })
   );
 }
