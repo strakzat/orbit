@@ -154,14 +154,32 @@ const STATUS_TONE: Record<string, string> = {
   resolved: "success",
 };
 
-// The feedback tone has no `-primary` suffix, so its slug maps a little differently.
-const AVATAR_BRIDGE = AVATAR_COLORS.map(
+// One glass for a viewer wherever they show: beside a comment, on the rail, in the profile. The
+// glow keeps to the rim, clear of the initials.
+const AVATARS = `
+.orbit-avatar,
+.orbit-rail__monogram,
+.orbit-profile__avatar {
+  background-color: var(--orbit-avatar-bg, var(--orbit-avatar-grey-bg));
+  background-image: radial-gradient(
+    closest-side,
+    transparent 52%,
+    color-mix(in srgb, var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg)) calc(var(--orbit-avatar-glow) * 0.35), transparent) 78%,
+    color-mix(in srgb, var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg)) var(--orbit-avatar-glow), transparent)
+  );
+  box-shadow: var(--orbit-avatar-edge);
+  color: var(--orbit-avatar-fg, var(--orbit-avatar-grey-fg));
+}
+
+${AVATAR_COLORS.map(
   (color) => `[data-orbit-avatar="${color}"] {
   --orbit-avatar-bg: var(--orbit-avatar-${color}-bg);
   --orbit-avatar-fg: var(--orbit-avatar-${color}-fg);
 }`
-).join("\n\n");
+).join("\n\n")}
+`;
 
+// The feedback tone has no `-primary` suffix, so its slug maps a little differently.
 const STATUS_BRIDGE = Object.values(STATUS_SLUGS)
   .map((slug) => {
     const tone = STATUS_TONE[slug];
@@ -377,9 +395,6 @@ const CHROME = `
   width: 24px;
   height: 24px;
   border-radius: var(--orbit-radius-full);
-  background: var(--orbit-avatar-bg, var(--orbit-glass-chip));
-  box-shadow: var(--orbit-glass-chip-edge);
-  color: var(--orbit-avatar-fg, var(--orbit-text-primary));
   font-size: var(--orbit-text-2xs);
   font-weight: 600;
   letter-spacing: 0.3px;
@@ -650,9 +665,6 @@ const CHROME = `
   height: 64px;
   margin-bottom: var(--orbit-space-1);
   border-radius: var(--orbit-radius-full);
-  background: var(--orbit-avatar-bg, var(--orbit-glass-chip));
-  box-shadow: var(--orbit-glass-chip-edge);
-  color: var(--orbit-avatar-fg, var(--orbit-text-primary));
   font-size: var(--orbit-text-lg);
   font-weight: 600;
   letter-spacing: 0.5px;
@@ -1557,8 +1569,6 @@ const BADGES = `
   width: 26px;
   height: 26px;
   border-radius: var(--orbit-radius-full);
-  background: var(--orbit-avatar-bg, var(--orbit-bg-tertiary));
-  color: var(--orbit-avatar-fg, var(--orbit-text-secondary));
   font-size: var(--orbit-text-2xs);
   font-weight: 600;
   letter-spacing: 0.3px;
@@ -3102,7 +3112,7 @@ export const RULES_CSS = [
   BASE,
   TYPE_BRIDGE,
   STATUS_BRIDGE,
-  AVATAR_BRIDGE,
+  AVATARS,
   CHROME,
   MARKER,
   POPOVER,

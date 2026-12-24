@@ -22,15 +22,18 @@ describe("avatarColor", () => {
     expect(new Set(names.map(avatarColor)).size).toBe(AVATAR_COLORS.length);
   });
 
-  it("keeps the initials readable in light and dark", () => {
-    for (const color of AVATAR_COLORS) {
+  it("keeps the initials readable, also where the glow starts", () => {
+    // The glow a little way in from the rim, further out than the initials reach.
+    const mix = (bg: string, fg: string) =>
+      "#" + [1, 3, 5].map((i) => Math.round(parseInt(bg.slice(i, i + 2), 16) * 0.85 + parseInt(fg.slice(i, i + 2), 16) * 0.15).toString(16).padStart(2, "0")).join("");
+    for (const color of ["grey", ...AVATAR_COLORS]) {
       const values = (part: string) =>
         Array.from(TOKENS_CSS.matchAll(new RegExp(`--orbit-avatar-${color}-${part}: (#\\w+)`, "g")), (m) => m[1]);
       const [bg, fg] = [values("bg"), values("fg")];
-      expect(bg.length).toBeGreaterThanOrEqual(2);
+      expect(bg.length).toBeGreaterThanOrEqual(1);
       expect(fg.length).toBe(bg.length);
       bg.forEach((value, i) => {
-        const [dark, light] = [relativeLuminance(value)!, relativeLuminance(fg[i])!].sort((a, b) => a - b);
+        const [dark, light] = [relativeLuminance(mix(value, fg[i]))!, relativeLuminance(fg[i])!].sort((a, b) => a - b);
         expect((light + 0.05) / (dark + 0.05), `${color} ${value} ${fg[i]}`).toBeGreaterThanOrEqual(4.5);
       });
     }

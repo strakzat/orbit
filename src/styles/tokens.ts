@@ -165,24 +165,6 @@ const LIGHT: Vars = {
   "--orbit-glass-hairline": "rgba(0, 0, 0, 0.08)",
   "--orbit-shadow-pane": "0 12px 40px -6px rgba(0, 0, 0, 0.16), 0 4px 10px -4px rgba(0, 0, 0, 0.08)",
   "--orbit-glass-blur": "blur(24px) saturate(150%)",
-
-  // Avatars: one per name (`avatarColor()`), the initials >= 4.5:1 on them.
-  "--orbit-avatar-red-bg": "#FFE0E4",
-  "--orbit-avatar-red-fg": "#9B1C31",
-  "--orbit-avatar-orange-bg": "#FFE4CF",
-  "--orbit-avatar-orange-fg": "#8F3A0B",
-  "--orbit-avatar-yellow-bg": "#FBEDB0",
-  "--orbit-avatar-yellow-fg": "#6B5200",
-  "--orbit-avatar-green-bg": "#D3F5DE",
-  "--orbit-avatar-green-fg": "#17603A",
-  "--orbit-avatar-teal-bg": "#CFF3F5",
-  "--orbit-avatar-teal-fg": "#0E5A61",
-  "--orbit-avatar-blue-bg": "#DCE9FF",
-  "--orbit-avatar-blue-fg": "#1E4596",
-  "--orbit-avatar-violet-bg": "#E9E0FF",
-  "--orbit-avatar-violet-fg": "#5B32B4",
-  "--orbit-avatar-pink-bg": "#FFDDF1",
-  "--orbit-avatar-pink-fg": "#93206D",
 };
 
 // ── Dark ─────────────────────────────────────────────────────────────────────
@@ -305,24 +287,6 @@ const DARK: Vars = {
   "--orbit-shadow-xl":
     "0 0 0 1px rgba(255, 255, 255, 0.10), 0 20px 48px -8px rgba(0, 0, 0, 0.70)",
   "--orbit-shadow-border": "0 0 0 1px rgba(255, 255, 255, 0.08)",
-
-  // Avatars: one per name (`avatarColor()`), the initials >= 4.5:1 on them.
-  "--orbit-avatar-red-bg": "#7F1D2D",
-  "--orbit-avatar-red-fg": "#FFD6DC",
-  "--orbit-avatar-orange-bg": "#7A3410",
-  "--orbit-avatar-orange-fg": "#FFDDC2",
-  "--orbit-avatar-yellow-bg": "#5E4A08",
-  "--orbit-avatar-yellow-fg": "#FBE9A6",
-  "--orbit-avatar-green-bg": "#14532D",
-  "--orbit-avatar-green-fg": "#BFF3D0",
-  "--orbit-avatar-teal-bg": "#0F4F55",
-  "--orbit-avatar-teal-fg": "#B5EFF2",
-  "--orbit-avatar-blue-bg": "#1B4080",
-  "--orbit-avatar-blue-fg": "#CFE1FF",
-  "--orbit-avatar-violet-bg": "#4A2C8F",
-  "--orbit-avatar-violet-fg": "#E2D6FF",
-  "--orbit-avatar-pink-bg": "#7A1F5C",
-  "--orbit-avatar-pink-fg": "#FFD3EE",
 };
 
 // The solid brand surface is Vercel's primary button: pure high-contrast, inverted
@@ -430,6 +394,33 @@ const SCALES = `
 
 // ── Pins ─────────────────────────────────────────────────────────────────────
 
+// The avatars, in both themes like the pins: dark glass in a colour per name (`avatarColor()`),
+// grey without one. The rim glows in the colour of the initials, as light caught in a lens, over
+// Radial's lit top edge and hairline. The middle stays the bare tint: the initials are there, and
+// keep 4.5:1.
+const AVATARS = `
+  --orbit-avatar-grey-bg: #202939;
+  --orbit-avatar-grey-fg: #E3E8EF;
+  --orbit-avatar-red-bg: #7F1D2D;
+  --orbit-avatar-red-fg: #FFD6DC;
+  --orbit-avatar-orange-bg: #7A3410;
+  --orbit-avatar-orange-fg: #FFDDC2;
+  --orbit-avatar-yellow-bg: #5E4A08;
+  --orbit-avatar-yellow-fg: #FBE9A6;
+  --orbit-avatar-green-bg: #14532D;
+  --orbit-avatar-green-fg: #BFF3D0;
+  --orbit-avatar-teal-bg: #0F4F55;
+  --orbit-avatar-teal-fg: #B5EFF2;
+  --orbit-avatar-blue-bg: #1B4080;
+  --orbit-avatar-blue-fg: #CFE1FF;
+  --orbit-avatar-violet-bg: #4A2C8F;
+  --orbit-avatar-violet-fg: #E2D6FF;
+  --orbit-avatar-pink-bg: #7A1F5C;
+  --orbit-avatar-pink-fg: #FFD3EE;
+  --orbit-avatar-glow: 42%;
+  --orbit-avatar-edge: inset 0 1px 0 0 rgba(255, 255, 255, 0.16), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+`;
+
 // The pins on the page are glass, like the component chip: a dark film with light text, in
 // both themes, so they read on whatever the project paints. Each kind brings one hue, which
 // tints the glass, the edge and the glyph (see `.orbit-marker` in rules.ts).
@@ -437,8 +428,8 @@ const PINS = `
   /* Radial's neutral 900, the film every pin is made of. */
   --orbit-pin-glass: #121926;
   --orbit-pin-fg: #F8FAFC;
-  /* Feedback is grey, like the avatar beside a comment: the initials say who, the colour
-     nothing. Resolved is the same pin at half opacity. */
+  /* Feedback is grey, though avatars have a colour: on a pin the colour is the annotation
+     type. The initials say who. Resolved is the same pin at half opacity. */
   --orbit-pin-feedback: #CDD5DF;
   /* Drop shadows, not box shadows: they follow the tail. */
   --orbit-pin-shadow: drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.32)) drop-shadow(0 2px 6px rgba(0, 0, 0, 0.14));
@@ -466,6 +457,7 @@ export const TOKENS_CSS = `
 :root {
 ${SCALES.trim()}
 ${PINS.trim()}
+${AVATARS.trim()}
 ${DARK_DECLS}
 }
 
