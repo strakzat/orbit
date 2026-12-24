@@ -2497,9 +2497,8 @@ const COMMENTS = `
   flex-basis: 100%;
 }
 
-/* A thread with replies: each comment with its replies under its text, a level in for each. */
-.orbit-thread__list,
-.orbit-thread__replies {
+/* With replies on, one list: nothing moves in, and nothing is smaller. */
+.orbit-thread__list {
   display: flex;
   flex-direction: column;
   gap: var(--orbit-space-4);
@@ -2508,49 +2507,13 @@ const COMMENTS = `
   list-style: none;
 }
 
-.orbit-thread__replies {
-  gap: var(--orbit-space-3);
+/* What the thread is about: where it is, then the comment itself. */
+.orbit-popover__about > .orbit-comment {
   margin-top: var(--orbit-space-3);
-  /* The avatar's column and its gap: a reply starts where the text it answers does. */
-  padding-left: 36px;
 }
 
-.orbit-thread__replies .orbit-thread__replies {
-  padding-left: 28px;
-}
-
-/* No room to move in any further: they line up, and say who they answer. */
-.orbit-thread__replies .orbit-thread__replies--flat {
-  padding-left: 0;
-}
-
-.orbit-thread__compose {
-  margin-top: var(--orbit-space-2);
-  padding-left: 36px;
-}
-
-.orbit-thread__compose--reply {
-  padding-left: 28px;
-}
-
-.orbit-comment--reply {
-  grid-template-columns: 20px 1fr;
-  gap: var(--orbit-space-2);
-}
-
-.orbit-comment--reply > .orbit-avatar {
-  width: 20px;
-  height: 20px;
-  font-size: var(--orbit-text-2xs);
-}
-
-.orbit-comment__reply-to {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--orbit-text-xs);
-  color: var(--orbit-text-tertiary);
+.orbit-popover__about:focus {
+  outline: none;
 }
 
 /* A reply has no status to push its bin to the end of the row. */
@@ -2561,28 +2524,6 @@ const COMMENTS = `
 .orbit-comment--deleted .orbit-comment__author {
   font-weight: 400;
   color: var(--orbit-text-tertiary);
-}
-
-.orbit-comment__reply-action {
-  position: relative;
-  margin-top: var(--orbit-space-1);
-  border-radius: var(--orbit-radius-sm);
-  font-size: var(--orbit-text-xs);
-  font-weight: 600;
-  color: var(--orbit-text-tertiary);
-  transition: color var(--orbit-duration-fast) var(--orbit-ease);
-}
-
-/* A target of 24px without a taller row. */
-.orbit-comment__reply-action::before {
-  content: "";
-  position: absolute;
-  inset: -4px -6px;
-}
-
-.orbit-comment__reply-action:hover,
-.orbit-comment__reply-action[aria-expanded="true"] {
-  color: var(--orbit-text-primary);
 }
 
 .orbit-comment__replies {

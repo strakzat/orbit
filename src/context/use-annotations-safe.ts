@@ -32,6 +32,8 @@ const NOOP_CONTEXT: AnnotationContextValue = {
   commentsError: null,
   unseenAnnotationIds: new Set(),
   markSeen: () => {},
+  threadIdOf: (comment) => comment.annotationId ?? comment.id,
+  announce: () => {},
   isOwnComment: () => false,
   rememberOwnComment: () => {},
   sendFeedback: (_comment, deliver) => void deliver().catch(() => {}),

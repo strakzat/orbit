@@ -13,7 +13,7 @@ import { PlaceTrail } from "./place-trail";
 import { VariantsChip } from "./variants-chip";
 import type { Comment } from "../types";
 
-interface CommentCardProps {
+export interface CommentCardProps {
   comment: Comment;
   /** Shows the element reference the comment was left on. */
   showLabel?: boolean;
@@ -32,11 +32,6 @@ interface CommentCardProps {
   onDelete?: () => Promise<void>;
   /** In the panel's list: how many replies there are, and whether the viewer has one to read. */
   replies?: { count: number; unseen: boolean };
-  /** In a thread, with `comments.replies` on: opens the composer under this one, or closes it. */
-  onReply?: () => void;
-  isReplying?: boolean;
-  /** Too deep to indent under what it answers: whose it was. */
-  replyTo?: string;
 }
 
 /**
@@ -55,9 +50,6 @@ export function CommentCard({
   onMouseLeave,
   onDelete,
   replies,
-  onReply,
-  isReplying,
-  replyTo,
 }: CommentCardProps) {
   const { labels, retryComment, commentsConfig } = useAnnotationsSafe();
   // Deleting asks first, in the card: Annuleren, or Verwijderen.
@@ -152,12 +144,6 @@ export function CommentCard({
           { className: "orbit-comment__author" },
           comment.deleted ? labels.commentDeletedPlace : comment.auteur
         ),
-        replyTo &&
-          React.createElement(
-            "span",
-            { className: "orbit-comment__reply-to" },
-            fill(labels.replyTo, { name: replyTo })
-          ),
         React.createElement(
           "span",
           { className: "orbit-comment__time-rel" },
@@ -235,20 +221,6 @@ export function CommentCard({
             replies.unseen && React.createElement("span", { className: "orbit-sr-only" }, `, ${labels.markerUnseen}`)
           )
         : null,
-
-      onReply &&
-        React.createElement(
-          "button",
-          {
-            type: "button",
-            className: "orbit-comment__reply-action",
-            "data-orbit-reply": comment.id,
-            onClick: onReply,
-            "aria-expanded": !!isReplying,
-            "aria-label": fill(labels.replyActionTo, { name: comment.auteur }),
-          },
-          labels.replyAction
-        ),
 
       // With replies on, it is the first of them: in the thread, and in the count.
       comment.antwoord && !commentsConfig?.replies

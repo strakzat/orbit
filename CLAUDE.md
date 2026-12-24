@@ -64,7 +64,7 @@ interface Comment {
   auteur: string;          // Auteur naam
   comment: string;         // Feedback tekst
   status: "Open" | "In behandeling" | "In review" | "Opgelost" | "Afgewezen";
-  parentId?: string;       // Een reactie: het id van de comment of reactie waarop hij antwoordt
+  parentId?: string;       // Een reactie: het id van de comment waaronder hij hoort
   deleted?: boolean;       // Verwijderd terwijl er reacties op staan: zijn plek blijft, zonder tekst en naam
   antwoord: string | null; // Admin reply
   aangemaakt: string;      // ISO date
@@ -155,7 +155,7 @@ src/
 │   ├── feedback-markers.tsx           — Floating feedback badges op elementen met comments
 │   ├── inspector.tsx                  — Element picker: spotlight, ↑/↓ niveaus, click-to-comment
 │   ├── spotlight.tsx                  — De spotlight: scrim, witte ring, pil; voor de inspector én het paneel
-│   ├── comment-thread.tsx             — De comments van een thread, met hun reacties als boom en de composer eronder
+│   ├── comment-thread.tsx             — De lijst van een thread: comments, en met replies aan de reacties erbij
 │   ├── comment-card.tsx               — Eén comment (thread én panel-lijst)
 │   ├── failure-text.tsx               — Waarom een comment niet verstuurd is, met ons adres als link
 │   ├── feedback-toasts.tsx            — De meldingen voor feedback die niet verstuurd is (Sonner)
@@ -191,7 +191,7 @@ src/
     ├── route-matching.ts              — Route matching, breadcrumb en navigatie
     ├── changelog.ts                   — CHANGELOG.md naar data, versies vergelijken, inline markdown
     ├── variants.ts                    — Groepen, standaardwaarden, beschrijving en link-serialisatie van varianten
-    ├── threads.ts                     — De boom van reacties, wat er van een verwijderde comment blijft, isOpen()
+    ├── threads.ts                     — Een thread als één lijst, wat er van een verwijderde comment blijft, isOpen()
     ├── post-comment.ts                — De POST van een comment of reactie, met timeout
     ├── send-failure.ts                — Waarom een comment niet verstuurd is, en de zin voor de kijker
     ├── screenshot.ts                  — De screenshot bij feedback: vastleggen, bijsnijden, element omlijnen
@@ -255,15 +255,18 @@ Een project markeert een component met `data-orbit-component="Sidebar"` (`COMPON
 
 ## Reageren op een comment
 
-Opt-in met `comments.replies`. We zeggen "comment" en "reactie". Uit is er geen Reageren en worden reacties die er al staan niet getoond.
+Opt-in met `comments.replies`. We zeggen "comment" en "reactie". Uit blijft alles zoals het was: een thread per element, de composer onderaan voegt een comment toe, en reacties die er al staan worden niet getoond.
 
-- **Opslag.** Een reactie is een gewone rij in de Feedback-database met de relatie `Reactie op` naar wat hij beantwoordt (`parentId`), zonder `Status` en zonder screenshot. `annotationId`, `pagina`, `label` en `component` komen van die comment, niet van waar de kijker nu is. De naam van de rij begint met `↳`: zo is een reactie die z'n relatie kwijt is nog te herkennen, en `GET` laat die weg (`isLostReply()`), anders kwam hij terug als nieuwe open feedback. `Reactie op` staat bewust níet in `OPTIONAL_COLUMNS`: zonder de kolom wordt een reactie geweigerd.
-- **Comments en reacties gescheiden.** De provider geeft ze apart: `allComments` en `allReplies`. Wat feedback telt, leest `allComments` en telt dus nooit een reactie. `useComments()` geeft wel de hele thread. `visibleComments()` en `buildThread()` (`utils/threads.ts`) maken de lijst en de boom, alleen uit `parentId`; een reactie op iets dat er niet is, valt weg.
-- **De boom** staat in `CommentThread`, oudste eerst. Twee niveaus springen in; dieper staan ze recht onder elkaar en zegt elk aan wie hij antwoordt ("aan Klant A"), want het paneel is smal. Reageren opent `CommentForm` onder de comment, één tegelijk. Escape sluit alleen de composer.
-- **Onthouden.** Wat getypt en niet verstuurd is, blijft per composer in de provider (`getDraft`, `setDraft`, `draftKey` op `CommentForm`) tot de pagina weggaat, ook voor de composer onderaan de thread. Een thread met een half getypte reactie opent met die composer open. Niet in de tour.
-- **Oud `Antwoord`** is de eerste reactie, van Strakzat (`labels.replyAnswerAuthor`), zonder tijd, want die weet Notion niet. Een reactie daarop hangt aan de comment zelf.
+- **Een thread gaat over één ding,** zoals in Figma: een annotatie of één comment. Dat staat bovenaan (`about` op `ThreadSections`), daaronder de reacties als één lijst, oudste eerst, en de composer onderaan reageert erop. Geen subthreads, geen Reageren per reactie. Nieuwe feedback komt alleen van Feedback plaatsen.
+- **Thread-id.** `threadIdOf(comment)` op de context is waar een pin, `activeAnnotationId`, het paneel en de bewaarde tekst op gaan: met reacties het id van de comment, zonder het `annotationId`. Een comment die net verstuurd is, houdt het id waarmee hij in de outbox stond, zodat een open thread niet dichtklapt als het echte id komt. Een annotatie houdt haar eigen id, en een comment op een element met de pin van een annotatie opent haar thread: dat beslist `activeAnnotationId` in de provider, want op een andere pagina is die pin er nog niet.
+- **Een pin per comment.** Staan er meer op één element, dan naast elkaar (`stackedPin()`), de oudste op de hoek, en op een nieuwe rij als het frame op is.
+- **Reageren op een annotatie is gewone feedback,** met `Status` Open, een teller en de automatisering. Een annotatie staat in de code van het project, dus er is geen rij om aan te hangen, en als losse reactie zou niemand hem oppakken. In de thread staat hij in dezelfde lijst, met z'n status. Een kaart in de tab Feedback op een annotatie opent dan ook de thread van die annotatie.
+- **Opslag.** Een reactie op een comment is een rij in de Feedback-database met de relatie `Reactie op` naar die comment (`parentId`), zonder `Status` en zonder screenshot. `annotationId`, `pagina`, `label` en `component` komen van die comment, niet van waar de kijker nu is. De naam van de rij begint met `↳`: zo is een reactie die z'n relatie kwijt is nog te herkennen, en `GET` laat die weg (`isLostReply()`), anders kwam hij terug als nieuwe open feedback. `Reactie op` staat bewust níet in `OPTIONAL_COLUMNS`: zonder de kolom wordt een reactie geweigerd.
+- **Comments en reacties gescheiden.** De provider geeft ze apart: `allComments` en `allReplies`. Wat feedback telt, leest `allComments` en telt dus nooit een reactie. `useComments()` geeft wel de hele thread. `visibleComments()` (`utils/threads.ts`) hangt elke reactie direct onder de comment, ook een rij die in Notion op een andere reactie antwoordt; een reactie op iets dat er niet is, valt weg. `flatThread()` maakt er de lijst van.
+- **Onthouden.** Wat getypt en niet verstuurd is, blijft per thread in de provider (`getDraft`, `setDraft`, `draftKey` op `CommentForm`) tot de pagina weggaat. Niet in de tour.
+- **Oud `Antwoord`** is de eerste reactie, van Strakzat (`labels.replyAnswerAuthor`), zonder tijd, want die weet Notion niet.
 - **Ongelezen.** `unseenReplyIds` geeft de feedbackpin een witte stip, en de kaart in het paneel een stip bij "2 reacties". Alleen reacties, niet nieuwe comments: anders stond bij een nieuwe kijker overal een stip. Opgeloste feedback met een ongelezen reactie heeft weer een pin en een kaart, wat de filters ook zeggen: "het gebeurt nog steeds" mag niet uit beeld landen.
-- **Verwijderen met reacties eronder.** De server vraagt eerst of er reacties zijn. Zo ja, dan maakt hij de rij leeg (tekst, naam, `Antwoord`, screenshot) en heet hij `Comment verwijderd` (`DELETED_NAME`); de `Status` blijft, want het gesprek kan nog open zijn. In de thread staat dan "Comment verwijderd" met de reacties eronder; verdwijnt de laatste reactie, dan verdwijnt die plek ook.
+- **Verwijderen met reacties eronder.** De server vraagt eerst of er reacties zijn. Zo ja, dan maakt hij de rij leeg (tekst, naam, `Antwoord`, screenshot) en heet hij `Comment verwijderd` (`DELETED_NAME`); de `Status` blijft, want het gesprek kan nog open zijn. In de thread staat dan "Comment verwijderd" met de reacties eronder; verdwijnt de laatste reactie, dan verdwijnt die plek ook, met de thread: de focus gaat dan naar de knop op de rail, of in het paneel naar de tab. `announce()` op de context meldt het, want de thread is er niet meer.
 - **Automatisering.** Een reactie heeft geen status, dus `queryOpen()` ziet hem nooit als punt. Elk punt krijgt z'n gesprek als `reacties`. De CLI filtert nooit op `Reactie op`: Notion weigert een filter op een kolom die er niet is.
 
 ## API endpoints (verwacht door consuming project)

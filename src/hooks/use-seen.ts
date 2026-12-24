@@ -68,16 +68,22 @@ export function useSeen(
     return { unseen, unseenReplies };
   }, [seen, comments, viewerName, ownIds]);
 
-  /** The thread is open: everything in it now is read. */
+  /** A thread is open: everything in it now is read. The other threads on its element are not. */
   const markSeen = useCallback(
-    (annotationId: string) => {
+    (inThread: (comment: Comment) => boolean) => {
       setSeen((prev) => {
         if (!prev) return prev;
-        const keys = comments.filter((c) => c.annotationId === annotationId).map(keyOf);
-        const before = prev[annotationId] ?? [];
-        if (keys.length === before.length && keys.every((k) => before.includes(k))) return prev;
-        const next = { ...prev, [annotationId]: keys };
-        save(project, next);
+        let next = prev;
+        for (const id of new Set(comments.filter(inThread).map((c) => c.annotationId))) {
+          if (!id) continue;
+          const before = prev[id] ?? [];
+          const keys = comments
+            .filter((c) => c.annotationId === id && (inThread(c) || before.includes(keyOf(c))))
+            .map(keyOf);
+          if (keys.length === before.length && keys.every((k) => before.includes(k))) continue;
+          next = { ...next, [id]: keys };
+        }
+        if (next !== prev) save(project, next);
         return next;
       });
     },

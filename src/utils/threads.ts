@@ -8,80 +8,78 @@ export function isOpen(status: CommentStatus): boolean {
 /** The id of a comment's old `Antwoord`, shown as its first reply: also what `useSeen` calls it. */
 export const answerId = (commentId: string) => `${commentId}+antwoord`;
 
-function byParent(comments: readonly Comment[]): Map<string, Comment[]> {
-  const children = new Map<string, Comment[]>();
-  for (const comment of comments) {
-    if (!comment.parentId) continue;
-    const list = children.get(comment.parentId);
-    if (list) list.push(comment);
-    else children.set(comment.parentId, [comment]);
-  }
-  return children;
-}
-
 /**
- * What there is to show. A deleted comment goes, unless someone replied to it: then its place stays
- * as `deleted`, without its text or name, and the replies stay under it. Without `replies` there are
- * only comments, so a deleted one always goes.
+ * What there is to show, every reply directly under the comment it is about: a row in Notion can
+ * answer another reply, but here a thread is one list. A deleted comment goes, unless someone
+ * replied to it: then its place stays as `deleted`, without its text or name. A deleted reply always
+ * goes, and so does one whose comment isn't there. Without `replies` there are only comments.
  */
 export function visibleComments(
   comments: readonly Comment[],
   { replies, deletedIds }: { replies: boolean; deletedIds: ReadonlySet<string> }
 ): Comment[] {
-  const list = replies ? comments : comments.filter((c) => !c.parentId);
-  const children = byParent(list);
+  const byId = new Map(comments.map((c) => [c.id, c]));
   const isDeleted = (c: Comment) => !!c.deleted || deletedIds.has(c.id);
-  const stays = (c: Comment, above: ReadonlySet<string> = new Set()): boolean =>
-    !isDeleted(c) ||
-    (children.get(c.id) ?? []).some((child) => !above.has(child.id) && stays(child, new Set(above).add(c.id)));
+  const rootOf = (reply: Comment): Comment | undefined => {
+    // Two rows in Notion can answer each other: then there is no comment to end at.
+    const passed = new Set<string>();
+    let at: Comment | undefined = reply;
+    while (at?.parentId) {
+      if (passed.has(at.id)) return undefined;
+      passed.add(at.id);
+      at = byId.get(at.parentId);
+    }
+    return at;
+  };
 
-  return list
-    .filter((c) => stays(c))
+  const flat: Comment[] = [];
+  const answered = new Set<string>();
+  for (const c of comments) {
+    if (!c.parentId) {
+      flat.push(c);
+      continue;
+    }
+    const root = replies && !isDeleted(c) ? rootOf(c) : undefined;
+    if (!root) continue;
+    answered.add(root.id);
+    // It is where its comment is, also when a row made in Notion doesn't say so.
+    flat.push(
+      c.parentId === root.id && c.annotationId === root.annotationId
+        ? c
+        : { ...c, parentId: root.id, annotationId: root.annotationId, pagina: root.pagina, component: root.component }
+    );
+  }
+
+  return flat
+    .filter((c) => !isDeleted(c) || answered.has(c.id))
     .map((c) =>
       isDeleted(c) ? { ...c, deleted: true, auteur: "", comment: "", antwoord: null, varianten: undefined } : c
     );
 }
 
-export interface ThreadNode {
-  comment: Comment;
-  /** What a reply to this one hangs on: itself, or for an old `Antwoord` the comment it is on. */
-  target: Comment;
-  replies: ThreadNode[];
-}
-
 /**
- * A flat list as a thread: the comments in the order given, under each its replies, oldest first,
- * as deep as they go. A comment's old `Antwoord` is its first reply, by `answerAuthor`. A reply to
- * something that isn't in the list has no place, and is left out.
+ * A thread as the one list it is read as, oldest first. A comment's old `Antwoord` comes right after
+ * it, as a reply by `answerAuthor`: Notion doesn't say when it was written.
  */
-export function buildThread(comments: readonly Comment[], answerAuthor: string): ThreadNode[] {
-  const children = byParent(comments);
-  const node = (comment: Comment): ThreadNode => {
-    const replies = (children.get(comment.id) ?? [])
-      .slice()
-      .sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt))
-      .map(node);
-    if (comment.antwoord) {
-      const answer: Comment = {
-        id: answerId(comment.id),
-        parentId: comment.id,
-        auteur: answerAuthor,
-        comment: comment.antwoord,
-        antwoord: null,
-        status: comment.status,
-        // Notion doesn't say when it was written.
-        aangemaakt: "",
-        annotationId: comment.annotationId,
-      };
-      replies.unshift({ comment: answer, target: comment, replies: [] });
-    }
-    return { comment, target: comment, replies };
-  };
-  // From the top down, so two rows in Notion that answer each other are never reached.
-  return comments.filter((c) => !c.parentId).map(node);
-}
-
-/** Every reply under a comment, however deep. A deleted one is no longer a reply to read. */
-export function repliesOf(node: ThreadNode): Comment[] {
-  return node.replies.flatMap((reply) => [...(reply.comment.deleted ? [] : [reply.comment]), ...repliesOf(reply)]);
+export function flatThread(comments: readonly Comment[], answerAuthor: string): Comment[] {
+  return comments
+    .slice()
+    .sort((a, b) => a.aangemaakt.localeCompare(b.aangemaakt))
+    .flatMap((c) =>
+      c.antwoord
+        ? [
+            c,
+            {
+              id: answerId(c.id),
+              parentId: c.id,
+              auteur: answerAuthor,
+              comment: c.antwoord,
+              antwoord: null,
+              status: c.status,
+              aangemaakt: "",
+              annotationId: c.annotationId,
+            },
+          ]
+        : [c]
+    );
 }

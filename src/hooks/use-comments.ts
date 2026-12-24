@@ -14,6 +14,8 @@ interface UseCommentsProps {
   enabled: boolean;
   /** Feedback on a component: its name, sent with the comment. */
   component?: string;
+  /** One comment with its replies, by `threadIdOf`, instead of everything on the element. */
+  threadId?: string;
   /** The element the viewer picked, outlined in the screenshot: for a component, one of many. */
   target?: HTMLElement | null;
 }
@@ -34,6 +36,7 @@ export function useComments({
   label,
   enabled,
   component,
+  threadId,
   target,
 }: UseCommentsProps): UseCommentsReturn {
   const [apiBase, setApiBase] = useState(apiBaseProp || "");
@@ -54,6 +57,7 @@ export function useComments({
     allReplies,
     addTourComment,
     sendFeedback,
+    threadIdOf,
   } = useAnnotationsSafe();
   // During the tour the threads are samples: nothing is fetched, and nothing leaves the browser.
   const touring = tourStep !== null;
@@ -142,18 +146,6 @@ export function useComments({
     [apiBase, project, annotationId, label, component, target, describeVariants, capture, rememberOwnComment]
   );
 
-  /** Sends and waits: for a composer that stays open, under a thread. */
-  const submitComment = useCallback(
-    async (data: { auteur: string; comment: string }) => {
-      if (touring) return addTourComment({ ...data, annotationId, label, component });
-      await prepare(data).deliver();
-      // The API just answered, and the viewer waits to see their comment.
-      failedAtRef.current = 0;
-      await fetchComments();
-    },
-    [annotationId, label, component, prepare, fetchComments, touring, addTourComment]
-  );
-
   /** Sends in the background: the comment is on the page at once, and a failure comes back. */
   const sendComment = useCallback(
     (data: { auteur: string; comment: string }) => {
@@ -165,17 +157,31 @@ export function useComments({
   );
 
   const withReplies = !!commentsConfig?.replies;
+  /** For the composer under a thread. It waits, unless it reads as a reply: those are there at once. */
+  const submitComment = useCallback(
+    async (data: { auteur: string; comment: string }) => {
+      if (withReplies) return sendComment(data);
+      if (touring) return addTourComment({ ...data, annotationId, label, component });
+      await prepare(data).deliver();
+      // The API just answered, and the viewer waits to see their comment.
+      failedAtRef.current = 0;
+      await fetchComments();
+    },
+    [annotationId, label, component, prepare, fetchComments, touring, addTourComment, withReplies, sendComment]
+  );
+
   const shown = useMemo(() => {
     if (!enabled) return [];
     const known = [...allComments, ...allReplies].filter((c) => c.annotationId === annotationId);
+    const inThread = (list: Comment[]) => (threadId ? list.filter((c) => threadIdOf(c) === threadId) : list);
     // Oldest first, as a thread reads, from the context's newest-first list.
-    if (touring) return known.reverse();
+    if (touring) return inThread(known.reverse());
     // What the page's own list has and this one not yet: on its way, or just sent from here.
-    const fetched = new Set(comments.map((c) => c.id));
-    const thread = [...comments, ...known.filter((c) => !fetched.has(c.id))];
+    const fetchedNow = visibleComments(comments, { replies: withReplies, deletedIds: deletedCommentIds });
+    const fetched = new Set(fetchedNow.map((c) => c.id));
     // A comment deleted here leaves at once, not on the next poll.
-    return visibleComments(thread, { replies: withReplies, deletedIds: deletedCommentIds });
-  }, [comments, deletedCommentIds, touring, enabled, allComments, allReplies, annotationId, withReplies]);
+    return inThread([...fetchedNow, ...known.filter((c) => !fetched.has(c.id))]);
+  }, [comments, deletedCommentIds, touring, enabled, allComments, allReplies, annotationId, withReplies, threadId, threadIdOf]);
 
   return { comments: shown, isLoading, error, submitComment, sendComment };
 }

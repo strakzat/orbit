@@ -159,12 +159,11 @@ export interface AnnotationLabels {
   /** What stays of a deleted comment that has replies. */
   commentDeletedPlace: string;
   /** Replying to a comment: the button, its name for a screen reader, the field, the outcome. */
-  replyAction: string;
   replyActionTo: string;
   replyPlaceholder: string;
   replyPlaced: string;
-  /** In front of a reply that sits too deep to indent: "aan {name}". */
-  replyTo: string;
+  /** The list of replies' name, for a screen reader. */
+  repliesLabel: string;
   /** Who an old `Antwoord` is from, once it shows as a reply. */
   replyAnswerAuthor: string;
   /** On a card in the panel: how many replies there are, one or more. */
@@ -452,7 +451,16 @@ export interface AnnotationContextValue {
   /** Threads with a comment or an answer the viewer has not read yet (not their own). */
   unseenAnnotationIds: Set<string>;
   /** Everything in this thread now counts as read. Called while a thread is open. */
-  markSeen: (annotationId: string) => void;
+  markSeen: (threadId: string) => void;
+  /**
+   * The thread a comment or a reply is in, the id its pin and `activeAnnotationId` go by. With
+   * `comments.replies` on each comment is a thread of its own; off, everything on an element is one.
+   * Feedback on an annotation is also in that annotation's thread, by the annotation's id. It stays
+   * the same when a comment just sent gets its real id.
+   */
+  threadIdOf: (comment: Comment) => string;
+  /** Says something to a screen reader, also when what it is about has just left the page. */
+  announce: (text: string) => void;
   /** Whether this browser wrote the comment, and kept the token to delete it. */
   isOwnComment: (id: string) => boolean;
   /** Keeps the token the API returned with a new comment. */

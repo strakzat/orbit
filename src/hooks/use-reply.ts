@@ -4,8 +4,8 @@ import { postComment } from "../utils/post-comment";
 import type { Comment } from "../types";
 
 /**
- * Sends a reply in the background, through the outbox a new comment goes through. It belongs where
- * the comment it answers does, wherever the viewer is now, and it has no screenshot or variants of
+ * Sends a reply to a comment in the background, through the outbox a new comment goes through. It
+ * belongs where that comment does, wherever the viewer is now, and it has no screenshot or variants of
  * its own. In the tour it stays in the browser.
  */
 export function useReply() {

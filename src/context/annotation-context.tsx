@@ -102,7 +102,7 @@ export function AnnotationProvider({
   // from the panel, which opens and closes without them.
   const annotationMode = viewer.showMarkers ?? settings.defaultVisible;
   const [panelOpen, setPanelOpenState] = useState(false);
-  const [activeAnnotationId, setActiveAnnotationId] = useState<string | null>(null);
+  const [openThreadId, setActiveAnnotationId] = useState<string | null>(null);
 
   const setAnnotationMode = useCallback(
     (show: boolean) => {
@@ -451,6 +451,7 @@ export function AnnotationProvider({
   const [outbox, setOutbox] = useState<Comment[]>([]);
   const deliveries = useRef(new Map<string, () => Promise<{ id: string } | null>>());
   const outboxCount = useRef(0);
+  const sentAs = useRef(new Map<string, string>());
 
   const deliverComment = useCallback(
     async (id: string) => {
@@ -464,6 +465,8 @@ export function AnnotationProvider({
       try {
         const created = await deliver();
         const sentId = created?.id ?? id;
+        // Its thread may be open already, or hold a draft: it goes on under the id it began with.
+        sentAs.current.set(sentId, id);
         deliveries.current.delete(id);
         mark("sent", sentId);
         await refreshComments();
@@ -531,6 +534,38 @@ export function AnnotationProvider({
     const comments = [...fetchedComments, ...outbox.filter((c) => !fetched.has(c.id))];
     return visibleComments(comments, { replies: withReplies, deletedIds: deletedCommentIds });
   }, [fetchedComments, outbox, deletedCommentIds, withReplies]);
+  const threadIdOf = useCallback(
+    (c: Comment) => {
+      if (!withReplies) return c.annotationId ?? c.id;
+      const id = c.parentId ?? c.id;
+      return sentAs.current.get(id) ?? id;
+    },
+    [withReplies]
+  );
+  const inThread = useCallback(
+    (c: Comment, threadId: string) => c.annotationId === threadId || threadIdOf(c) === threadId,
+    [threadIdOf]
+  );
+  // A comment on an element with an annotation's pin is read in that annotation's thread, so its own id
+  // opens it too. Decided here and not by who opens it: on another page the pin isn't there yet.
+  const activeAnnotationId = useMemo(() => {
+    if (!withReplies || openThreadId === null) return openThreadId;
+    const id = realComments.find((c) => threadIdOf(c) === openThreadId)?.annotationId;
+    const hasPin =
+      id !== undefined &&
+      (registeredMarkerIds.has(id) ||
+        annotations.some((a) => a.id === id && (a.target === "global" || matchRoute(a.target, currentRoute))));
+    return hasPin ? id : openThreadId;
+  }, [withReplies, openThreadId, realComments, threadIdOf, registeredMarkerIds, annotations, currentRoute]);
+  const [announcement, setAnnouncement] = useState("");
+  const announceTimer = useRef<ReturnType<typeof setTimeout>>();
+  // Emptied first: the same words twice are no change, and a screen reader says nothing.
+  const announce = useCallback((text: string) => {
+    setAnnouncement("");
+    clearTimeout(announceTimer.current);
+    announceTimer.current = setTimeout(() => setAnnouncement(text), 50);
+  }, []);
+  useEffect(() => () => clearTimeout(announceTimer.current), []);
   const isOwnComment = useCallback((id: string) => id in ownTokens, [ownTokens]);
   const apiBase = commentsConfig?.apiBase;
   const project = commentsConfig?.project ?? "";
@@ -553,13 +588,17 @@ export function AnnotationProvider({
 
   // What the viewer has not read yet: a white dot on the annotation's pin. An open popover reads
   // its thread, also what arrives while it is open; the panel's thread page does the same.
-  const { unseen: unseenAnnotationIds, unseenReplies, markSeen: markRealSeen } = useSeen(
+  const { unseen: unseenAnnotationIds, unseenReplies, markSeen: markThreadSeen } = useSeen(
     commentsConfig?.project ?? "",
     realComments,
     viewer.name,
     ownTokens
   );
   const unseenReplyIds = withReplies && !touring ? unseenReplies : NO_REPLIES;
+  const markRealSeen = useCallback(
+    (threadId: string) => markThreadSeen((c) => inThread(c, threadId)),
+    [markThreadSeen, inThread]
+  );
   // Reading a sample is not reading the project's feedback.
   const markSeen = touring ? NOTHING_TO_MARK : markRealSeen;
   useEffect(() => {
@@ -585,7 +624,7 @@ export function AnnotationProvider({
     const id = open[0];
     if (id === undefined || appliedThreadsRef.current.has(id)) return;
     // Open before the first poll came back: read once the comments are there.
-    const values = threadVariants(realComments, id);
+    const values = threadVariants(realComments.filter((c) => inThread(c, id)));
     if (!values.size) return;
     appliedThreadsRef.current.add(id);
     clearPendingVariants();
@@ -593,7 +632,7 @@ export function AnnotationProvider({
     pendingPinRouteRef.current = id === activeAnnotationId ? routeRef.current : null;
     pendingVariantsRef.current = values;
     applyPendingVariants();
-  }, [touring, activeAnnotationId, panelThreadId, realComments, applyPendingVariants, clearPendingVariants]);
+  }, [touring, activeAnnotationId, panelThreadId, realComments, inThread, applyPendingVariants, clearPendingVariants]);
 
   // The tour's stand-ins for the project's data. Nothing until the anchors are known, so the
   // pins don't first appear parked. Everything that reads the context gets them, so the tour
@@ -667,6 +706,8 @@ export function AnnotationProvider({
       refreshComments,
       unseenAnnotationIds,
       markSeen,
+      threadIdOf,
+      announce,
       isOwnComment,
       rememberOwnComment,
       sendFeedback,
@@ -725,6 +766,8 @@ export function AnnotationProvider({
       refreshComments,
       unseenAnnotationIds,
       markSeen,
+      threadIdOf,
+      announce,
       isOwnComment,
       rememberOwnComment,
       sendFeedback,
@@ -766,6 +809,13 @@ export function AnnotationProvider({
     mounted && commentsConfig?.enabled ? React.createElement(Inspector) : null,
     mounted && commentsConfig?.enabled ? React.createElement(FeedbackToasts) : null,
     mounted && commentsConfig?.enabled ? React.createElement(FeedbackMarkers) : null,
+    mounted && commentsConfig?.enabled
+      ? React.createElement(
+          "p",
+          { className: "orbit-root orbit-sr-only orbit-sr-only--pinned", role: "status", lang: language },
+          announcement
+        )
+      : null,
     mounted ? React.createElement(AutoAnnotationMarkers) : null
   );
 }

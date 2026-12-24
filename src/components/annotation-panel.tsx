@@ -7,14 +7,14 @@ import { cx } from "../utils/cx";
 import { useStableId } from "../utils/use-stable-id";
 import { findElementByAnnotationId } from "../utils/find-element";
 import { isOnPage, matchRoute, navigateTo } from "../utils/route-matching";
-import { buildThread, isOpen, repliesOf } from "../utils/threads";
+import { answerId, isOpen } from "../utils/threads";
 import { STATUS_SLUGS } from "../styles/tokens";
 import { XIcon, SearchIcon } from "../icons";
 import { TYPE_ICONS } from "../constants";
 import { fill } from "../labels";
 import { AnnotationCard } from "./annotation-card";
 import { CommentCard } from "./comment-card";
-import { ThreadPage, type PanelThread } from "./thread-page";
+import { ThreadPage, panelThreadOf, type PanelThread } from "./thread-page";
 import { Spotlight } from "./spotlight";
 import type { Comment, AnnotationType } from "../types";
 
@@ -45,6 +45,7 @@ export function AnnotationPanel() {
     allComments: allFeedback,
     allReplies,
     unseenReplyIds,
+    threadIdOf,
     commentsLoading: feedbackLoading,
     commentsError: feedbackError,
     currentRoute,
@@ -83,6 +84,7 @@ export function AnnotationPanel() {
     open: openPage,
     replace: setThread,
     back,
+    openerRef,
   } = usePaged<PanelThread>(panelRef);
 
   // The spotlight the inspector picks with: on the card under the mouse, and on the open thread's
@@ -183,18 +185,17 @@ export function AnnotationPanel() {
 
   // What is under each comment, for its card: how many replies, and whether one is new.
   const replies = useMemo(() => {
-    const under = new Map<string, { count: number; unseen: boolean; ids: Set<string> }>();
+    const under = new Map<string, { count: number; unseen: boolean }>();
     if (!commentsConfig?.replies) return under;
-    for (const node of buildThread([...allFeedback, ...allReplies], labels.replyAnswerAuthor)) {
-      const list = repliesOf(node);
-      under.set(node.comment.id, {
-        count: list.length,
-        unseen: list.some((c) => unseenReplyIds.has(c.id)),
-        ids: new Set(list.map((c) => c.id)),
-      });
-    }
+    const add = (id: string, replyId: string) => {
+      const { count, unseen } = under.get(id) ?? { count: 0, unseen: false };
+      under.set(id, { count: count + 1, unseen: unseen || unseenReplyIds.has(replyId) });
+    };
+    for (const c of allReplies) if (c.parentId) add(c.parentId, c.id);
+    // An old answer is a reply too.
+    for (const c of allFeedback) if (c.antwoord) add(c.id, answerId(c.id));
     return under;
-  }, [commentsConfig, allFeedback, allReplies, unseenReplyIds, labels]);
+  }, [commentsConfig, allFeedback, allReplies, unseenReplyIds]);
 
   // Resolved feedback someone replied to since shows whatever the filter says. Read, it stays until
   // the panel closes: gone at once, Back would have no card to go to.
@@ -202,9 +203,7 @@ export function AnnotationPanel() {
   if (!panelOpen) newsRef.current.clear();
   else
     for (const c of allReplies) {
-      if (!unseenReplyIds.has(c.id)) continue;
-      const parent = [...replies].find(([, under]) => under.ids.has(c.id))?.[0];
-      if (parent) newsRef.current.add(parent);
+      if (c.parentId && unseenReplyIds.has(c.id)) newsRef.current.add(c.parentId);
     }
   const passesStatus = (c: Comment) =>
     statusFilter.size === 0 || statusFilter.has(c.status) || newsRef.current.has(c.id);
@@ -445,6 +444,12 @@ export function AnnotationPanel() {
         )
   );
 
+  // With replies on, feedback on an annotation is a reply to it: its thread is the annotation's.
+  const threadOf = (c: Comment): PanelThread => {
+    const annotation = commentsConfig?.replies && allAnnotations.find((a) => a.id === c.annotationId);
+    return annotation ? { kind: "annotation", annotation } : panelThreadOf(c, threadIdOf(c));
+  };
+
   const feedbackEmpty =
     feedbackLoading && filteredFeedback.length === 0
       ? { message: labels.feedbackLoading, isError: false }
@@ -473,7 +478,9 @@ export function AnnotationPanel() {
             replies: replies.get(c.id),
             showLabel: true,
             hidePages: tab === "page",
-            isActive: !!c.annotationId && c.annotationId === activeAnnotationId,
+            isActive:
+              activeAnnotationId !== null &&
+              (c.annotationId === activeAnnotationId || threadIdOf(c) === activeAnnotationId),
             activateLabel: c.deleted
               ? labels.commentDeletedPlace
               : c.label
@@ -482,17 +489,7 @@ export function AnnotationPanel() {
             // Same model as an annotation card: the thread is the panel's next page.
             onSelect: c.annotationId
               ? (e: React.MouseEvent<HTMLElement>) => {
-                  openThread(
-                    {
-                      kind: "feedback",
-                      annotationId: c.annotationId!,
-                      // No label is no label: the selector is not one, and would be sent as one.
-                      label: c.label ?? "",
-                      component: c.component,
-                      pagina: c.pagina,
-                    },
-                    e.currentTarget
-                  );
+                  openThread(threadOf(c), e.currentTarget);
                   // Feedback on a component is on every page the component is on: no need to go back.
                   if (c.pagina && !isOnPage(c, currentRoute, componentsOnPage)) navigateTo(c.pagina);
                 }
@@ -551,20 +548,22 @@ export function AnnotationPanel() {
         thread &&
           React.createElement(ThreadPage, {
             // A new thread is a new page: its comments start empty rather than the last one's.
-            key: thread.kind === "annotation" ? `a:${thread.annotation.id}` : `f:${thread.annotationId}`,
+            key: thread.kind === "annotation" ? `a:${thread.annotation.id}` : `f:${thread.id}`,
             thread,
             backLabel: view === "annotations" ? labels.viewAnnotations : labels.viewFeedback,
             backRef,
             onBack: back,
             onClose: close,
+            onGone: () => {
+              // Its card went with it, so the focus goes to the list it was in.
+              // Not if the viewer is outside the panel: someone else can have deleted it.
+              openerRef.current = panelRef.current?.contains(document.activeElement)
+                ? panelRef.current.querySelector<HTMLElement>(".orbit-tab--active")
+                : null;
+              back();
+            },
             onOpenInstance: (c: Comment) => {
-              setThread({
-                kind: "feedback",
-                annotationId: c.annotationId ?? "",
-                label: c.label ?? "",
-                component: c.component,
-                pagina: c.pagina,
-              });
+              setThread(threadOf(c));
               if (c.pagina && !isOnPage(c, currentRoute, componentsOnPage)) navigateTo(c.pagina);
             },
           })

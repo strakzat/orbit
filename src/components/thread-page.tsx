@@ -9,10 +9,21 @@ import { InstanceComments } from "./instance-comments";
 import { PlaceTrail } from "./place-trail";
 import type { Annotation, Comment } from "../types";
 
-/** A thread opened from the panel: an annotation with its feedback, or feedback on an element. */
+/** A thread opened from the panel: an annotation with its feedback, or feedback. By `threadIdOf`,
+    that is one comment, or with `comments.replies` off everything on its element. */
 export type PanelThread =
   | { kind: "annotation"; annotation: Annotation }
-  | { kind: "feedback"; annotationId: string; label: string; component?: string; pagina?: string };
+  | { kind: "feedback"; id: string; annotationId: string; label: string; component?: string; pagina?: string };
+
+export const panelThreadOf = (comment: Comment, id: string): PanelThread => ({
+  kind: "feedback",
+  id,
+  annotationId: comment.annotationId ?? "",
+  // No label is no label: the selector is not one, and would be sent as one.
+  label: comment.label ?? "",
+  component: comment.component,
+  pagina: comment.pagina,
+});
 
 interface ThreadPageProps {
   thread: PanelThread;
@@ -21,6 +32,8 @@ interface ThreadPageProps {
   backRef: React.Ref<HTMLButtonElement>;
   onBack: () => void;
   onClose: () => void;
+  /** The comment it is about was deleted: there is no thread left. */
+  onGone: () => void;
   /** Goes from a component's thread to the thread of one of its instances. */
   onOpenInstance: (comment: Comment) => void;
 }
@@ -31,25 +44,41 @@ interface ThreadPageProps {
  * panel can sit on top of. The panel keeps the element in the spotlight while it is open, so the
  * page still says where it is.
  */
-export function ThreadPage({ thread, backLabel, backRef, onBack, onClose, onOpenInstance }: ThreadPageProps) {
-  const { labels, commentsConfig, refreshComments, markSeen, setPanelThreadId } = useAnnotations();
+export function ThreadPage({ thread, backLabel, backRef, onBack, onClose, onGone, onOpenInstance }: ThreadPageProps) {
+  const { labels, commentsConfig, refreshComments, markSeen, setPanelThreadId, allComments, threadIdOf } =
+    useAnnotations();
 
   const annotationId = thread.kind === "annotation" ? thread.annotation.id : thread.annotationId;
+  const threadId = thread.kind === "annotation" ? annotationId : thread.id;
+
+  // The comment it is about, and the last there was of it: deleted, it still has to slide out.
+  const withReplies = !!commentsConfig?.replies;
+  const found =
+    withReplies && thread.kind === "feedback" ? allComments.find((c) => threadIdOf(c) === threadId) : undefined;
+  const lastRef = React.useRef(found);
+  if (found) lastRef.current = found;
+  const isGone = !found && !!lastRef.current;
+  const onGoneRef = React.useRef(onGone);
+  onGoneRef.current = onGone;
+  React.useEffect(() => {
+    if (isGone) onGoneRef.current();
+  }, [isGone]);
 
   // Open, its thread is read: also what arrives while it is (markSeen follows the comments).
-  React.useEffect(() => markSeen(annotationId), [annotationId, markSeen]);
+  React.useEffect(() => markSeen(threadId), [threadId, markSeen]);
 
   // Open, the viewer sees the prototype as the thread was written in it.
   React.useEffect(() => {
-    setPanelThreadId(annotationId);
+    setPanelThreadId(threadId);
     return () => setPanelThreadId(null);
-  }, [annotationId, setPanelThreadId]);
+  }, [threadId, setPanelThreadId]);
   const label = thread.kind === "annotation" ? thread.annotation.title : thread.label;
 
   const { comments, isLoading, error, submitComment } = useComments({
     apiBase: commentsConfig?.apiBase ?? "",
     project: commentsConfig?.project ?? "",
     annotationId,
+    threadId: thread.kind === "feedback" ? threadId : undefined,
     label,
     // Also while it slides out after Back: emptied then, it would slide out blank. The panel
     // unmounts it once it is out.
@@ -59,21 +88,17 @@ export function ThreadPage({ thread, backLabel, backRef, onBack, onClose, onOpen
 
   const header =
     thread.kind === "feedback"
-      ? React.createElement(
-          "div",
-          { className: "orbit-popover__section" },
-          // Old feedback without a label: the selector, to show something, never to send.
-          React.createElement(
-            PlaceTrail,
-            isComponentWide(thread)
-              ? { className: "orbit-mono", component: thread.component }
-              : {
-                  className: "orbit-mono",
-                  component: thread.component,
-                  pagina: thread.pagina,
-                  element: thread.label || thread.annotationId,
-                }
-          )
+      ? // Old feedback without a label: the selector, to show something, never to send.
+        React.createElement(
+          PlaceTrail,
+          isComponentWide(thread)
+            ? { className: "orbit-mono", component: thread.component }
+            : {
+                className: "orbit-mono",
+                component: thread.component,
+                pagina: thread.pagina,
+                element: thread.label || thread.annotationId,
+              }
         )
       : undefined;
 
@@ -110,7 +135,8 @@ export function ThreadPage({ thread, backLabel, backRef, onBack, onClose, onOpen
       "div",
       { className: "orbit-thread-page" },
       React.createElement(ThreadSections, {
-        draftKey: annotationId,
+        draftKey: threadId,
+        about: lastRef.current,
         annotation: thread.kind === "annotation" ? thread.annotation : undefined,
         header,
         extra:

@@ -511,15 +511,19 @@ await fetch(`https://api.notion.com/v1/pages`, {
 
 ### Replies
 
-`comments={{ …, replies: true }}` lets everyone reply to a comment, and to a reply. Add the relation
+`comments={{ …, replies: true }}` lets everyone reply to a comment or an annotation. Add the relation
 `Reactie op` to the Notion database first (see the schema above; `npx orbit-feedback init --check`
 says whether it is there).
 
-- A reply is a row of its own, with `Reactie op` and no `Status`. The automation reads it as part of the
+- A thread is about one annotation or one comment, with the replies under it as one list. Each comment
+  has its own pin, also when there are more on one element.
+- A reply to a comment is a row of its own, with `Reactie op` and no `Status`. The automation reads it as part of the
   conversation (`reacties` in `.orbit/feedback.json`) and never picks it up as feedback.
+- A reply to an annotation is a comment like any other, with a `Status`: it is feedback, and there is no
+  row for the annotation to hang it on.
 - `useAnnotations()` gives comments and replies apart, `allComments` and `allReplies`, so a count of
   `allComments` stays a count of feedback. `useComments()` gives a whole thread, a reply by its
-  `parentId`.
+  `parentId`, always the comment's id: a row in Notion that answers a reply shows in the same list.
 - A handler of your own passes `parentId` on to `buildNotionCommentProperties`. `createCommentsHandler`
   already does.
 - Deleting a comment with replies empties the row instead of archiving it, so the replies stay.

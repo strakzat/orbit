@@ -2,14 +2,19 @@
 
 ## 4.16.0
 
-- **Reply to a comment, and to a reply.** Turn it on with `comments.replies: true`. Every comment in a
-  thread gets Reply, for the client and for us alike. Replies sit under what they answer, oldest first;
-  past two levels they line up and say who they answer. A reply gets no pin and counts nowhere as
-  feedback. A new one puts a white dot on the pin and on the comment's card in the panel, which says how
-  many replies there are. Resolved feedback with a new reply is back on the page until it is read.
+- **Reply to a comment or an annotation.** Turn it on with `comments.replies: true`. A thread is now about
+  one thing, at the top: an annotation, or one comment. Below it are the replies in one list, oldest
+  first, from the client and from us alike, and the field at the bottom adds one. New feedback comes
+  from Feedback plaatsen.
+- **Each comment has a pin of its own.** Two comments on one element were one thread; now their pins sit
+  side by side. A reply gets no pin and counts nowhere as feedback. A new one puts a white dot on the pin
+  and on the comment's card in the panel, which says how many replies there are. Resolved feedback with a
+  new reply is back on the page until it is read.
+- A reply to an annotation is still feedback: it has a status, counts as open, and the automation picks
+  it up. An annotation lives in the project's code, so there is nothing in Notion to hang it on.
 - **It needs one column first**: a relation `Reactie op` in the Notion database, to that same database.
   Without it a reply is refused, never saved as new feedback. `npx orbit-feedback init --check` says
-  whether it is there. Off, the default, there is no Reply and threads look as they did.
+  whether it is there. Off, the default, threads and pins are as they were.
 - With replies on, the old `Antwoord` shows as the first reply, from Strakzat.
 - Delete a comment that has replies and its place stays, as "Comment deleted", with the replies under
   it. Its text, name and screenshot are gone, from Notion's row too.

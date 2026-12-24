@@ -136,8 +136,8 @@ describe("variants", () => {
         { annotationId: "x", aangemaakt: "2026-01-02", varianten: "T: Licht" },
         { annotationId: "y", aangemaakt: "2025-01-01", varianten: "R: C (orbit.rol=c)" },
       ];
-      expect(threadVariants(comments, "x")).toEqual(new Map([["rol", "a"]]));
-      expect(threadVariants(comments, "z").size).toBe(0);
+      expect(threadVariants(comments.filter((c) => c.annotationId === "x"))).toEqual(new Map([["rol", "a"]]));
+      expect(threadVariants(comments.filter((c) => c.annotationId === "z")).size).toBe(0);
     });
 
     it("applies what the variant can still take", () => {
