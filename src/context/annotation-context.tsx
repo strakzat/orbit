@@ -108,7 +108,21 @@ export function AnnotationProvider({
   const annotationMode = viewer.showMarkers ?? settings.defaultVisible;
   const [panelOpen, setPanelOpenState] = useState(false);
   const [pickedView, setPickedView] = useState<PanelView | null>(null);
-  const [openThreadId, setActiveAnnotationId] = useState<string | null>(null);
+  const [openThreadId, setOpenThreadId] = useState<string | null>(null);
+  // The stack of pins behind it, for the way back to its list. Another thread is not from that list.
+  const [openStack, setOpenStack] = useState<readonly string[] | null>(null);
+  const setActiveAnnotationId = useCallback((id: string | null) => {
+    setOpenThreadId(id);
+    setOpenStack((stack) => (id !== null && stack?.includes(id) ? stack : null));
+  }, []);
+  const showStack = useCallback((ids: readonly string[]) => {
+    setOpenThreadId(null);
+    setOpenStack(ids);
+  }, []);
+  const [stackedIds, setStackedState] = useState<ReadonlySet<string>>(() => new Set());
+  const setStackedIds = useCallback((ids: readonly string[]) => {
+    setStackedState((prev) => (prev.size === ids.length && ids.every((id) => prev.has(id)) ? prev : new Set(ids)));
+  }, []);
 
   const setAnnotationMode = useCallback(
     (show: boolean) => {
@@ -137,7 +151,9 @@ export function AnnotationProvider({
   }, []);
   const setInspectorActive = useCallback((active: boolean) => {
     setInspectorActiveState(active);
-    if (active) setPanelOpenState(false);
+    if (!active) return;
+    setPanelOpenState(false);
+    setOpenStack(null);
   }, []);
   const [contextStack, setContextStack] = useState<string[]>([]);
 
@@ -791,6 +807,10 @@ export function AnnotationProvider({
       setPanelOpen,
       activeAnnotationId,
       setActiveAnnotationId,
+      openStack,
+      showStack,
+      stackedIds,
+      setStackedIds,
       hoveredAnnotationId,
       setHoveredAnnotationId,
       inspectorActive,
@@ -858,6 +878,8 @@ export function AnnotationProvider({
       panelOpen,
       panelView,
       activeAnnotationId,
+      openStack,
+      stackedIds,
       hoveredAnnotationId,
       inspectorActive,
       currentAnnotations,
@@ -924,7 +946,7 @@ export function AnnotationProvider({
     children,
     mounted && commentsConfig?.enabled ? React.createElement(Inspector) : null,
     mounted && commentsConfig?.enabled ? React.createElement(FeedbackToasts) : null,
-    mounted && commentsConfig?.enabled ? React.createElement(FeedbackMarkers) : null,
+    mounted ? React.createElement(FeedbackMarkers) : null,
     mounted && commentsConfig?.enabled
       ? React.createElement(
           "p",

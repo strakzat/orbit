@@ -26,6 +26,8 @@ interface MarkerBadgeProps {
   active?: boolean;
   /** The thread it opens: how the spotlight finds the pin, to leave it undimmed. */
   pinId?: string;
+  /** The pins under this one, in a stack: they stick out behind it, on the side away from its tail. */
+  behind?: { type?: AnnotationType; author?: string }[];
   /** Its thread has something the viewer has not read: a white dot. Say so in `label` too. */
   unseen?: boolean;
   /** Not attached to an element — drawn with a dashed edge to say so. */
@@ -59,6 +61,7 @@ export function MarkerBadge({
   style,
   active,
   pinId,
+  behind,
   unseen,
   unplaced,
   tail,
@@ -100,6 +103,28 @@ export function MarkerBadge({
     React.createElement("path", { className: "orbit-marker__body", d: outline })
   );
 
+  // The furthest first: each lies on the one before it.
+  const under = (behind ?? []).map((pin, i, all) => {
+    const n = all.length - i;
+    const { type: under, author: by } = all[n - 1];
+    return React.createElement(
+      "svg",
+      {
+        key: n,
+        className: cx("orbit-marker__behind", !under && "orbit-marker__behind--feedback"),
+        style: { "--orbit-stack-n": tail?.endsWith("right") ? -n : n } as React.CSSProperties,
+        width: 26,
+        height: 26,
+        viewBox: "0 0 26 26",
+        "data-orbit-type": under,
+        "data-orbit-avatar": by ? avatarColor(by) : undefined,
+        "aria-hidden": true,
+        focusable: false,
+      },
+      React.createElement("path", { className: "orbit-marker__body", d: CIRCLE_PATH })
+    );
+  });
+
   const dot = unseen
     ? React.createElement("span", { className: "orbit-marker__dot", "aria-hidden": true })
     : null;
@@ -130,6 +155,7 @@ export function MarkerBadge({
         "data-orbit-tail": tail,
       },
       React.createElement("span", { className: "orbit-sr-only" }, label),
+      ...under,
       shape,
       content,
       dot
@@ -153,6 +179,7 @@ export function MarkerBadge({
       onMouseEnter,
       onMouseLeave,
     },
+    ...under,
     shape,
     content,
     dot

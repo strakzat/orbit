@@ -132,6 +132,10 @@ export interface AnnotationLabels {
   feedbackOpen: string;
   /** One with nothing open: "{count} feedback, alles opgelost". */
   feedbackAllResolved: string;
+  /** The list a stack of pins opens, and the way back to it: "Op deze plek". */
+  stackTitle: string;
+  /** A stack of pins: "{count} op deze plek: {names}". */
+  stackMarker: string;
   /** Said when the inspector starts. */
   inspectorActive: string;
   /** The comment form. */
@@ -447,6 +451,16 @@ export interface AnnotationContextValue {
   setPanelOpen: (value: boolean, view?: PanelView) => void;
   activeAnnotationId: string | null;
   setActiveAnnotationId: (id: string | null) => void;
+  /**
+   * The pins that share a spot are one stack. The ids in the one that shows its list, or whose thread
+   * was picked from it; null without. `setActiveAnnotationId(null)` closes it too.
+   */
+  openStack: readonly string[] | null;
+  /** Shows a stack's list, also back from one of its threads. */
+  showStack: (ids: readonly string[]) => void;
+  /** The threads whose pin is in a stack, and that have none of their own. */
+  stackedIds: ReadonlySet<string>;
+  setStackedIds: (ids: readonly string[]) => void;
   hoveredAnnotationId: string | null;
   setHoveredAnnotationId: (id: string | null) => void;
   inspectorActive: boolean;

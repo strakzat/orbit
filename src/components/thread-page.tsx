@@ -27,6 +27,9 @@ export const panelThreadOf = (comment: Comment, id: string): PanelThread => ({
 
 interface ThreadPageProps {
   thread: PanelThread;
+  /** In a popover on the page instead of the panel: it is already where the viewer is, and the open
+      thread there is `activeAnnotationId`. */
+  onPin?: boolean;
   /** The view it was opened from: the back button's text. */
   backLabel: string;
   backRef: React.Ref<HTMLButtonElement>;
@@ -44,7 +47,7 @@ interface ThreadPageProps {
  * panel can sit on top of. The panel keeps the element in the spotlight while it is open, so the
  * page still says where it is.
  */
-export function ThreadPage({ thread, backLabel, backRef, onBack, onClose, onGone, onOpenInstance }: ThreadPageProps) {
+export function ThreadPage({ thread, onPin, backLabel, backRef, onBack, onClose, onGone, onOpenInstance }: ThreadPageProps) {
   const { labels, commentsConfig, refreshComments, markSeen, setPanelThreadId, allComments, threadIdOf } =
     useAnnotations();
 
@@ -69,9 +72,10 @@ export function ThreadPage({ thread, backLabel, backRef, onBack, onClose, onGone
 
   // Open, the viewer sees the prototype as the thread was written in it.
   React.useEffect(() => {
+    if (onPin) return;
     setPanelThreadId(threadId);
     return () => setPanelThreadId(null);
-  }, [threadId, setPanelThreadId]);
+  }, [onPin, threadId, setPanelThreadId]);
   const label = thread.kind === "annotation" ? thread.annotation.title : thread.label;
 
   const { comments, isLoading, error, submitComment } = useComments({
@@ -96,7 +100,7 @@ export function ThreadPage({ thread, backLabel, backRef, onBack, onClose, onGone
             : {
                 className: "orbit-mono",
                 component: thread.component,
-                pagina: thread.pagina,
+                pagina: onPin ? undefined : thread.pagina,
                 element: thread.label || thread.annotationId,
               }
         )
@@ -126,7 +130,7 @@ export function ThreadPage({ thread, backLabel, backRef, onBack, onClose, onGone
           type: "button",
           className: "orbit-icon-button",
           onClick: onClose,
-          "aria-label": labels.closePanel,
+          "aria-label": onPin ? labels.close : labels.closePanel,
         },
         React.createElement(XIcon, { size: 16 })
       )

@@ -15,9 +15,11 @@ interface AnnotationCardProps {
   isHovered: boolean;
   /** Leaves out which page it is on: the list is already of one page. */
   hidePage?: boolean;
+  /** Its thread has something the viewer hasn't read. */
+  unseen?: boolean;
   onSelect: (e: React.MouseEvent<HTMLElement>) => void;
-  onHoverStart: (id: string) => void;
-  onHoverEnd: () => void;
+  onHoverStart?: (id: string) => void;
+  onHoverEnd?: () => void;
 }
 
 /** An annotation as a row of the panel's list: enough to know it by. Its thread has the rest. */
@@ -26,6 +28,7 @@ export function AnnotationCard({
   isActive,
   isHovered,
   hidePage,
+  unseen,
   onSelect,
   onHoverStart,
   onHoverEnd,
@@ -50,7 +53,7 @@ export function AnnotationCard({
         isHovered && "orbit-card--hovered",
         isActive && "orbit-card--active"
       ),
-      onMouseEnter: () => onHoverStart(annotation.id),
+      onMouseEnter: () => onHoverStart?.(annotation.id),
       onMouseLeave: onHoverEnd,
     },
 
@@ -60,7 +63,7 @@ export function AnnotationCard({
       type: "button",
       className: "orbit-card__target",
       onClick: onSelect,
-      "aria-labelledby": `${titleId} ${titleId}-type`,
+      "aria-labelledby": `${titleId} ${titleId}-type${unseen ? ` ${titleId}-new` : ""}`,
       "aria-expanded": isActive,
     }),
 
@@ -85,6 +88,16 @@ export function AnnotationCard({
         )
       ),
       React.createElement("p", { className: "orbit-card__body" }, annotation.body),
+      unseen &&
+        React.createElement(
+          "div",
+          { className: "orbit-card__foot" },
+          React.createElement(
+            "span",
+            { id: `${titleId}-new`, className: "orbit-comment__replies orbit-comment__replies--unseen" },
+            labels.markerUnseen.charAt(0).toUpperCase() + labels.markerUnseen.slice(1)
+          )
+        ),
       place &&
         React.createElement(
           "div",

@@ -10,6 +10,8 @@ const CONTENT_OUT_MS = 90;
 // The clip at rest reaches past the panel, so it never cuts its shadow; the panel's own
 // radius rounds it. A radius this large keeps the clip from cutting the panel's corners.
 const OPEN_CLIP = "inset(-48px round 64px)";
+// What can be scrolled in it: a copy starts at the top.
+const SCROLLERS = ".orbit-thread__scroll, .orbit-list";
 
 function pinOf(pinId: string): HTMLElement | null {
   return document.querySelector<HTMLElement>(`.orbit-marker[data-orbit-pin="${CSS.escape(pinId)}"]`);
@@ -83,7 +85,7 @@ export function usePinMorph(ref: React.RefObject<HTMLElement>, pinId: string | u
       const box = el.getBoundingClientRect();
       const parent = el.parentNode;
       const ghost = el.cloneNode(true) as HTMLElement;
-      const scrolled = el.querySelector(".orbit-thread__scroll")?.scrollTop ?? 0;
+      const scrolled = Array.from(el.querySelectorAll(SCROLLERS), (node) => node.scrollTop);
       queueMicrotask(() => {
         if (el.isConnected || !parent?.isConnected) return;
         ghost.removeAttribute("id");
@@ -93,7 +95,7 @@ export function usePinMorph(ref: React.RefObject<HTMLElement>, pinId: string | u
         ghost.classList.add("orbit-popover--leaving");
         parent.appendChild(ghost);
         // A copy starts at the top; the thread leaves as the viewer had it.
-        ghost.querySelector(".orbit-thread__scroll")?.scrollTo(0, scrolled);
+        ghost.querySelectorAll(SCROLLERS).forEach((node, i) => (node.scrollTop = scrolled[i]));
 
         const target = pinOf(pinId);
         const animation =

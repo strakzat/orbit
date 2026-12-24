@@ -23,6 +23,17 @@
   thread is. What you send scrolls into view. The popover has a bar at the top for its close button.
 - **A feedback pin has the colour of its author's avatar,** the author of the first comment. Without a name it is grey,
   now with the feedback icon instead of a number.
+- **Pins in the same spot are one stack.** Click it for a list of what is there, annotations and feedback together, and
+  pick one to slide to its thread; the popover grows or shrinks along. Before, feedback stood in a row beside the
+  annotation, and two annotations on one element lay on top of each other. Pins without an element keep their column.
+- **Variants has the same header as the panels:** This page and All pages, without a title above them, and without
+  a background behind them on any of the three.
+- **Variants opens where you were, more often.** It keeps its tab on other pages too, and its place when a variant
+  writes itself into the address; before, both sent it back to the top. The focus is on the variant you changed last.
+  The list also no longer sits a little lower each time you open it.
+- The lines in a thread, above the reply field too, show on the dark glass. They use `--orbit-glass-hairline` now
+  instead of `--orbit-border-secondary`.
+- New labels: `stackTitle` and `stackMarker`.
 - The panel can no longer be scrolled sideways.
 
 ## 4.17.0

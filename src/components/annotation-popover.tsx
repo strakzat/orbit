@@ -12,7 +12,10 @@ import { fill } from "../labels";
 import type { Annotation, Comment } from "../types";
 
 // Below this a composer that stays put leaves too little of the thread: then all of it scrolls.
-const LOW_POPOVER = 280;
+export const LOW_POPOVER = 280;
+
+/** The composer grows with its text to at most 40% of the room there is, so the thread stays in view. */
+export const composerMax = (room: number) => Math.max(72, Math.round(room * 0.4));
 
 interface AnnotationPopoverProps {
   /** A section after the comments. */
@@ -87,10 +90,9 @@ export function AnnotationPopover({
         variant === "inspector" && "orbit-popover--inspector",
         typeof style?.maxHeight === "number" && style.maxHeight < LOW_POPOVER && "orbit-popover--low"
       ),
-      // The composer grows with its text to at most 40% of the room there is, so the thread stays in view.
       style:
         typeof style?.maxHeight === "number"
-          ? ({ ...style, "--orbit-composer-max": `${Math.max(72, Math.round(style.maxHeight * 0.4))}px` } as React.CSSProperties)
+          ? ({ ...style, "--orbit-composer-max": `${composerMax(style.maxHeight)}px` } as React.CSSProperties)
           : style,
       lang: language,
       role: "group",

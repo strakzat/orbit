@@ -766,7 +766,7 @@ const CHROME = `
   text-align: center;
 }
 
-/* The pane's name and its close, on one row as the panel's tabs and close are. */
+/* A list's name and its close, on one row as the panel's tabs and close are. */
 .orbit-variants__header {
   display: flex;
   flex: none;
@@ -784,11 +784,7 @@ const CHROME = `
   font-weight: 600;
 }
 
-.orbit-variants__tabs {
-  flex: none;
-}
-
-/* The tab's variants scroll; the title, the tabs and the foot stay. */
+/* The tab's variants scroll; the tabs and the foot stay. */
 .orbit-variants__body {
   display: flex;
   flex: 1 1 auto;
@@ -796,7 +792,7 @@ const CHROME = `
   gap: var(--orbit-space-4);
   min-height: 0;
   overflow-y: auto;
-  padding: var(--orbit-space-2) var(--orbit-space-3) var(--orbit-space-4);
+  padding: var(--orbit-space-3) var(--orbit-space-3) var(--orbit-space-4);
 }
 
 /* What the tab holds, in a line, before what it holds. */
@@ -817,6 +813,13 @@ const CHROME = `
   color: var(--orbit-text-tertiary);
   font-size: var(--orbit-text-sm);
   text-align: center;
+}
+
+/* Nothing to switch: the line is all there is, on the close's row. */
+.orbit-variants__empty--only {
+  flex: 1;
+  padding: var(--orbit-space-1-5) var(--orbit-space-2);
+  text-align: left;
 }
 
 .orbit-variants__field {
@@ -1295,7 +1298,8 @@ const MARKER = `
 /* A pin is glass, like the component chip: a dark film tinted by one hue, a lit edge in that
    hue, a light glyph. The outline is an SVG behind the glyph (\`.orbit-marker__shape\`), so the
    tail and the circle are one surface. */
-.orbit-marker {
+.orbit-marker,
+.orbit-marker__behind {
   --orbit-marker-hue: var(--orbit-pin-documentation);
   --orbit-marker-fill: color-mix(
     in oklab,
@@ -1303,6 +1307,9 @@ const MARKER = `
     transparent
   );
   --orbit-marker-edge: color-mix(in oklab, var(--orbit-marker-hue) 40%, transparent);
+}
+
+.orbit-marker {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1315,7 +1322,8 @@ const MARKER = `
 }
 
 ${ANNOTATION_TYPES.map(
-  (type) => `.orbit-marker[data-orbit-type="${type}"] {
+  (type) => `.orbit-marker[data-orbit-type="${type}"],
+.orbit-marker__behind[data-orbit-type="${type}"] {
   --orbit-marker-hue: var(--orbit-pin-${type});
 }`
 ).join("\n")}
@@ -1334,6 +1342,22 @@ ${ANNOTATION_TYPES.map(
   fill: var(--orbit-marker-fill);
   stroke: var(--orbit-marker-edge);
   stroke-width: 1px;
+}
+
+/* The pins under the front one, in a stack: each a little further out, on the side away from the
+   tail. Under the mouse they fan out a bit more. */
+.orbit-marker__behind {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: visible;
+  filter: var(--orbit-pin-shadow);
+  transform: translateX(calc(var(--orbit-stack-n) * 7px)) scale(0.92);
+  transition: transform var(--orbit-duration) var(--orbit-ease);
+}
+
+.orbit-marker:hover .orbit-marker__behind {
+  transform: translateX(calc(var(--orbit-stack-n) * 9px)) scale(0.92);
 }
 
 /* Extends the hit area to ~38px without growing the visible pin, which would
@@ -1372,13 +1396,15 @@ ${ANNOTATION_TYPES.map(
   content: none;
 }
 
-.orbit-marker--feedback {
+.orbit-marker--feedback,
+.orbit-marker__behind--feedback {
   --orbit-marker-hue: var(--orbit-pin-feedback);
 }
 
 /* The avatar of who started the thread, as a pin. The initials' colour lights it a little, evenly,
    where the avatar is lit from one side: an SVG fill takes no CSS gradient. */
-.orbit-marker--feedback[data-orbit-avatar] {
+.orbit-marker--feedback[data-orbit-avatar],
+.orbit-marker__behind--feedback[data-orbit-avatar] {
   --orbit-marker-hue: var(--orbit-avatar-fg);
   --orbit-marker-fill: color-mix(
     in srgb,
@@ -1496,7 +1522,7 @@ const POPOVER = `
   align-items: center;
   min-height: 48px;
   padding: var(--orbit-space-2) 48px var(--orbit-space-2) var(--orbit-space-4);
-  border-bottom: 1px solid var(--orbit-border-secondary);
+  border-bottom: 1px solid var(--orbit-glass-hairline);
 }
 
 .orbit-popover__bar + .orbit-thread__scroll .orbit-popover__about > .orbit-comment {
@@ -1524,7 +1550,7 @@ const POPOVER = `
 
 .orbit-popover__compose {
   flex: none;
-  border-top: 1px solid var(--orbit-border-secondary);
+  border-top: 1px solid var(--orbit-glass-hairline);
 }
 
 .orbit-popover--inspector {
@@ -1549,7 +1575,7 @@ const POPOVER = `
 }
 
 .orbit-popover__section + .orbit-popover__section {
-  border-top: 1px solid var(--orbit-border-secondary);
+  border-top: 1px solid var(--orbit-glass-hairline);
 }
 
 .orbit-popover__section > .orbit-type-badge {
@@ -1894,10 +1920,34 @@ const PANEL = `
 
 /* A thread's composer stays at the foot of the panel, so here only what is above it scrolls. */
 .orbit-thread-page--composed {
-  --orbit-composer-max: 30vh;
+  --orbit-composer-max: var(--orbit-thread-composer-max, 30vh);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+/* What a stack of pins opens: the panel's two pages, in a box as high as the one in view (inline),
+   which moves along with their slide. */
+.orbit-stack .orbit-panel__page {
+  bottom: auto;
+  max-height: var(--orbit-stack-max);
+}
+
+.orbit-stack--resizing {
+  transition: height var(--orbit-duration-slow) var(--orbit-ease);
+}
+
+.orbit-stack .orbit-list {
+  min-height: 0;
+}
+
+.orbit-stack--low .orbit-thread-page--composed {
+  display: block;
+  overflow-y: auto;
+}
+
+.orbit-stack--low .orbit-thread__scroll {
+  overflow: visible;
 }
 
 /* A very low window has no room for a composer that stays: there the whole thread scrolls. */
@@ -1985,10 +2035,6 @@ const PANEL = `
   flex: 0 1 auto;
   gap: var(--orbit-space-1);
   margin-right: auto;
-  padding: var(--orbit-space-1);
-  border-radius: var(--orbit-radius-full);
-  background-color: var(--orbit-glass-film);
-  box-shadow: var(--orbit-glass-edge);
 }
 
 .orbit-tab {
@@ -2023,50 +2069,6 @@ const PANEL = `
   box-shadow: var(--orbit-glass-chip-edge);
   color: var(--orbit-text-primary);
   font-weight: 600;
-}
-
-/* The tabs in a pane that has a title above them: the variants. */
-.orbit-subtabs {
-  display: flex;
-  gap: var(--orbit-space-1);
-  padding: var(--orbit-space-3) var(--orbit-space-4) var(--orbit-space-1);
-}
-
-.orbit-subtab {
-  display: flex;
-  align-items: center;
-  gap: var(--orbit-space-1-5);
-  height: 32px;
-  padding: 0 var(--orbit-space-3);
-  border-radius: var(--orbit-radius-full);
-  color: var(--orbit-text-secondary);
-  font-size: var(--orbit-text-md);
-  font-weight: 500;
-  transition: color var(--orbit-duration-fast) var(--orbit-ease);
-}
-
-.orbit-subtab:hover {
-  color: var(--orbit-text-primary);
-}
-
-.orbit-subtab--active {
-  background: var(--orbit-glass-chip);
-  box-shadow: var(--orbit-glass-chip-edge);
-  color: var(--orbit-text-primary);
-  font-weight: 600;
-}
-
-.orbit-subtab__count {
-  min-width: 16px;
-  color: var(--orbit-text-quaternary);
-  font-size: var(--orbit-text-2xs);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  text-align: center;
-}
-
-.orbit-subtab--active .orbit-subtab__count {
-  color: var(--orbit-text-secondary);
 }
 
 .orbit-tab__count {
@@ -2250,7 +2252,8 @@ const CARD = `
   display: grid;
   grid-template-columns: 16px 1fr;
   gap: var(--orbit-space-2-5);
-  padding: var(--orbit-space-2);
+  /* Its border counts too: beside a row of feedback their texts line up. */
+  padding: calc(var(--orbit-space-2) - 1px);
   border-radius: var(--orbit-radius-lg);
 }
 

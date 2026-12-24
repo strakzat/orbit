@@ -1,19 +1,19 @@
-import React, { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import React, { useState, useRef, useCallback, useEffect } from "react";
 import { useAnnotations } from "../context/use-annotations";
 import { useAnnotationStyles } from "../styles/inject";
+import { useRowReplies } from "../hooks/use-row-replies";
 import { usePaged } from "../hooks/use-paged";
-import { useRememberedScroll, type ScrollMemory } from "../hooks/use-remembered-scroll";
+import { pageOf, scrollFor, useRememberedScroll, type ScrollMemory } from "../hooks/use-remembered-scroll";
 import { cx } from "../utils/cx";
 import { useStableId } from "../utils/use-stable-id";
 import { findElementByAnnotationId } from "../utils/find-element";
 import { isOnPage, matchRoute, navigateTo } from "../utils/route-matching";
-import { answerId } from "../utils/threads";
 import { STATUS_SLUGS } from "../styles/tokens";
 import { XIcon, SearchIcon } from "../icons";
 import { TYPE_ICONS } from "../constants";
 import { fill } from "../labels";
 import { AnnotationCard } from "./annotation-card";
-import { FeedbackRow, type RowReplies } from "./feedback-row";
+import { FeedbackRow } from "./feedback-row";
 import { StatusIcon } from "./status-pill";
 import { ThreadPage, panelThreadOf, type PanelThread } from "./thread-page";
 import { Spotlight } from "./spotlight";
@@ -81,9 +81,8 @@ function PanelList({ view }: { view: PanelView }) {
   // Where each list stood, kept while the panel is closed: it opens there again. Each tab
   // its own, and "Deze pagina" per route, as it is another list on another page.
   const scrolls = useRef(new Map<string, ScrollMemory>());
-  const scrollKey = tab === "page" ? `page:${currentRoute}` : "all";
-  if (!scrolls.current.has(scrollKey)) scrolls.current.set(scrollKey, { top: 0 });
-  const listScroll = useRememberedScroll<HTMLDivElement>(scrolls.current.get(scrollKey)!);
+  const scrollKey = tab === "page" ? `page:${pageOf(currentRoute)}` : "all";
+  const listScroll = useRememberedScroll<HTMLDivElement>(scrollFor(scrolls.current, scrollKey));
   const activeCardRef = useRef<HTMLDivElement>(null);
   const searchId = useStableId("orbit-search");
 
@@ -193,19 +192,7 @@ function PanelList({ view }: { view: PanelView }) {
     return () => document.removeEventListener("keydown", handleKeyDown);
   }, [panelOpen, close, back, threadOpen]);
 
-  // What is under each comment, for its card: how many replies, and how many are new.
-  const replies = useMemo(() => {
-    const under = new Map<string, RowReplies>();
-    if (!commentsConfig?.replies) return under;
-    const add = (id: string, replyId: string) => {
-      const { count, unseen } = under.get(id) ?? { count: 0, unseen: 0 };
-      under.set(id, { count: count + 1, unseen: unseen + (unseenReplyIds.has(replyId) ? 1 : 0) });
-    };
-    for (const c of allReplies) if (c.parentId) add(c.parentId, c.id);
-    // An old answer is a reply too.
-    for (const c of allFeedback) if (c.antwoord) add(c.id, answerId(c.id));
-    return under;
-  }, [commentsConfig, allFeedback, allReplies, unseenReplyIds]);
+  const replies = useRowReplies();
 
   // Resolved feedback someone replied to since shows whatever the filter says. Read, it stays until
   // the panel closes: gone at once, Back would have no card to go to.

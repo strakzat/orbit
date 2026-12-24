@@ -13,6 +13,17 @@ export function markerElement(id: string, label?: string): HTMLElement | null {
   return width > 0 && height > 0 ? el : null;
 }
 
+/** The AnnotationMarker wrapper with this id: the first with a box, as a project can wrap each row of
+    a list with one id. */
+export function wrapperElement(id: string): HTMLElement | null {
+  const all = document.querySelectorAll<HTMLElement>(`.orbit-marker-wrap[data-annotation-id="${CSS.escape(id)}"]`);
+  for (const el of Array.from(all)) {
+    const { width, height } = el.getBoundingClientRect();
+    if (width > 0 && height > 0) return el;
+  }
+  return null;
+}
+
 /** Scrolled out of the frame: its pin isn't laid over the rail, or over what is there instead. */
 export function outOfArea(rect: DOMRect, area: DOMRect): boolean {
   return rect.bottom <= area.top || rect.top >= area.bottom || rect.right <= area.left || rect.left >= area.right;

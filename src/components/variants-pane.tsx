@@ -3,7 +3,7 @@ import { useAnnotations } from "../context/use-annotations";
 import { ORBIT_UI_ATTR } from "../constants";
 import { CheckIcon, ChevronDownIcon, LinkIcon, RefreshIcon, XIcon } from "../icons";
 import { hasLinkedVariants, variantLink } from "../hooks/use-variant";
-import { useRememberedScroll, type ScrollMemory } from "../hooks/use-remembered-scroll";
+import { pageOf, scrollFor, useRememberedScroll, type ScrollMemory } from "../hooks/use-remembered-scroll";
 import { cx } from "../utils/cx";
 import { useStableId } from "../utils/use-stable-id";
 import { formatRange, isChanged, resetVariant, variantScopes, variantsHere } from "../utils/variants";
@@ -53,28 +53,38 @@ function Field({
 }
 
 /**
+ * What was measured last, per choice. It starts from that, so a pane that opens where it was left
+ * is as high from the start: a pill that becomes a list pushed what was under it down.
+ */
+const lastFit = new Map<string, boolean>();
+
+/**
  * Whether the options fit side by side, each on an equal share of the pill. Measured, not
  * counted: three short options fit, two long ones may not. A copy of the pill, out of sight and
  * as wide as its widest option times their number, is held against the width there is.
  */
-function useSegmentsFit(measure: boolean) {
+function useSegmentsFit(id: string, measure: boolean) {
   const fieldRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
-  const [fits, setFits] = useState(true);
+  const [fits, setFits] = useState(() => lastFit.get(id) ?? true);
 
   // Before the first paint, so a choice that does not fit never shows as a pill.
   useLayoutEffect(() => {
     const field = fieldRef.current;
     const probe = probeRef.current;
     if (!measure || !field || !probe) return;
-    const check = () => setFits(probe.offsetWidth <= field.clientWidth);
+    const check = () => {
+      const next = probe.offsetWidth <= field.clientWidth;
+      lastFit.set(id, next);
+      setFits(next);
+    };
     check();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(check);
     observer.observe(field);
     observer.observe(probe);
     return () => observer.disconnect();
-  }, [measure]);
+  }, [id, measure]);
 
   return { fieldRef, probeRef, fits };
 }
@@ -82,7 +92,7 @@ function useSegmentsFit(measure: boolean) {
 /** The display a choice gets: the one it asks for, or the one its options call for. */
 function useChoiceDisplay(variant: OrbitChoiceVariant) {
   const auto = !variant.display && variant.options.length < SELECT_FROM;
-  const { fieldRef, probeRef, fits } = useSegmentsFit(auto);
+  const { fieldRef, probeRef, fits } = useSegmentsFit(variant.id, auto);
   const display: OrbitChoiceDisplay =
     variant.display ?? (variant.options.length >= SELECT_FROM ? "select" : fits ? "segments" : "radios");
 
@@ -560,17 +570,17 @@ interface VariantsPaneProps {
 }
 
 /**
- * Where the pane was left, kept by the rail while it is closed: the tab and how far it was
- * scrolled, on the route it was left on. Another page has other variants, so it opens fresh there.
+ * Where the pane was left, kept by the rail while it is closed: the tab, the variant changed last,
+ * and how far each list was scrolled. "Deze pagina" has a place per page, as it is another list there.
  */
 export interface VariantsMemory {
-  route: string | null;
   scope: Scope | null;
-  scroll: ScrollMemory;
+  changed: string | null;
+  scrolls: Map<string, ScrollMemory>;
 }
 
 export function createVariantsMemory(): VariantsMemory {
-  return { route: null, scope: null, scroll: { top: 0 } };
+  return { scope: null, changed: null, scrolls: new Map() };
 }
 
 /** The first control in the pane, as the focus lands on it: a group's current option, not its first. */
@@ -588,7 +598,7 @@ type Scope = "page" | "all";
 
 /**
  * The project's variants, over the foot of the window on the rail's left, as high and as wide as
- * the panel on its right. A title and its close, then two tabs as the panel has them: "Deze
+ * the panel on its right. Two tabs and the close, as the panel has them: "Deze
  * pagina", what changes the current route (`pages`), and "Alle pagina's", the rest, each with a
  * line on what it holds. It opens on this page's when there are any. With nothing to switch on
  * this page, only a line that says so. A non-modal dialog: it opens
@@ -598,36 +608,28 @@ type Scope = "page" | "all";
 export function VariantsPane({ id, variants, onClose, onAnnounce, memory }: VariantsPaneProps) {
   const { labels, settings, currentRoute, language } = useAnnotations();
   const paneRef = useRef<HTMLDivElement>(null);
-  const titleId = useStableId("orbit-variants-title");
 
   const { page: pageItems, all: allItems } = variantScopes(variants, currentRoute);
   // Nothing on this page and nothing for every page: no tabs to choose between, no footer.
   const nothingHere = pageItems.length + allItems.length === 0;
   const hasPageItems = pageItems.length > 0;
-  // On the route it was left on, where it was: the tab picked, else the one it opens on, and the
-  // scroll either way. On another, fresh.
-  const [scope, setScopeState] = useState<Scope>(() => {
-    if (memory.route !== currentRoute) {
-      memory.route = currentRoute;
-      memory.scope = null;
-      memory.scroll.top = 0;
-    }
-    return memory.scope ?? (hasPageItems ? "page" : "all");
-  });
+  // The tab picked, or the one something was changed on, stays, on another page too: a variant can
+  // take the viewer to one. Until then, and where that tab is empty, this page's when it has any.
+  const [picked, setPicked] = useState(memory.scope);
+  const scope: Scope = picked === "all" || !hasPageItems ? "all" : "page";
   const setScope = (next: Scope) => {
     memory.scope = next;
-    setScopeState(next);
+    setPicked(next);
   };
-  const bodyScroll = useRememberedScroll<HTMLDivElement>(memory.scroll);
-  // On another page, the tab it opens on again: this page's when it has any.
-  const routeRef = useRef(currentRoute);
-  useEffect(() => {
-    if (routeRef.current === currentRoute) return;
-    routeRef.current = currentRoute;
-    memory.route = currentRoute;
-    memory.scope = null;
-    setScopeState(hasPageItems ? "page" : "all");
-  }, [currentRoute, hasPageItems, memory]);
+  const place = scrollFor(memory.scrolls, scope === "page" ? `page:${pageOf(currentRoute)}` : "all");
+  const bodyScroll = useRememberedScroll<HTMLDivElement>(place);
+  const onChanged = (variant: OrbitVariant, text: string) => {
+    memory.changed = variant.id;
+    // Not the tab as it is now: an action can finish after the viewer went to the other.
+    memory.scope = memory.scope ?? scope;
+    setPicked((prev) => prev ?? scope);
+    onAnnounce(text);
+  };
 
   useEffect(() => {
     // The first control in view: opened where it was scrolled, the focus would scroll it back to
@@ -641,7 +643,12 @@ export function VariantsPane({ id, variants, onClose, onAnnounce, memory }: Vari
       return partly ? r.bottom > body.top && r.top < body.bottom : r.top >= body.top && r.bottom <= body.bottom;
     };
     const close = pane?.querySelector<HTMLElement>(".orbit-icon-button");
-    if (memory.scroll.top === 0) (controls[0] ?? close)?.focus();
+    // What was changed last, to try the next: a list's children are its variants.
+    const items = scope === "page" ? pageItems : allItems;
+    const changed = pane?.querySelector(".orbit-variants__list")?.children[items.findIndex((v) => v.id === memory.changed)];
+    const again = controls.find((el) => changed?.contains(el) && within(false)(el));
+    if (again) again.focus({ preventScroll: true });
+    else if (place.top === 0) (controls[0] ?? close)?.focus();
     // Scrolled, nothing may scroll it back: a control in view, else one partly in view, else the close.
     else (controls.find(within(false)) ?? controls.find(within(true)) ?? close)?.focus({ preventScroll: true });
 
@@ -671,10 +678,32 @@ export function VariantsPane({ id, variants, onClose, onAnnounce, memory }: Vari
   ];
   const shown = tabs.find((t) => t.key === scope)!;
 
+  // No title, as on the panels: the pane's name is its button on the rail, which is lit, and its
+  // aria-label. Toggle buttons, as the panel's: a tablist would promise arrow keys between them.
+  // With nothing to switch, the line that says so is beside the close.
   const header = React.createElement(
     "div",
-    { className: "orbit-variants__header" },
-    React.createElement("h2", { id: titleId, className: "orbit-variants__heading" }, labels.variants),
+    { className: "orbit-panel__header" },
+    nothingHere
+      ? React.createElement("p", { className: "orbit-variants__empty orbit-variants__empty--only" }, labels.variantsEmpty)
+      : React.createElement(
+          "div",
+          { className: "orbit-tabs" },
+          ...tabs.map((t) =>
+            React.createElement(
+              "button",
+              {
+                key: t.key,
+                type: "button",
+                className: cx("orbit-tab", scope === t.key && "orbit-tab--active"),
+                "aria-pressed": scope === t.key,
+                onClick: () => setScope(t.key),
+              },
+              t.label,
+              React.createElement("span", { className: "orbit-tab__count" }, t.items.length)
+            )
+          )
+        ),
     React.createElement(
       "button",
       {
@@ -687,33 +716,13 @@ export function VariantsPane({ id, variants, onClose, onAnnounce, memory }: Vari
     )
   );
 
-  // Toggle buttons, as the panel's: a tablist would promise arrow keys between them.
-  const tabRow = React.createElement(
-    "div",
-    { className: "orbit-subtabs orbit-variants__tabs" },
-    ...tabs.map((t) =>
-      React.createElement(
-        "button",
-        {
-          key: t.key,
-          type: "button",
-          className: cx("orbit-subtab", scope === t.key && "orbit-subtab--active"),
-          "aria-pressed": scope === t.key,
-          onClick: () => setScope(t.key),
-        },
-        t.label,
-        React.createElement("span", { className: "orbit-subtab__count" }, t.items.length)
-      )
-    )
-  );
-
   return React.createElement(
     "div",
     {
       ref: paneRef,
       id,
       role: "dialog",
-      "aria-labelledby": titleId,
+      "aria-label": labels.variants,
       [ORBIT_UI_ATTR]: "",
       lang: language,
       className: "orbit-root orbit-variants orbit-glass-pane orbit-animate-in",
@@ -721,16 +730,19 @@ export function VariantsPane({ id, variants, onClose, onAnnounce, memory }: Vari
       style: { width: settings.panelWidth, height: nothingHere ? undefined : settings.panelHeight },
     },
     header,
-    nothingHere ? null : tabRow,
-    React.createElement(
+    nothingHere ? null : React.createElement(
       "div",
       { ref: bodyScroll.ref, onScroll: bodyScroll.onScroll, className: "orbit-variants__body" },
-      nothingHere ? null : React.createElement("p", { className: "orbit-variants__intro" }, shown.hint),
+      React.createElement("p", { className: "orbit-variants__intro" }, shown.hint),
       shown.items.length > 0
         ? React.createElement(
             "div",
             { className: "orbit-variants__list" },
-            ...shown.items.map((variant) => React.createElement(Variant, { key: variant.id, variant, onAnnounce }))
+            ...shown.items.map((variant) => React.createElement(Variant, {
+                key: variant.id,
+                variant,
+                onAnnounce: (text: string) => onChanged(variant, text),
+              }))
           )
         : React.createElement("p", { className: "orbit-variants__empty" }, labels.variantsEmpty)
     ),

@@ -3,6 +3,7 @@ import { useAnnotationsSafe } from "../context/use-annotations-safe";
 import { fill } from "../labels";
 import { MessageSquareTextIcon } from "../icons";
 import { cx } from "../utils/cx";
+import { useStableId } from "../utils/use-stable-id";
 import { STATUS_SLUGS } from "../styles/tokens";
 import { relativeTime } from "../utils/format";
 import { elementTitle, isComponentWide, placeTrail } from "../utils/route-matching";
@@ -23,11 +24,13 @@ interface FeedbackRowProps {
   replies?: RowReplies;
   /** Leaves out which page it is on: the list is already of one page. */
   hidePage?: boolean;
+  /** In a list of what is on one spot: who says it is the title, as they are all on the same thing. */
+  here?: boolean;
   isActive: boolean;
   /** Opens its thread. Without an element there is none to open: then the row says it all. */
   onSelect?: (e: React.MouseEvent<HTMLElement>) => void;
   onHoverStart?: () => void;
-  onHoverEnd: () => void;
+  onHoverEnd?: () => void;
 }
 
 /** Feedback as a row of the panel's list: its status, what it is on, by whom, and a line or two of it. */
@@ -35,12 +38,14 @@ export function FeedbackRow({
   comment,
   replies,
   hidePage,
+  here,
   isActive,
   onSelect,
   onHoverStart,
   onHoverEnd,
 }: FeedbackRowProps) {
   const { labels } = useAnnotationsSafe();
+  const id = useStableId("orbit-feedback-row");
   const wide = isComponentWide(comment);
   // On a whole component the label is only the instance it was given on.
   const element = wide ? "" : elementTitle(comment.label);
@@ -60,7 +65,7 @@ export function FeedbackRow({
   const news = unseen === 1 ? labels.replyNewOne : fill(labels.replyNew, { count: unseen });
   // As the title reads: what is said to a screen reader is what can be said to voice control.
   const on = [comment.component, element].filter(Boolean).join(" ");
-  const name = on
+  const name = on && !here
     ? fill(labels.feedbackFromOn, { name: comment.auteur, label: on })
     : fill(labels.feedbackFrom, { name: comment.auteur });
 
@@ -80,7 +85,14 @@ export function FeedbackRow({
     onSelect &&
       React.createElement(
         "button",
-        { type: "button", className: "orbit-comment__target", onClick: onSelect, "aria-expanded": isActive },
+        {
+          type: "button",
+          className: "orbit-comment__target",
+          onClick: onSelect,
+          "aria-expanded": isActive,
+          // Two by one person on one element have the same name: what they say tells them apart.
+          "aria-describedby": `${id}-meta ${id}-text`,
+        },
         React.createElement("span", { className: "orbit-sr-only" }, unseen > 0 ? `${name}, ${news}` : name)
       ),
 
@@ -97,7 +109,7 @@ export function FeedbackRow({
       React.createElement(
         "div",
         { className: "orbit-comment__head" },
-        React.createElement(
+        here ? React.createElement("span", { className: "orbit-comment__on" }, comment.auteur) : React.createElement(
           "span",
           { className: "orbit-comment__on", title: comment.label || undefined },
           comment.component &&
@@ -107,9 +119,9 @@ export function FeedbackRow({
           (element || !comment.component) &&
             React.createElement("span", { className: "orbit-place__text" }, element || page || labels.viewFeedback)
         ),
-        React.createElement("span", { className: "orbit-meta" }, [comment.auteur, when].filter(Boolean).join(" · "))
+        React.createElement("span", { id: `${id}-meta`, className: "orbit-meta" }, [!here && comment.auteur, when].filter(Boolean).join(" · "))
       ),
-      React.createElement("div", { className: "orbit-comment__text" }, comment.comment),
+      React.createElement("div", { id: `${id}-text`, className: "orbit-comment__text" }, comment.comment),
       // The toast is gone after a while; why it wasn't sent stays here, and sending again is in the thread.
       comment.delivery === "failed" &&
         React.createElement(

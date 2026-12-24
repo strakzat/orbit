@@ -84,13 +84,14 @@ export const CIRCLE_PATH =
  * Where a pin goes on an element in the fixed layer: its tip on the top-right corner,
  * the badge above and to the right of it, the tail pointing down and to the left. Where
  * there is no room for that, the badge turns: below the corner if the element is at the top
- * of the window, to the left of it if the element is at the right edge.
+ * of the window, to the left of it if the element is at the right edge. `behind` is how far a stack
+ * sticks out on the side away from the tail.
  */
-export function pinOnCorner(rect: DOMRect): { left: number; top: number; tail: PinTail } {
+export function pinOnCorner(rect: DOMRect, behind = 0): { left: number; top: number; tail: PinTail } {
   const x = rect.right - TIP_INSET;
   const y = rect.top + TIP_INSET;
   const above = y - TIP_OUT - BADGE_SIZE >= EDGE_MARGIN;
-  const right = x + TIP_OUT + BADGE_SIZE <= window.innerWidth - EDGE_MARGIN;
+  const right = x + TIP_OUT + BADGE_SIZE + behind <= window.innerWidth - EDGE_MARGIN;
 
   return {
     left: right ? x + TIP_OUT : x - TIP_OUT - BADGE_SIZE,
@@ -99,40 +100,15 @@ export function pinOnCorner(rect: DOMRect): { left: number; top: number; tail: P
   };
 }
 
-/** Where a badge goes beside a pin that already sits on the element: on the side its tail
-    points to, over the element, so it does not read as the neighbour's. Level with the pin's
-    head. Beside a parked badge, to its right. */
-export function besidePin(pin: { left: number; top: number; tail?: PinTail }) {
-  const toward = pin.tail?.endsWith("left") ? -BADGE_GAP : BADGE_GAP;
-  return { left: pin.left + toward, top: pin.top };
-}
+/** How far each pin behind the front one sticks out, and how many are drawn: two behind say "more". */
+export const STACK_STEP = 7;
+export const STACK_BEHIND = 2;
 
-/** From one comment's pin to the next on the same element: close enough to read as a group, and
-    each still a target of its own 26px. */
-const STACK_STEP = BADGE_SIZE + 6;
+/** Pins closer together than this are one stack: they would lie on each other. */
+export const STACK_REACH = BADGE_SIZE;
 
 /**
- * Where the comments on one element go: the first where `first` is, the rest beside it, the way
- * `besidePin` goes, and on a new row below once the frame has no room left.
- */
-export function stackedPin(
-  first: { left: number; top: number; tail?: PinTail },
-  index: number,
-  area: Pick<DOMRect, "left" | "right">
-): { left: number; top: number; tail?: PinTail } {
-  if (index === 0) return first;
-  const toLeft = !!first.tail?.endsWith("left");
-  const room = toLeft ? first.left - area.left : area.right - first.left - BADGE_SIZE;
-  const perRow = Math.max(1, 1 + Math.floor((room - EDGE_MARGIN) / STACK_STEP));
-  const column = index % perRow;
-  return {
-    left: first.left + column * (toLeft ? -STACK_STEP : STACK_STEP),
-    top: first.top + Math.floor(index / perRow) * STACK_STEP,
-  };
-}
-
-/**
- * Distance between an annotation badge and the feedback badge beside it. Wide
+ * Distance between two parked badges. Wide
  * enough that the 40px hit areas (the badge plus its 6px pseudo-element) of two
  * interactive badges never touch.
  */
