@@ -14,6 +14,7 @@ import { cx } from "../utils/cx";
 import { annotationsByPage, clearOverviewParam, feedbackByPage, overviewLink, pageName, takeOverviewLink } from "../utils/overview";
 import { findsAnnotation, findsComment } from "../utils/search";
 import { isOnPage, matchRoute, navigateTo } from "../utils/route-matching";
+import { afterCapture } from "../utils/screenshot";
 import { isOpen } from "../utils/threads";
 import { useStableId } from "../utils/use-stable-id";
 import { AnnotationCard } from "./annotation-card";
@@ -74,6 +75,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
     componentsOnPage,
     currentRoute,
     threadIdOf,
+    firstIdOf,
     labels,
     language,
     settings,
@@ -118,9 +120,12 @@ export function Overview({ onOpenThread }: OverviewProps) {
   const thread = panelExpanded && open ? open.thread : null;
   const threadEl = useThreadElement(thread);
 
+  // By the id it began with: it can be opened while it is still being sent.
+  const feedbackKey = (c: Comment) => `f:${firstIdOf(c.id)}`;
+
   // The page of what is open, if the viewer is on another.
   const pageFor = ({ row, thread: next }: OpenThread): string | null => {
-    const c = allComments.find((comment) => `f:${comment.id}` === row);
+    const c = allComments.find((comment) => feedbackKey(comment) === row);
     if (c) return c.pagina && !isOnPage(c, currentRoute, componentsOnPage) ? c.pagina : null;
     if (next.kind !== "annotation") return null;
     const { target } = next.annotation;
@@ -130,9 +135,9 @@ export function Overview({ onOpenThread }: OverviewProps) {
   useEffect(() => {
     if (!panelExpanded || !open) return;
     // Deleted meanwhile, there is nothing left to read.
-    if (open.row.startsWith("f:") && !allComments.some((c) => `f:${c.id}` === open.row)) return setOpen(null);
+    if (open.row.startsWith("f:") && !allComments.some((c) => feedbackKey(c) === open.row)) return setOpen(null);
     const page = pageFor(open);
-    if (page) navigateTo(page);
+    if (page) afterCapture(() => navigateTo(page));
   }, [panelExpanded, panelView]);
 
   const close = () => {
@@ -244,25 +249,25 @@ export function Overview({ onOpenThread }: OverviewProps) {
   const show = (next: OpenThread) => {
     const page = pageFor(next);
     setOpen(next);
-    if (page) navigateTo(page);
+    if (page) afterCapture(() => navigateTo(page));
   };
   const openComment = (c: Comment) => {
     // With replies on, feedback on an annotation is a reply to it: its thread is the annotation's.
     const annotation = commentsConfig?.replies && allAnnotations.find((a) => a.id === c.annotationId);
     show({
-      row: `f:${c.id}`,
+      row: feedbackKey(c),
       thread: annotation ? { kind: "annotation", annotation } : panelThreadOf(c, threadIdOf(c)),
     });
   };
 
   const feedbackRow = (c: Comment, withPage = false) =>
     row(
-      `f:${c.id}`,
+      feedbackKey(c),
       React.createElement(FeedbackRow, {
         comment: c,
         replies: replies.get(c.id),
         hidePage: !withPage,
-        isActive: open?.row === `f:${c.id}`,
+        isActive: open?.row === feedbackKey(c),
         onSelect: c.annotationId ? () => openComment(c) : undefined,
       })
     );

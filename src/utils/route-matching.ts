@@ -97,6 +97,8 @@ export function elementTitle(label: string | undefined): string {
 /** Pushes a route target onto history and lets a listening router pick it up. */
 export function navigateTo(target: string): void {
   if (!target || target === "global") return;
+  // A pattern (`/klanten/:id`) is no page: nothing says which one was meant.
+  if (/(^|[/=]):/.test(target)) return;
 
   const url = target.startsWith("?")
     ? `/${target}`

@@ -537,6 +537,8 @@ export interface AnnotationContextValue {
    * the same when a comment just sent gets its real id.
    */
   threadIdOf: (comment: Comment) => string;
+  /** The id a comment began with here: once sent, it has the API's. */
+  firstIdOf: (id: string) => string;
   /** Says something to a screen reader, also when what it is about has just left the page. */
   announce: (text: string) => void;
   /** Whether this browser wrote the comment, and kept the token to delete it. */

@@ -18,10 +18,12 @@
 - **Search finds pages too:** "klanten" or "jan de vries" gives everything on that page, in the overview and under All
   pages in the panels. Words go together: a page and a word from the feedback.
 - **A reply from Strakzat has our logo** for an avatar, in place of an S.
+- An annotation on a pattern (`/klanten/:id`) no longer sends the prototype to a page that doesn't exist.
 - With `frame={false}` there is no preview: the page can't be moved there.
 - New labels: `overview`, `overviewEnlarge`, `overviewEverywhere`, `overviewDone`, `overviewFeedback`,
   `overviewBack`, `overviewList`, `overviewBoard`, `overviewLayout`, `overviewPick`, `overviewNone`, `preview`, `previewOpen`,
-  `previewMissing`. New on the context: `panelExpanded`, `setPanelExpanded`, `pageCovered`.
+  `previewMissing`. New on the context: `panelExpanded`, `setPanelExpanded`, `pageCovered`,
+  `firstIdOf`.
 
 ## 4.19.0
 

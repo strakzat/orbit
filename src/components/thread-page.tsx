@@ -51,7 +51,7 @@ interface ThreadPageProps {
  * page still says where it is.
  */
 export function ThreadPage({ thread, onPin, beside, backLabel, backRef, onBack, onClose, onGone, onOpenInstance }: ThreadPageProps) {
-  const { labels, commentsConfig, refreshComments, markSeen, setPanelThreadId, allComments, threadIdOf } =
+  const { labels, commentsConfig, refreshComments, markSeen, setPanelThreadId, panelExpanded, allComments, threadIdOf } =
     useAnnotations();
 
   const annotationId = thread.kind === "annotation" ? thread.annotation.id : thread.annotationId;
@@ -73,12 +73,14 @@ export function ThreadPage({ thread, onPin, beside, backLabel, backRef, onBack, 
   // Open, its thread is read: also what arrives while it is (markSeen follows the comments).
   React.useEffect(() => markSeen(threadId), [threadId, markSeen]);
 
+  const isLeaving = !!beside && !panelExpanded;
   // Open, the viewer sees the prototype as the thread was written in it.
   React.useEffect(() => {
-    if (onPin) return;
+    // On its way out with the overview, it is the small panel's to say.
+    if (onPin || isLeaving) return;
     setPanelThreadId(threadId);
     return () => setPanelThreadId(null);
-  }, [onPin, threadId, setPanelThreadId]);
+  }, [onPin, isLeaving, threadId, setPanelThreadId]);
   const label = thread.kind === "annotation" ? thread.annotation.title : thread.label;
 
   const { comments, isLoading, error, submitComment } = useComments({

@@ -59,14 +59,16 @@ export function PagePreview({ frame, el }: PagePreviewProps) {
   const { labels, currentRoute, panelExpanded } = useAnnotations();
   const windowRef = useRef<HTMLDivElement>(null);
   const [ring, setRing] = useState<(PreviewBox & { "--orbit-spotlight-radius": string }) | null>(null);
+  // There, but not to be seen: in a closed tab, say.
+  const [isHidden, setIsHidden] = useState(false);
   const [isMissing, setIsMissing] = useState(false);
 
   useEffect(() => {
     setIsMissing(false);
-    if (el) return;
+    if (el && !isHidden) return;
     const timer = window.setTimeout(() => setIsMissing(true), MISSING_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [el, currentRoute]);
+  }, [el, isHidden, currentRoute]);
 
   // The frame is the shell's: it gets its place back when the preview goes.
   useLayoutEffect(() => () => release(frame), [frame]);
@@ -95,6 +97,7 @@ export function PagePreview({ frame, el }: PagePreviewProps) {
           page
         );
       }
+      setIsHidden(!!el && !!box?.width && !about);
       if (!about || !box || !shell || !panelExpanded) {
         release(frame);
         setRing(null);

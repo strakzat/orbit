@@ -420,6 +420,11 @@ const CHROME = `
   z-index: calc(var(--orbit-z-base) + var(--orbit-z-toolbar));
 }
 
+/* Over the overview: on a phone its search hangs there. */
+.orbit-rail--overlay.orbit-rail--top {
+  z-index: calc(var(--orbit-z-base) + var(--orbit-z-popover));
+}
+
 .orbit-rail__group {
   display: flex;
   align-items: center;

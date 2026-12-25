@@ -46,6 +46,7 @@ const NOOP_CONTEXT: AnnotationContextValue = {
   unseenAnnotationIds: new Set(),
   markSeen: () => {},
   threadIdOf: (comment) => comment.annotationId ?? comment.id,
+  firstIdOf: (id) => id,
   announce: () => {},
   isOwnComment: () => false,
   rememberOwnComment: () => {},

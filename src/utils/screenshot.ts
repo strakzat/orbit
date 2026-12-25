@@ -169,8 +169,25 @@ function compose(source: Source, { target, options, crop, view }: Plan, rect: DO
 // doesn't wait for ever, it goes without.
 const CAPTURE_TIMEOUT_MS = 10_000;
 
+const underway = new Set<Promise<unknown>>();
+
+/** Whether the page is being copied: until it is, it has to stay as the viewer saw it. */
+export const isCapturing = () => underway.size > 0;
+
+/** Now, or once every screenshot under way is there. For what would take the page elsewhere. */
+export function afterCapture(run: () => void): void {
+  if (!isCapturing()) return run();
+  void Promise.all(underway).then(() => afterCapture(run));
+}
+
 /** The screenshot for feedback on `annotationId`, as a JPEG data URL, or `null`. */
-export async function screenshotFeedback(
+export function screenshotFeedback(...args: Parameters<typeof takeScreenshot>): Promise<string | null> {
+  const taking: Promise<string | null> = takeScreenshot(...args).finally(() => underway.delete(taking));
+  underway.add(taking);
+  return taking;
+}
+
+async function takeScreenshot(
   annotationId: string,
   capture: ScreenshotCapture,
   label?: string,

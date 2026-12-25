@@ -18,6 +18,7 @@ import { useOwnComments } from "../hooks/use-own-comments";
 import { useAnnotationStyles } from "../styles/inject";
 import { applyRuntimeTokens } from "../styles/brand";
 import { matchRoute, navigateTo } from "../utils/route-matching";
+import { afterCapture, isCapturing } from "../utils/screenshot";
 import { readOverviewLink } from "../utils/overview";
 import { Inspector, INSPECTOR_TOGGLE_ATTR } from "../components/inspector";
 import { FeedbackToasts } from "../components/feedback-toasts";
@@ -345,9 +346,11 @@ export function AnnotationProvider({
       e.preventDefault();
       // The panel closes with the focus in it: to the button that ends the mode, not to the top of
       // the page.
-      if (document.activeElement?.closest(".orbit-panel, .orbit-overview")) {
-        document.querySelector<HTMLElement>(`[${INSPECTOR_TOGGLE_ATTR}]`)?.focus();
-      }
+      const toggle = () => document.querySelector<HTMLElement>(`[${INSPECTOR_TOGGLE_ATTR}]`);
+      const isLosingFocus = !!document.activeElement?.closest(".orbit-panel, .orbit-overview, .orbit-rail--top");
+      if (isLosingFocus) toggle()?.focus();
+      // The top bar doesn't have the button: it comes with the bar at the foot.
+      if (isLosingFocus && !toggle()) requestAnimationFrame(() => toggle()?.focus({ preventScroll: true }));
       setInspectorActive(!inspectorActiveRef.current);
     };
     window.addEventListener("keydown", handler);
@@ -445,7 +448,9 @@ export function AnnotationProvider({
     if (waitingVariantRef.current) clearTimeout(waitingVariantRef.current.timer);
     waitingVariantRef.current = null;
   }, []);
-  const applyPendingVariants = useCallback(function applyNext() {
+  const applyPendingVariants = useCallback(function applyNext(): void {
+    // Feedback was just placed, and the thread behind it is open again: first its screenshot.
+    if (isCapturing()) return afterCapture(applyNext);
     const pinRoute = pendingPinRouteRef.current;
     if (pinRoute !== null && pinRoute !== routeRef.current && threadForRouteRef.current === null) {
       clearPendingVariants();
@@ -602,12 +607,9 @@ export function AnnotationProvider({
     () => (withReplies ? threadedComments : threadedComments.filter((c) => !c.parentId)),
     [withReplies, threadedComments]
   );
+  const firstIdOf = useCallback((id: string) => sentAs.current.get(id) ?? id, []);
   const threadIdOf = useCallback(
-    (c: Comment) => {
-      if (!withReplies) return c.annotationId ?? c.id;
-      const id = c.parentId ?? c.id;
-      return sentAs.current.get(id) ?? id;
-    },
+    (c: Comment) => (withReplies ? firstIdOf(c.parentId ?? c.id) : c.annotationId ?? c.id),
     [withReplies]
   );
   const inThread = useCallback(
@@ -882,6 +884,7 @@ export function AnnotationProvider({
       unseenAnnotationIds,
       markSeen,
       threadIdOf,
+      firstIdOf,
       announce,
       isOwnComment,
       rememberOwnComment,
@@ -951,6 +954,7 @@ export function AnnotationProvider({
       unseenAnnotationIds,
       markSeen,
       threadIdOf,
+      firstIdOf,
       announce,
       isOwnComment,
       rememberOwnComment,
