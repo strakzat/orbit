@@ -50,6 +50,9 @@ it("a version, by its number, a change or a title over it", () => {
     version: "1.2.0",
     sections: [{ title: "Added", entries: ["**Map** on the portfolio"], groups: [{ title: "Customers", entries: ["Filter by `status`"] }] }],
   };
-  for (const query of ["1.2.0", "map portfolio", "customers", "status added"]) expect(findsRelease(query, release)).toBe(true);
-  expect(findsRelease("1.3.0", release)).toBe(false);
+  for (const query of ["1.2.0", "v1.2.0", "versie 1.2.0", "map portfolio", "customers", "status toegevoegd"]) {
+    expect(findsRelease(query, release, LABELS.nl)).toBe(true);
+  }
+  expect(findsRelease("version added", release, LABELS.en)).toBe(true);
+  expect(findsRelease("1.3.0", release, LABELS.nl)).toBe(false);
 });

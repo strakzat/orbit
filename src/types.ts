@@ -454,7 +454,10 @@ export interface OrbitShellProps {
   frame?: boolean;
 }
 
-/** The two panels on the rail: the annotations, and the feedback. */
+/**
+ * The two panels on the rail, the annotations and the feedback, and the changes: those are only a view
+ * of the overview, so they need `setPanelExpanded(true)` and a `changelog` to show.
+ */
 export type PanelView = "annotations" | "feedback" | "changes";
 
 export interface AnnotationContextValue {
@@ -466,7 +469,7 @@ export interface AnnotationContextValue {
   /** Shows or hides the pins, and keeps that as the viewer's choice. */
   setAnnotationMode: (value: boolean) => void;
   panelOpen: boolean;
-  /** Which of the two panels `panelOpen` is about: they are never open together. */
+  /** What `panelOpen` is about: one at a time. */
   panelView: PanelView;
   /**
    * Opening a panel stops the inspector: the two are never on together. Without a view it is the

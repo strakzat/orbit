@@ -70,6 +70,8 @@ export function clearOverviewParam(): void {
   window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
 }
 
+export const peekOverviewLink = () => linked;
+
 /** Once: after that the viewer decides what is open. */
 export function takeOverviewLink(): PanelView | null {
   const view = linked;

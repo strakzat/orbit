@@ -401,7 +401,7 @@ Orbit has no production or staging of its own: the project decides by what it pa
 
 #### The overview
 
-**Vergroten** in the head of either panel opens everything on every page. The rail moves up to become the top bar and
+**Vergroten** in the head of either panel, or of the changes, opens everything on every page. The rail moves up to become the top bar and
 takes the prototype out of the way. It reads like a mailbox: the list on the left, the open thread beside it, and the
 page it is about, with the element lit. Or as a board: a column for each status of the feedback, or each type of
 annotation. The search is for the view you are on. With

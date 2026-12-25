@@ -5,6 +5,7 @@
 - **The changelog in the overview.** Changes has an Enlarge button too, and is a third view beside annotations and
   feedback, with the number of new changes: the versions on the left, the one you pick beside them, and a search of its
   own. Opening a version reads it, as in the small pane.
+- A version that is in the changelog twice, as a merge can leave it, shows as one version with the changes of both.
 - **A link to it:** `?orbit.overview=changes`. Without a changelog it opens the prototype.
 - `PanelView` has `"changes"`. New label: `changesSearch`.
 

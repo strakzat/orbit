@@ -12,7 +12,7 @@ import { BoardIcon, CheckIcon, ChevronLeftIcon, ExternalLinkIcon, LinkIcon, List
 import { fill } from "../labels";
 import { STATUS_SLUGS } from "../styles/tokens";
 import { cx } from "../utils/cx";
-import { annotationsByPage, clearOverviewParam, feedbackByPage, overviewLink, pageName, takeOverviewLink } from "../utils/overview";
+import { annotationsByPage, clearOverviewParam, feedbackByPage, overviewLink, pageName, peekOverviewLink, takeOverviewLink } from "../utils/overview";
 import { findsAnnotation, findsComment, findsRelease } from "../utils/search";
 import { isOnPage, matchRoute, navigateTo } from "../utils/route-matching";
 import { afterCapture } from "../utils/screenshot";
@@ -67,6 +67,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
     pageCovered,
     setPanelExpanded,
     setOverviewMounted,
+    panelOpen,
     panelView,
     setPanelOpen,
     allAnnotations,
@@ -143,12 +144,19 @@ export function Overview({ onOpenThread }: OverviewProps) {
   // From a link. On a first visit the tour goes first.
   const isTourFirst = tourStep !== null || (settings.tour && !viewer.tourSeen);
   useEffect(() => {
-    const view = isTourFirst ? null : takeOverviewLink();
-    // A link from another version of the project can ask for changes this one doesn't show.
-    if (!view || (view === "changes" && !changes)) return;
+    if (isTourFirst) return;
+    // A changelog can load after mount, or never come: until the viewer opens something, the link waits.
+    if (peekOverviewLink() === "changes" && !changes && !panelOpen) return;
+    const view = takeOverviewLink();
+    if (!view || panelOpen) return;
     setPanelOpen(true, view);
     setPanelExpanded(true);
-  }, [isTourFirst, setPanelOpen, setPanelExpanded]);
+  }, [isTourFirst, !changes, panelOpen, setPanelOpen, setPanelExpanded]);
+
+  // A project can show its changelog in one state and not in the next.
+  useEffect(() => {
+    if (panelOpen && isChanges && !changes) setPanelOpen(true, allAnnotations.length || !commentsConfig ? "annotations" : "feedback");
+  }, [panelOpen, isChanges, !changes]);
 
   const thread = panelExpanded && open ? open.thread : null;
   const threadEl = useThreadElement(thread);
@@ -177,7 +185,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
     setPanelExpanded(false);
     setOpened({});
     setSearches(NO_SEARCHES);
-    if (changes) changes.memory.version = null;
+    if (isChanges && changes) changes.memory.version = null;
     // At the foot again the button is another one.
     requestAnimationFrame(() => document
         .querySelector<HTMLElement>(isChanges ? "[data-orbit-changes-toggle]" : `[data-annotation-button="${panelView}"]`)
@@ -206,7 +214,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
     // From the board, or from another thread: its row can be out of view.
     if (openRowRef.current) rowOf(openRowRef.current)?.closest("[data-orbit-row]")?.scrollIntoView({ block: "nearest" });
     if (isBackShown()) backRef.current?.focus();
-  }, [thread, release]);
+  }, [thread, release?.version]);
 
   // Its way back is in the bar, a moment later than itself.
   const isUp = panelExpanded && !!bar;
@@ -660,7 +668,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
       frame && thread && React.createElement(PagePreview, { frame, el: threadEl })
     );
 
-  const releases = changes?.releases.filter((r) => findsRelease(query, r)) ?? [];
+  const releases = changes?.releases.filter((r) => findsRelease(query, r, labels)) ?? [];
   const changesSplit = () =>
     React.createElement(
       "div",

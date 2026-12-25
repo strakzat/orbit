@@ -303,3 +303,15 @@ describe("inlineParts", () => {
     expect(inlineParts("<b>x</b>")).toEqual([{ type: "text", text: "<b>x</b>" }]);
   });
 });
+
+it("a version written twice is one version, with the changes of both", () => {
+  const releases = parseChangelog(
+    "## [1.2.0]\n### Added\n- A\n## [1.1.0]\n### Fixed\n- B\n## [1.2.0] - 2026-12-01\n### Added\n- A\n- C\n### Fixed\n- D\n"
+  );
+  expect(releases.map((r) => r.version)).toEqual(["1.2.0", "1.1.0"]);
+  expect(releases[0].date).toBe("2026-12-01");
+  expect(releases[0].sections).toEqual([
+    { title: "Added", entries: ["A", "C"] },
+    { title: "Fixed", entries: ["D"] },
+  ]);
+});
