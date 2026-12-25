@@ -59,7 +59,7 @@ export function readOverviewLink(): void {
   if (isRead || typeof window === "undefined") return;
   isRead = true;
   const value = new URL(window.location.href).searchParams.get(OVERVIEW_PARAM);
-  if (value === "feedback" || value === "annotations") linked = value;
+  if (value === "feedback" || value === "annotations" || value === "changes") linked = value;
 }
 
 /** Off the address, so a reload doesn't open it again. */
@@ -69,6 +69,8 @@ export function clearOverviewParam(): void {
   url.searchParams.delete(OVERVIEW_PARAM);
   window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
 }
+
+export const peekOverviewLink = () => linked;
 
 /** Once: after that the viewer decides what is open. */
 export function takeOverviewLink(): PanelView | null {

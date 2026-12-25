@@ -1,31 +1,33 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useAnnotations } from "../context/use-annotations";
 import { useOrbitFrame } from "../context/frame-context";
+import { useChangelog } from "../context/changes-context";
 import { useOverviewBar } from "../context/overview-bar-context";
 import { useThreadElement } from "../hooks/use-thread-element";
 import { useRememberedScroll, scrollFor, type ScrollMemory } from "../hooks/use-remembered-scroll";
 import { useRowReplies } from "../hooks/use-row-replies";
 import { TYPE_ICONS, ORBIT_UI_ATTR } from "../constants";
-import { BoardIcon, CheckIcon, ExternalLinkIcon, LinkIcon, ListIcon, SearchIcon, XIcon } from "../icons";
+import { BoardIcon, CheckIcon, ChevronLeftIcon, ExternalLinkIcon, LinkIcon, ListIcon, SearchIcon, XIcon } from "../icons";
 import { fill } from "../labels";
 import { STATUS_SLUGS } from "../styles/tokens";
 import { cx } from "../utils/cx";
-import { annotationsByPage, clearOverviewParam, feedbackByPage, overviewLink, pageName, takeOverviewLink } from "../utils/overview";
-import { findsAnnotation, findsComment } from "../utils/search";
+import { annotationsByPage, clearOverviewParam, feedbackByPage, overviewLink, pageName, peekOverviewLink, takeOverviewLink } from "../utils/overview";
+import { findsAnnotation, findsComment, findsRelease } from "../utils/search";
 import { isOnPage, matchRoute, navigateTo } from "../utils/route-matching";
 import { afterCapture } from "../utils/screenshot";
 import { isOpen } from "../utils/threads";
 import { useStableId } from "../utils/use-stable-id";
 import { AnnotationCard } from "./annotation-card";
 import { FeedbackRow } from "./feedback-row";
+import { ReleaseCard, ReleasePage } from "./release-view";
 import { StatusIcon } from "./status-pill";
 import { PagePreview } from "./page-preview";
 import { ThreadPage, panelThreadOf, type PanelThread } from "./thread-page";
 import type { Annotation, AnnotationType, Comment, CommentStatus, PanelView } from "../types";
 
 const COPIED_MS = 2000;
-const NO_SEARCHES: Record<PanelView, string> = { annotations: "", feedback: "" };
+const NO_SEARCHES: Record<PanelView, string> = { annotations: "", feedback: "", changes: "" };
 // Done first, as progress reads.
 const PROGRESS: CommentStatus[] = ["Opgelost", "Afgewezen", "In review", "In behandeling", "Open"];
 const COLUMNS: CommentStatus[] = ["Open", "In behandeling", "In review", "Opgelost", "Afgewezen"];
@@ -65,6 +67,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
     pageCovered,
     setPanelExpanded,
     setOverviewMounted,
+    panelOpen,
     panelView,
     setPanelOpen,
     allAnnotations,
@@ -104,6 +107,18 @@ export function Overview({ onOpenThread }: OverviewProps) {
     goTo(null);
     setOpened((prev) => ({ ...prev, [panelView]: next ?? undefined }));
   };
+  // The version that is read. In the memory it shares with the pane, so that enlarges on the same one.
+  const changes = useChangelog();
+  const isChanges = panelView === "changes";
+  const [, redraw] = useReducer((x: number) => x + 1, 0);
+  const release = (panelExpanded && isChanges && changes?.releases.find((r) => r.version === changes.memory.version)) || null;
+  const readRelease = (version: string | null) => {
+    if (!changes) return;
+    changes.memory.version = version;
+    changes.memory.page.top = 0;
+    if (version) changes.markRead(version);
+    redraw();
+  };
   const [copied, setCopied] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const bar = useOverviewBar();
@@ -129,11 +144,19 @@ export function Overview({ onOpenThread }: OverviewProps) {
   // From a link. On a first visit the tour goes first.
   const isTourFirst = tourStep !== null || (settings.tour && !viewer.tourSeen);
   useEffect(() => {
-    const view = isTourFirst ? null : takeOverviewLink();
-    if (!view) return;
+    if (isTourFirst) return;
+    // A changelog can load after mount, or never come: until the viewer opens something, the link waits.
+    if (peekOverviewLink() === "changes" && !changes && !panelOpen) return;
+    const view = takeOverviewLink();
+    if (!view || panelOpen) return;
     setPanelOpen(true, view);
     setPanelExpanded(true);
-  }, [isTourFirst, setPanelOpen, setPanelExpanded]);
+  }, [isTourFirst, !changes, panelOpen, setPanelOpen, setPanelExpanded]);
+
+  // A project can show its changelog in one state and not in the next.
+  useEffect(() => {
+    if (panelOpen && isChanges && !changes) setPanelOpen(true, allAnnotations.length || !commentsConfig ? "annotations" : "feedback");
+  }, [panelOpen, isChanges, !changes]);
 
   const thread = panelExpanded && open ? open.thread : null;
   const threadEl = useThreadElement(thread);
@@ -162,8 +185,12 @@ export function Overview({ onOpenThread }: OverviewProps) {
     setPanelExpanded(false);
     setOpened({});
     setSearches(NO_SEARCHES);
+    if (isChanges && changes) changes.memory.version = null;
     // At the foot again the button is another one.
-    requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-annotation-button="${panelView}"]`)?.focus());
+    requestAnimationFrame(() => document
+        .querySelector<HTMLElement>(isChanges ? "[data-orbit-changes-toggle]" : `[data-annotation-button="${panelView}"]`)
+        ?.focus()
+    );
   };
 
   const rowOf = (key: string) =>
@@ -173,24 +200,26 @@ export function Overview({ onOpenThread }: OverviewProps) {
 
   // To the board, or to the list where a narrow window has no room for both.
   const leaveThread = () => {
-    const row = open?.row;
-    setOpen(null);
+    const row = openRowRef.current;
+    if (isChanges) readRelease(null);
+    else setOpen(null);
     requestAnimationFrame(() => ((row && rowOf(row)) || closeRef.current)?.focus());
   };
 
+  const isReading = !!(thread || release);
   // Where Back shows, the list went: so did what had the focus.
   const isBackShown = () => !!backRef.current?.getClientRects().length;
   useEffect(() => {
-    if (!thread) return;
+    if (!isReading) return;
     // From the board, or from another thread: its row can be out of view.
-    if (open) rowOf(open.row)?.closest("[data-orbit-row]")?.scrollIntoView({ block: "nearest" });
+    if (openRowRef.current) rowOf(openRowRef.current)?.closest("[data-orbit-row]")?.scrollIntoView({ block: "nearest" });
     if (isBackShown()) backRef.current?.focus();
-  }, [thread]);
+  }, [thread, release?.version]);
 
   // Its way back is in the bar, a moment later than itself.
   const isUp = panelExpanded && !!bar;
   const openRowRef = useRef<string | null>(null);
-  openRowRef.current = open?.row ?? null;
+  openRowRef.current = release ? `c:${release.version}` : open?.row ?? null;
   useEffect(() => {
     if (!isUp) return;
     // Back from the page: on the row of what was read there.
@@ -232,7 +261,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
       // The profile over it closes first, whichever of the two hears the key first.
       if (document.activeElement?.closest(".orbit-profile, [data-orbit-profile-toggle][aria-expanded=true]")) return;
       e.preventDefault();
-      if (thread && isBackShown()) leaveThread();
+      if (isReading && isBackShown()) leaveThread();
       else close();
     };
     document.addEventListener("keydown", onKeyDown);
@@ -270,7 +299,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
   }
 
   const feedback = panelView === "feedback";
-  const searchLabel = feedback ? labels.searchFeedbackPlaceholder : labels.searchPlaceholder;
+  const searchLabel = isChanges ? labels.changesSearch : feedback ? labels.searchFeedbackPlaceholder : labels.searchPlaceholder;
   // As in a mailbox: the arrows go from row to row.
   const walk = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -542,7 +571,8 @@ export function Overview({ onOpenThread }: OverviewProps) {
       React.createElement(
         React.Fragment,
         null,
-        React.createElement(
+        // A version has no status or type to put it in a column by.
+        !isChanges && React.createElement(
           "div",
           { className: "orbit-pills", role: "group", "aria-label": labels.overviewLayout },
           layoutButton(false, labels.overviewList, ListIcon),
@@ -570,7 +600,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
   ];
 
   // A card of the board opens the same split view, the list beside it: Back is then the board.
-  const showsBoard = isBoard && !thread;
+  const showsBoard = isBoard && !thread && !isChanges;
   const viewName = feedback ? labels.viewFeedback : labels.viewAnnotations;
   const split = () =>
     React.createElement(
@@ -638,6 +668,57 @@ export function Overview({ onOpenThread }: OverviewProps) {
       frame && thread && React.createElement(PagePreview, { frame, el: threadEl })
     );
 
+  const releases = changes?.releases.filter((r) => findsRelease(query, r, labels)) ?? [];
+  const changesSplit = () =>
+    React.createElement(
+      "div",
+      { className: cx("orbit-split orbit-split--bare", release && "orbit-split--open") },
+      React.createElement(
+        "div",
+        { className: "orbit-split__list" },
+        React.createElement(
+          "div",
+          { key: panelView, ref: scroll.ref, onScroll: scroll.onScroll, onKeyDown: walk, className: "orbit-overview__scroll orbit-overview__scroll--changes" },
+          ...releases.map((r) =>
+            row(
+              `c:${r.version}`,
+              React.createElement(ReleaseCard, {
+                release: r,
+                isNew: !!changes?.unreadVersions.has(r.version),
+                isActive: r === release,
+                onOpen: () => readRelease(r.version),
+              })
+            )
+          ),
+          releases.length === 0 && empty(labels.noResults)
+        )
+      ),
+      React.createElement(
+        "div",
+        { className: "orbit-split__thread" },
+        release &&
+          React.createElement(
+            "div",
+            { className: "orbit-panel__header" },
+            React.createElement(
+              "button",
+              {
+                ref: backRef,
+                type: "button",
+                className: "orbit-back",
+                onClick: leaveThread,
+                "aria-label": fill(labels.threadBack, { view: labels.changes }),
+              },
+              React.createElement(ChevronLeftIcon, { size: 16 }),
+              labels.changes
+            )
+          ),
+        release && changes
+          ? React.createElement(ReleasePage, { key: release.version, release, memory: changes.memory.page })
+          : React.createElement("p", { className: "orbit-empty orbit-split__pick" }, labels.overviewPick)
+      )
+    );
+
   lastRef.current = React.createElement(
     "div",
     {
@@ -645,13 +726,13 @@ export function Overview({ onOpenThread }: OverviewProps) {
       className: cx("orbit-root orbit-overview", showsBoard && "orbit-overview--board"),
       // Not modal: the bar over it still works.
       role: "dialog",
-      "aria-label": commentsConfig ? labels.panelTitle : labels.panelTitleAnnotations,
+      "aria-label": isChanges ? labels.changes : commentsConfig ? labels.panelTitle : labels.panelTitleAnnotations,
       lang: language,
       [ORBIT_UI_ATTR]: "",
     },
     showsBoard
       ? React.createElement(React.Fragment, null, progress, React.createElement("div", { className: "orbit-board" }, ...columns()))
-      : split()
+      : isChanges ? changesSplit() : split()
   );
   return React.createElement(React.Fragment, null, lastRef.current, controls);
 }

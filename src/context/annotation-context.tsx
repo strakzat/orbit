@@ -835,8 +835,9 @@ export function AnnotationProvider({
   );
 
   // Without a pick it follows the annotations: a project may load them after mount.
+  // The changes are only a view of the overview: small, they have a pane of their own.
   const panelView: PanelView = !commentsConfig?.enabled
-    ? "annotations"
+    ? pickedView === "changes" ? pickedView : "annotations"
     : pickedView ?? (shownAnnotations.length > 0 ? "annotations" : "feedback");
 
   panelViewRef.current = panelView;

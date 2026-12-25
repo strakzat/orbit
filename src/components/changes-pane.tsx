@@ -1,124 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
+import { createChangesMemory, type ChangesMemory } from "../context/changes-context";
 import { useAnnotations } from "../context/use-annotations";
 import { ORBIT_UI_ATTR } from "../constants";
 import { usePaged } from "../hooks/use-paged";
-import { useRememberedScroll, type ScrollMemory } from "../hooks/use-remembered-scroll";
-import { ChevronLeftIcon, XIcon } from "../icons";
+import { useRememberedScroll } from "../hooks/use-remembered-scroll";
+import { ChevronLeftIcon, MaximizeIcon, XIcon } from "../icons";
 import { fill } from "../labels";
-import { CHANGE_SECTIONS, changeCount, inlineParts, plainText, sectionEntries, type InlinePart } from "../utils/changelog";
+import { changeCount } from "../utils/changelog";
 import { cx } from "../utils/cx";
-import { formatDate } from "../utils/format";
 import { useStableId } from "../utils/use-stable-id";
-import type { AnnotationLabels, OrbitRelease } from "../types";
-
-/** Keep a Changelog's own sections in the viewer's language; any other as the project wrote it. */
-function sectionTitle(title: string, labels: AnnotationLabels): string {
-  const known = CHANGE_SECTIONS.find((s) => s.toLowerCase() === title.toLowerCase());
-  return known ? labels[`changes${known}`] : title;
-}
-
-/** "2 added, 1 fixed". Changes without a section are just changes. */
-function summary(release: OrbitRelease, labels: AnnotationLabels): string {
-  return release.sections
-    .map((section) => ({ title: section.title, count: sectionEntries(section).length }))
-    .filter(({ count }) => count > 0)
-    .map(({ title, count }) => {
-      const plain = count === 1 ? labels.changesOne : labels.changes;
-      return `${count} ${(title ? sectionTitle(title, labels) : plain).toLowerCase()}`;
-    })
-    .join(", ");
-}
-
-/** A list of changes; nothing for none, as a section may have only groups. */
-function changeList(entries: string[]): React.ReactNode {
-  if (entries.length === 0) return null;
-  return React.createElement(
-    "ul",
-    { className: "orbit-changes__list" },
-    ...entries.map((entry, key) =>
-      React.createElement("li", { key, className: "orbit-changes__item" }, ...inline(inlineParts(entry)))
-    )
-  );
-}
-
-/** React elements, never HTML: a changelog is text, whatever is in it. */
-function inline(parts: InlinePart[]): React.ReactNode[] {
-  return parts.map((part, key) => {
-    switch (part.type) {
-      case "text":
-        return part.text;
-      case "code":
-        return React.createElement("code", { key, className: "orbit-changes__code" }, part.text);
-      case "bold":
-        return React.createElement("strong", { key, className: "orbit-changes__bold" }, ...inline(part.parts));
-      case "link":
-        return React.createElement(
-          "a",
-          { key, className: "orbit-changes__link", href: part.href, target: "_blank", rel: "noopener noreferrer" },
-          ...inline(part.parts)
-        );
-    }
-  });
-}
-
-/**
- * Where the pane was left, kept by the rail while it is closed: the open version, and how far the
- * list and that version were scrolled. Until a reload.
- */
-export interface ChangesMemory {
-  version: string | null;
-  list: ScrollMemory;
-  page: ScrollMemory;
-}
-
-export function createChangesMemory(): ChangesMemory {
-  return { version: null, list: { top: 0 }, page: { top: 0 } };
-}
-
-interface ReleaseCardProps {
-  release: OrbitRelease;
-  isNew: boolean;
-  onOpen: (e: React.MouseEvent<HTMLElement>) => void;
-}
-
-function ReleaseCard({ release, isNew, onOpen }: ReleaseCardProps) {
-  const { labels } = useAnnotations();
-  const id = useStableId("orbit-release");
-  return React.createElement(
-    "div",
-    { className: "orbit-card" },
-    React.createElement("button", {
-      type: "button",
-      className: "orbit-card__target",
-      // What Back focuses after a version the pane opened on.
-      "data-orbit-release": release.version,
-      onClick: onOpen,
-      "aria-labelledby": isNew ? `${id}-title ${id}-new` : `${id}-title`,
-      "aria-describedby": `${id}-foot`,
-    }),
-    React.createElement(
-      "div",
-      { className: "orbit-card__head" },
-      React.createElement(
-        "span",
-        { className: "orbit-card__title", id: `${id}-title` },
-        fill(labels.changesVersion, { version: release.version })
-      ),
-      isNew && React.createElement("span", { className: "orbit-changes__new", id: `${id}-new` }, labels.changesNew)
-    ),
-    React.createElement(
-      "p",
-      { className: "orbit-card__body orbit-changes__preview" },
-      plainText(release.sections.map(sectionEntries).find((entries) => entries.length > 0)?.[0] ?? "")
-    ),
-    React.createElement(
-      "div",
-      { className: "orbit-card__foot", id: `${id}-foot` },
-      React.createElement("span", null, summary(release, labels)),
-      release.date && React.createElement("span", { className: "orbit-meta" }, formatDate(release.date))
-    )
-  );
-}
+import { ReleaseCard, ReleasePage } from "./release-view";
+import type { OrbitRelease } from "../types";
 
 interface ChangesPaneProps {
   id: string;
@@ -127,6 +19,8 @@ interface ChangesPaneProps {
   onRead: (version: string) => void;
   /** `true` when the focus should go back to the rail's button: Escape or the close button. */
   onClose: (returnFocus: boolean) => void;
+  /** On the version that is open here. */
+  onEnlarge: () => void;
   memory: ChangesMemory;
 }
 
@@ -136,11 +30,10 @@ interface ChangesPaneProps {
  * version reads it. A non-modal dialog, as the variants pane: Escape goes back a page and then
  * closes it, a press outside closes it.
  */
-export function ChangesPane({ id, releases, unreadVersions, onRead, onClose, memory: kept }: ChangesPaneProps) {
+export function ChangesPane({ id, releases, unreadVersions, onRead, onClose, onEnlarge, memory: kept }: ChangesPaneProps) {
   const { labels, settings, language, tourStep } = useAnnotations();
   const paneRef = useRef<HTMLDivElement>(null);
   const titleId = useStableId("orbit-changes-title");
-  const pageTitleId = useStableId("orbit-changes-page");
   const listed = releases.filter((r) => changeCount(r) > 0);
   // In the tour the focus is on its card, and the card and the scrim around the pane aren't outside it.
   const touring = tourStep !== null;
@@ -150,7 +43,6 @@ export function ChangesPane({ id, releases, unreadVersions, onRead, onClose, mem
   const [restored] = useState(() => listed.find((r) => r.version === memory.version) ?? null);
   const { page: release, isOpen, backRef, openerRef, open, back } = usePaged<OrbitRelease>(paneRef, restored);
   const listScroll = useRememberedScroll<HTMLDivElement>(memory.list);
-  const pageScroll = useRememberedScroll<HTMLDivElement>(memory.page);
 
   const goBack = () => {
     memory.version = null;
@@ -166,7 +58,7 @@ export function ChangesPane({ id, releases, unreadVersions, onRead, onClose, mem
       return;
     }
     if (touring) return;
-    paneRef.current?.querySelector<HTMLElement>(".orbit-icon-button")?.focus();
+    paneRef.current?.querySelector<HTMLElement>(".orbit-icon-button:not([data-orbit-enlarge])")?.focus();
   }, []);
 
   useEffect(() => {
@@ -195,15 +87,32 @@ export function ChangesPane({ id, releases, unreadVersions, onRead, onClose, mem
     };
   }, [onClose, isOpen, back, touring, memory]);
 
-  const close = React.createElement(
-    "button",
-    {
-      type: "button",
-      className: "orbit-icon-button",
-      "aria-label": labels.changesClose,
-      onClick: () => onClose(true),
-    },
-    React.createElement(XIcon, { size: 16 })
+  const actions = React.createElement(
+    "div",
+    { className: "orbit-panel__actions" },
+    React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "orbit-icon-button",
+        "data-orbit-enlarge": "",
+        disabled: touring,
+        title: labels.overviewEnlarge,
+        "aria-label": labels.overviewEnlarge,
+        onClick: onEnlarge,
+      },
+      React.createElement(MaximizeIcon, { size: 16 })
+    ),
+    React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "orbit-icon-button",
+        "aria-label": labels.changesClose,
+        onClick: () => onClose(true),
+      },
+      React.createElement(XIcon, { size: 16 })
+    )
   );
 
   return React.createElement(
@@ -226,7 +135,7 @@ export function ChangesPane({ id, releases, unreadVersions, onRead, onClose, mem
         "div",
         { className: "orbit-variants__header" },
         React.createElement("h2", { id: titleId, className: "orbit-variants__heading" }, labels.changes),
-        close
+        actions
       ),
       React.createElement(
         "div",
@@ -268,55 +177,9 @@ export function ChangesPane({ id, releases, unreadVersions, onRead, onClose, mem
               React.createElement(ChevronLeftIcon, { size: 16 }),
               labels.changes
             ),
-            close
+            actions
           ),
-          React.createElement(
-            "div",
-            {
-              key: release.version,
-              ref: pageScroll.ref,
-              onScroll: pageScroll.onScroll,
-              className: "orbit-thread-page orbit-changes__page",
-              role: "region",
-              "aria-labelledby": pageTitleId,
-              // A long version scrolls with the arrow keys too.
-              tabIndex: 0,
-            },
-            React.createElement(
-              "div",
-              { className: "orbit-changes__head" },
-              React.createElement(
-                "h3",
-                { id: pageTitleId, className: "orbit-changes__version" },
-                fill(labels.changesVersion, { version: release.version })
-              ),
-              release.date && React.createElement("p", { className: "orbit-changes__date" }, formatDate(release.date))
-            ),
-            ...release.sections.filter((s) => sectionEntries(s).length > 0).map((section) =>
-              React.createElement(
-                "section",
-                { key: section.title, className: "orbit-changes__section" },
-                section.title
-                  ? React.createElement(
-                      "h4",
-                      { className: "orbit-changes__title" },
-                      sectionTitle(section.title, labels)
-                    )
-                  : null,
-                changeList(section.entries),
-                ...(section.groups ?? [])
-                  .filter((g) => g.entries.length > 0)
-                  .map((g, key) =>
-                    React.createElement(
-                      "div",
-                      { key, className: "orbit-changes__group" },
-                      React.createElement("h5", { className: "orbit-changes__group-title" }, ...inline(inlineParts(g.title))),
-                      changeList(g.entries)
-                    )
-                  )
-              )
-            )
-          )
+          React.createElement(ReleasePage, { key: release.version, release, memory: memory.page })
         )
     )
   );

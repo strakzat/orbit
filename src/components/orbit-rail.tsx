@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAnnotations } from "../context/use-annotations";
+import { useChangelog } from "../context/changes-context";
 import type { OverviewBar } from "../context/overview-bar-context";
 import { ORBIT_UI_ATTR } from "../constants";
 import { cx } from "../utils/cx";
@@ -11,15 +12,13 @@ import { ClockRewindIcon, FileTextIcon, MessageChatSquareIcon, MessagePlusSquare
 import { fill } from "../labels";
 import { avatarColor, initials } from "../utils/format";
 import { INSPECTOR_TOGGLE_ATTR } from "./inspector";
-import { ChangesPane, createChangesMemory } from "./changes-pane";
+import { ChangesPane } from "./changes-pane";
 import { VariantsPane, createVariantsMemory } from "./variants-pane";
 import { ProfilePane } from "./profile-pane";
 import { OrbitTour } from "./orbit-tour";
 import { isChanged, variantsHere } from "../utils/variants";
-import { changeCount } from "../utils/changelog";
 import { tourSteps } from "../utils/tour";
-import { useChanges } from "../hooks/use-changes";
-import type { OrbitRelease, OrbitVariant, PanelView, TourStepId } from "../types";
+import type { OrbitVariant, PanelView, TourStepId } from "../types";
 
 // The step that points at each button of the rail, and the buttons the viewer may press then.
 const TOUR_TARGET: Record<string, TourStepId> = {
@@ -32,7 +31,6 @@ const TOUR_TARGET: Record<string, TourStepId> = {
   profile: "profile",
 };
 const TOUR_PRESSABLE: TourStepId[] = ["feedback", "panel", "changes"];
-const NO_RELEASES: OrbitRelease[] = [];
 
 /** Where each button is, from the left of the window. */
 function placesOf(rail: HTMLElement | null): Map<string, number> {
@@ -62,7 +60,8 @@ function glide(rail: HTMLElement, from: Map<string, number>) {
 
 interface OrbitRailProps {
   variants?: OrbitVariant[];
-  changelog?: OrbitRelease[];
+  /** The project's newest, on the button of its changes. */
+  version?: string;
   /** Laid over the foot of the window, for a shell without a frame. */
   overlay: boolean;
   /** The places in it for the overview's own controls, while it is the top bar. */
@@ -77,7 +76,7 @@ interface OrbitRailProps {
 // Long enough for a screen reader to see the live region empty.
 const SPOKEN_DELAY_MS = 150;
 
-export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }: OrbitRailProps) {
+export function OrbitRail({ variants, version: newest, overlay, onBar }: OrbitRailProps) {
   const {
     labels,
     panelOpen,
@@ -102,6 +101,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
     abandonTour,
     threadVariantsApplied,
     panelExpanded,
+    setPanelExpanded,
   } = useAnnotations();
 
   const [variantsOpen, setVariantsOpen] = useState(false);
@@ -109,7 +109,6 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
   const [changesOpen, setChangesOpen] = useState(false);
   // Closed, a pane is gone; the rail keeps where it was, so it opens there again. Until a reload.
   const [variantsMemory] = useState(createVariantsMemory);
-  const [changesMemory] = useState(createChangesMemory);
   const [spoken, setSpoken] = useState("");
   const [focusIndex, setFocusIndex] = useState(0);
   const railRef = useRef<HTMLDivElement>(null);
@@ -136,10 +135,10 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
   const profileId = useStableId("orbit-profile");
   const changesId = useStableId("orbit-changes");
 
-  // Passing a changelog is the opt-in. Nothing to show in any version: no button.
-  const { unreadVersions, unreadCount, markRead } = useChanges(project || settings.projectName, changelog);
-  const hasChanges = changelog.some((r) => changeCount(r) > 0);
-  const version = hasChanges ? `v${changelog[0].version}` : "";
+  const changes = useChangelog();
+  const hasChanges = !!changes;
+  const unreadCount = changes?.unreadCount ?? 0;
+  const version = hasChanges ? `v${newest}` : "";
 
   // Passing `variants` is the opt-in: the button stays in its place on every page, also where
   // there is nothing to switch.
@@ -151,7 +150,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
   const hasAnnotations = !commentsConfig || allAnnotations.length > 0;
   // The toolbar's one tab stop, kept on a button that is there: the list shrinks when the
   // variants or the comments go.
-  const buttonCount = (hasVariants && !panelExpanded ? 1 : 0) + (hasChanges && !panelExpanded ? 1 : 0) + (commentsConfig ? 1 : 0) + (commentsConfig && !panelExpanded ? 1 : 0) + (hasAnnotations ? 1 : 0) + 1;
+  const buttonCount = (hasVariants && !panelExpanded ? 1 : 0) + (hasChanges ? 1 : 0) + (commentsConfig ? 1 : 0) + (commentsConfig && !panelExpanded ? 1 : 0) + (hasAnnotations ? 1 : 0) + 1;
   const tabStop = Math.min(focusIndex, buttonCount - 1);
 
   // What is open on this page.
@@ -281,18 +280,22 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
       )
     : null;
 
-  const changesButton = hasChanges && !panelExpanded
+  const changesButton = () => hasChanges
     ? item(
         "changes",
-        changesOpen,
+        changesOpen || (panelExpanded && panelView === "changes"),
         {
           "data-orbit-changes-toggle": "",
+          className: panelExpanded ? "orbit-rail__item--panel" : undefined,
           title: labels.changes,
-          "aria-expanded": changesOpen,
+          "aria-expanded": panelExpanded ? undefined : changesOpen,
+          "aria-pressed": panelExpanded ? panelView === "changes" : undefined,
           "aria-controls": changesOpen ? changesId : undefined,
           "aria-label":
             unreadCount > 0 ? fill(labels.changesUnread, { name: `${labels.changes} ${version}`, count: unreadCount }) : undefined,
           onClick: () => {
+            // At the top it is one of the views.
+            if (panelExpanded) return setPanelOpen(true, "changes");
             setVariantsOpen(false);
             setProfileOpen(false);
             setChangesOpen((open) => !open);
@@ -304,12 +307,15 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
           null,
           word(labels.changes),
           // The space is for the button's name; the gap between them is the button's.
-          " ",
-          React.createElement("span", { className: "orbit-rail__version" }, version)
+          !panelExpanded && " ",
+          !panelExpanded && React.createElement("span", { className: "orbit-rail__version" }, version)
         ),
         unreadCount
       )
     : null;
+
+  // Made in the order they are in, which the arrow keys follow.
+  const changesFirst = panelExpanded ? null : changesButton();
 
   // Feedback is placed on the page: at the top there is none to place it on.
   const inspectorButton = commentsConfig && !panelExpanded
@@ -394,6 +400,8 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
       )
     : null;
 
+  const changesLast = panelExpanded ? changesButton() : null;
+
   // The viewer as a monogram once they have a name, the profile icon until then. The name is for
   // feedback: without it there is no one to show, only settings.
   const name = commentsConfig ? viewer.name.trim() : "";
@@ -464,16 +472,17 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
         lang: language,
         "aria-orientation": "horizontal",
         [ORBIT_UI_ATTR]: "",
-        className: cx("orbit-root", "orbit-rail", hasChanges && "orbit-rail--changes", overlay && "orbit-rail--overlay", panelExpanded && "orbit-rail--top"),
+        className: cx("orbit-root", "orbit-rail", hasChanges && "orbit-rail--changes", overlay && "orbit-rail--overlay", panelExpanded && "orbit-rail--top", hasChanges && hasAnnotations && !!commentsConfig && "orbit-rail--three"),
       },
       React.createElement(
         "div",
         { className: "orbit-rail__group" },
         panelExpanded && React.createElement("span", { "data-orbit-slot": "back" }),
         variantsButton,
-        changesButton,
+        changesFirst,
         panelExpanded && annotationsButton,
-        panelExpanded && commentsButton
+        panelExpanded && commentsButton,
+        changesLast
       ),
       panelExpanded && React.createElement("span", { "data-orbit-slot": "search" }),
       React.createElement(
@@ -496,14 +505,18 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
           memory: variantsMemory,
         })
       : null,
-    hasChanges && changesOpen
+    changes && changesOpen
       ? React.createElement(ChangesPane, {
           id: changesId,
-          releases: changelog,
-          unreadVersions,
-          onRead: markRead,
+          releases: changes.releases,
+          unreadVersions: changes.unreadVersions,
+          onRead: changes.markRead,
           onClose: closeChanges,
-          memory: changesMemory,
+          onEnlarge: () => {
+            setPanelOpen(true, "changes");
+            setPanelExpanded(true);
+          },
+          memory: changes.memory,
         })
       : null,
     profileOpen

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { LABELS } from "../../labels";
-import type { Annotation, Comment } from "../../types";
-import { findsAnnotation, findsComment, matchesSearch } from "../search";
+import type { Annotation, Comment, OrbitRelease } from "../../types";
+import { findsAnnotation, findsComment, findsRelease, matchesSearch } from "../search";
 
 const comment = (over: Partial<Comment>): Comment => ({
   id: "1",
@@ -43,4 +43,16 @@ describe("search", () => {
     expect(matchesSearch("cafe", ["Café"])).toBe(true);
     expect(matchesSearch("café", ["cafe"])).toBe(true);
   });
+});
+
+it("a version, by its number, a change or a title over it", () => {
+  const release: OrbitRelease = {
+    version: "1.2.0",
+    sections: [{ title: "Added", entries: ["**Map** on the portfolio"], groups: [{ title: "Customers", entries: ["Filter by `status`"] }] }],
+  };
+  for (const query of ["1.2.0", "v1.2.0", "versie 1.2.0", "map portfolio", "customers", "status toegevoegd"]) {
+    expect(findsRelease(query, release, LABELS.nl)).toBe(true);
+  }
+  expect(findsRelease("version added", release, LABELS.en)).toBe(true);
+  expect(findsRelease("1.3.0", release, LABELS.nl)).toBe(false);
 });

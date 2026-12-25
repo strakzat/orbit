@@ -1,4 +1,4 @@
-import type { OrbitChangeSection, OrbitRelease } from "../types";
+import type { AnnotationLabels, OrbitChangeSection, OrbitRelease } from "../types";
 
 /** Keep a Changelog's sections. Only these show: what isn't recognised isn't known to be for the page. */
 export const CHANGE_SECTIONS = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"] as const;
@@ -159,11 +159,12 @@ export function parseChangelog(markdown: string, onSkip: SkippedLine = () => {})
       if (level <= 2) {
         const match = level === 2 && indent <= 3 ? VERSION.exec(name) : null;
         const version = match && (match[1] ?? match[2]);
-        release =
-          version && !/unreleased/i.test(version)
-            ? { version, ...(match[3] ? { date: match[3] } : {}), sections: [] }
-            : null;
-        if (release) releases.push(release);
+        // Written twice, as a merge can leave it, it is one version.
+        release = releases.find((r) => r.version === version) ?? null;
+        if (!release && version && !/unreleased/i.test(version)) {
+          release = { version, ...(match[3] ? { date: match[3] } : {}), sections: [] };
+          releases.push(release);
+        } else if (release && match?.[3]) release.date ??= match[3];
         title = "";
         group = null;
         hidden = false;
@@ -225,6 +226,9 @@ export function parseChangelog(markdown: string, onSkip: SkippedLine = () => {})
   }
   if (fence) onSkip(fenceLine + 1, "a code block that never ends: all after it is left out");
   if (inComment) onSkip(commentLine + 1, "a comment that never ends: all after it is left out");
+  for (const { sections } of releases) {
+    for (const part of sections.flatMap((s) => [s, ...(s.groups ?? [])])) part.entries = Array.from(new Set(part.entries));
+  }
   return releases;
 }
 
@@ -242,6 +246,12 @@ export function compareVersions(a: string, b: string): number {
   }
   if (!x.pre || !y.pre) return (x.pre ? 0 : 1) - (y.pre ? 0 : 1);
   return x.pre.localeCompare(y.pre, "en", { numeric: true });
+}
+
+/** Keep a Changelog's own sections in the viewer's language; any other as the project wrote it. */
+export function sectionTitle(title: string, labels: AnnotationLabels): string {
+  const known = CHANGE_SECTIONS.find((s) => s.toLowerCase() === title.toLowerCase());
+  return known ? labels[`changes${known}`] : title;
 }
 
 /** A section's changes, those in its groups after its own, as one list. */

@@ -337,6 +337,39 @@ const CHROME = `
   }
 }
 
+/* With the changes there are three views: the same, sooner. */
+.orbit-rail--top.orbit-rail--three {
+  grid-template-columns: minmax(max-content, 1fr) clamp(180px, 100vw - 1360px, 420px) minmax(max-content, 1fr);
+}
+
+@media (max-width: 1560px) {
+  .orbit-rail--top.orbit-rail--three {
+    grid-template-columns: minmax(max-content, 1fr) clamp(180px, 100vw - 1036px, 420px) minmax(max-content, 1fr);
+  }
+
+  .orbit-rail--top.orbit-rail--three .orbit-rail__back .orbit-rail__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+@media (max-width: 1220px) {
+  .orbit-rail--top.orbit-rail--three {
+    grid-template-columns: minmax(max-content, 1fr) clamp(180px, 100vw - 560px, 420px) minmax(max-content, 1fr);
+  }
+
+  .orbit-rail--top.orbit-rail--three .orbit-rail__item--panel .orbit-rail__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
 /* No room between the two groups: the search gets a line of its own, over the overview's head. */
 @media (max-width: 767px) {
   .orbit-rail--top {
@@ -871,6 +904,12 @@ const CHROME = `
 }
 
 /* A list's name and its close, on one row as the panel's tabs and close are. */
+.orbit-panel__actions {
+  display: flex;
+  flex: none;
+  gap: var(--orbit-space-1);
+}
+
 .orbit-variants__header {
   display: flex;
   flex: none;
@@ -2045,6 +2084,17 @@ const PANEL = `
   padding: 0 var(--orbit-space-2) var(--orbit-space-4);
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+
+.orbit-overview__scroll--changes {
+  padding-top: var(--orbit-space-2);
+}
+
+/* A line that reads well, however wide the window. */
+.orbit-split .orbit-changes__page > * {
+  max-width: 680px;
+  margin-right: auto;
+  margin-left: auto;
 }
 
 .orbit-overview__progress {
