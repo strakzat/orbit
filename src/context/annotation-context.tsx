@@ -347,7 +347,9 @@ export function AnnotationProvider({
       // The panel closes with the focus in it: to the button that ends the mode, not to the top of
       // the page.
       const toggle = () => document.querySelector<HTMLElement>(`[${INSPECTOR_TOGGLE_ATTR}]`);
-      const isLosingFocus = !!document.activeElement?.closest(".orbit-panel, .orbit-overview, .orbit-rail--top");
+      const isLosingFocus = !!document.activeElement?.closest(
+        ".orbit-panel, .orbit-overview, .orbit-rail--top, .orbit-rail--top ~ .orbit-profile"
+      );
       if (isLosingFocus) toggle()?.focus();
       // The top bar doesn't have the button: it comes with the bar at the foot.
       if (isLosingFocus && !toggle()) requestAnimationFrame(() => toggle()?.focus({ preventScroll: true }));

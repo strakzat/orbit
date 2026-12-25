@@ -39,7 +39,8 @@ function groundOf(frame: HTMLElement): string {
   const width = frame.offsetWidth * 0.9;
   for (let box = frame.firstElementChild; box instanceof HTMLElement && box.offsetWidth >= width; box = box.firstElementChild) {
     const color = getComputedStyle(box).backgroundColor;
-    if (/^rgb\(/.test(color)) ground = color;
+    // Opaque, in any notation: a see-through one has "rgba" or a slash.
+    if (!/^rgba|^transparent|\//.test(color)) ground = color;
   }
   return ground;
 }

@@ -88,7 +88,22 @@ export function Overview({ onOpenThread }: OverviewProps) {
   const [isBoard, setIsBoard] = useState(false);
   const [opened, setOpened] = useState<Partial<Record<PanelView, OpenThread>>>({});
   const open = opened[panelView] ?? null;
-  const setOpen = (next: OpenThread | null) => setOpened((prev) => ({ ...prev, [panelView]: next ?? undefined }));
+  // Where the open thread is, until the viewer is taken there: that waits for a screenshot under way,
+  // and by then something else can be open, or nothing.
+  const wantedRef = useRef<string | null>(null);
+  const goTo = (page: string | null) => {
+    wantedRef.current = page;
+    if (!page) return;
+    afterCapture(() => {
+      if (wantedRef.current !== page) return;
+      wantedRef.current = null;
+      navigateTo(page);
+    });
+  };
+  const setOpen = (next: OpenThread | null) => {
+    goTo(null);
+    setOpened((prev) => ({ ...prev, [panelView]: next ?? undefined }));
+  };
   const [copied, setCopied] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const bar = useOverviewBar();
@@ -105,7 +120,10 @@ export function Overview({ onOpenThread }: OverviewProps) {
   useEffect(() => {
     setOverviewMounted(true);
     clearOverviewParam();
-    return () => setOverviewMounted(false);
+    return () => {
+      wantedRef.current = null;
+      setOverviewMounted(false);
+    };
   }, [setOverviewMounted]);
 
   // From a link. On a first visit the tour goes first.
@@ -133,11 +151,10 @@ export function Overview({ onOpenThread }: OverviewProps) {
   };
   // Opened again, or the other view: the viewer can have gone to another page since.
   useEffect(() => {
-    if (!panelExpanded || !open) return;
+    if (!panelExpanded || !open) return goTo(null);
     // Deleted meanwhile, there is nothing left to read.
     if (open.row.startsWith("f:") && !allComments.some((c) => feedbackKey(c) === open.row)) return setOpen(null);
-    const page = pageFor(open);
-    if (page) afterCapture(() => navigateTo(page));
+    goTo(pageFor(open));
   }, [panelExpanded, panelView]);
 
   const close = () => {
@@ -172,19 +189,40 @@ export function Overview({ onOpenThread }: OverviewProps) {
 
   // Its way back is in the bar, a moment later than itself.
   const isUp = panelExpanded && !!bar;
+  const openRowRef = useRef<string | null>(null);
+  openRowRef.current = open?.row ?? null;
   useEffect(() => {
     if (!isUp) return;
     // Back from the page: on the row of what was read there.
-    ((open && rowOf(open.row)) || closeRef.current)?.focus({ preventScroll: true });
-    // Without a frame the page can't be made inert: tabbed into, it has to be in sight.
+    const takeFocus = () => {
+      const row = openRowRef.current;
+      ((row && rowOf(row)) || closeRef.current)?.focus({ preventScroll: true });
+    };
+    takeFocus();
+    // Without a frame the page can't be made inert: tabbed into, it has to be in sight. A project that
+    // focuses its new page by itself didn't ask for that: the focus comes back, once, as it can insist.
+    let isTabbing = false;
+    let isTaken = false;
+    const onInput = (e: Event) => {
+      isTabbing = (e as KeyboardEvent).key === "Tab";
+      isTaken = false;
+    };
     const onFocusIn = (e: FocusEvent) => {
       const el = e.target instanceof Element ? e.target : null;
-      if (el && el !== document.body && !el.closest(`.orbit-root, [${ORBIT_UI_ATTR}], [data-sonner-toaster]`)) {
-        setPanelOpen(false);
-      }
+      if (!el || el === document.body || el.closest(`.orbit-root, [${ORBIT_UI_ATTR}], [data-sonner-toaster]`)) return;
+      if (isTabbing) return setPanelOpen(false);
+      if (isTaken) return;
+      isTaken = true;
+      takeFocus();
     };
+    document.addEventListener("keydown", onInput, true);
+    document.addEventListener("pointerdown", onInput, true);
     document.addEventListener("focusin", onFocusIn);
-    return () => document.removeEventListener("focusin", onFocusIn);
+    return () => {
+      document.removeEventListener("keydown", onInput, true);
+      document.removeEventListener("pointerdown", onInput, true);
+      document.removeEventListener("focusin", onFocusIn);
+    };
   }, [isUp, setPanelOpen]);
 
   useEffect(() => {
@@ -249,7 +287,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
   const show = (next: OpenThread) => {
     const page = pageFor(next);
     setOpen(next);
-    if (page) afterCapture(() => navigateTo(page));
+    goTo(page);
   };
   const openComment = (c: Comment) => {
     // With replies on, feedback on an annotation is a reply to it: its thread is the annotation's.
