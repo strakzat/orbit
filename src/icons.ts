@@ -92,6 +92,19 @@ export const AlertCircleIcon = createIcon([
 export const ChevronRightIcon = createIcon([["path", { d: "m9 18 6-6-6-6" }]]);
 export const ChevronLeftIcon = createIcon([["path", { d: "m15 18-6-6 6-6" }]]);
 
+export const MaximizeIcon = createIcon([
+  ["path", { d: "M15 3h6v6" }],
+  ["path", { d: "M9 21H3v-6" }],
+  ["path", { d: "m21 3-7 7" }],
+  ["path", { d: "m3 21 7-7" }],
+]);
+
+export const ExternalLinkIcon = createIcon([
+  ["path", { d: "M15 3h6v6" }],
+  ["path", { d: "M10 14 21 3" }],
+  ["path", { d: "M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" }],
+]);
+
 // ── Annotation type icons ──
 
 export const FileTextIcon = createIcon([
@@ -200,6 +213,15 @@ export const RefreshIcon = createIcon([
   ["path", { d: "M2 10s2.005-2.732 3.634-4.362A9 9 0 1 1 3.36 14.5M2 10V4m0 6h6" }],
 ]);
 
+/** rows-03 and columns-03: the overview as a list and as a board. */
+export const ListIcon = createIcon([
+  ["path", { d: "M3 9h18M3 15h18M7.8 3h8.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C21 5.28 21 6.12 21 7.8v8.4c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V7.8c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C5.28 3 6.12 3 7.8 3Z" }],
+]);
+
+export const BoardIcon = createIcon([
+  ["path", { d: "M9 3v18m6-18v18M7.8 3h8.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C21 5.28 21 6.12 21 7.8v8.4c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V7.8c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C5.28 3 6.12 3 7.8 3Z" }],
+]);
+
 /** link-01: a link to the prototype in its variants. */
 export const LinkIcon = createIcon([
   ["path", { d: "m12.708 18.364-1.415 1.414a5 5 0 1 1-7.07-7.07l1.413-1.415m12.728 1.414 1.415-1.414a5 5 0 0 0-7.071-7.071l-1.415 1.414M8.5 15.5l7-7" }],
@@ -240,3 +262,17 @@ export const StatusDeclinedIcon = createIcon([
   ["circle", { cx: 12, cy: 12, r: 9, fill: "currentColor" }],
   ["path", { d: "m9 9 6 6M15 9l-6 6", ...CUT }],
 ]);
+
+/** The studio's mark: two filled bands, so not of the stroked set. In the colour of its avatar. */
+export function StudioMark({ size = 14 }: { size?: number }) {
+  return React.createElement(
+    "svg",
+    { width: size, height: size, viewBox: "0 0 32 32", fill: "currentColor", "aria-hidden": true, focusable: "false" },
+    React.createElement("path", {
+      d: "M9.01 10.334v3.794l6.988 2.796 10.484-4.194v11.282l-10.484 4.244L2.02 22.615v3.744L15.998 32l13.978-5.641V7.539l-13.978 5.64-6.989-2.845z",
+    }),
+    React.createElement("path", {
+      d: "M15.998 5.641 2.02 0v18.82l13.978 5.642 6.99-2.796v-3.794l-6.99 2.846-10.483-4.244V5.192l10.483 4.193 13.978-5.64V0L15.998 5.641z",
+    })
+  );
+}

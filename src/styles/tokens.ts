@@ -377,8 +377,10 @@ const SCALES = `
   --orbit-duration-fast: 100ms;
   --orbit-duration: 150ms;
   --orbit-duration-slow: 200ms;
+  --orbit-duration-stage: 480ms;
   --orbit-duration-boot: 800ms;
   --orbit-ease: cubic-bezier(0.2, 0, 0, 1);
+  --orbit-ease-stage: cubic-bezier(0.32, 0.72, 0, 1);
 
   --orbit-boot-bg: #000000;
   --orbit-star-amber: #FF9640;
@@ -479,6 +481,32 @@ const PINS = `
   --orbit-pin-user-insight: #F09BD0;
 `;
 
+// The overview is Radial Studio's: near black without a hue, its surfaces a few percent of white. Dark
+// whatever the theme, so it also takes the dark tokens where a project is light.
+const STUDIO: Vars = {
+  "--orbit-bg-primary": "#040405",
+  "--orbit-bg-primary_hover": "#141415",
+  "--orbit-bg-secondary": "#0C0C0D",
+  "--orbit-bg-secondary_hover": "#1A1A1B",
+  "--orbit-bg-tertiary": "#1A1A1B",
+  "--orbit-bg-quaternary": "#2E2E30",
+  "--orbit-bg-disabled": "#1A1A1B",
+  "--orbit-text-primary": "#FAFAFB",
+  "--orbit-text-secondary": "#D2D2D4",
+  "--orbit-text-tertiary": "#B4B4B8",
+  "--orbit-text-quaternary": "#A2A2A7",
+  "--orbit-text-disabled": "#6A6A6E",
+  "--orbit-border-primary": "#343436",
+  "--orbit-border-secondary": "#1F1F21",
+  "--orbit-border-input": "#4A4A4D",
+  "--orbit-glass-pane": "#0C0C0D",
+  "--orbit-status-open-bg": "#29292B",
+  "--orbit-status-open-fg": "#E6E6E8",
+  "--orbit-type-documentation-bg": "#29292B",
+  "--orbit-type-documentation-border": "#545457",
+  "--orbit-type-documentation-fg": "#E6E6E8",
+};
+
 function declarations(vars: Vars): string {
   return Object.entries(vars)
     .map(([name, value]) => `  ${name}: ${value};`)
@@ -498,5 +526,11 @@ ${DARK_DECLS}
 
 :root[${THEME_ATTR}="light"] {
 ${LIGHT_DECLS}
+}
+
+.orbit-overview,
+.orbit-rail--top {
+${DARK_DECLS}
+${declarations(STUDIO)}
 }
 `;

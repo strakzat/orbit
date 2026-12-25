@@ -1,5 +1,4 @@
-/** Who a reply is from when nobody on the list merged it: the studio, as an old `Antwoord` is. */
-export const STUDIO = "Strakzat";
+import { STUDIO } from "../limits";
 
 /**
  * The name in Orbit of a GitHub account, from `ORBIT_PEOPLE`: "account=Name, other=Other Name".

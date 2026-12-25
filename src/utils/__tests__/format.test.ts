@@ -6,6 +6,11 @@ import { ANNOTATION_TYPES, STATUS_SLUGS, TOKENS_CSS } from "../../styles/tokens"
 import { AVATAR_COLORS, avatarColor, relativeTime } from "../format";
 
 describe("avatarColor", () => {
+  it("gives the studio its own blue, however it is typed", () => {
+    expect(avatarColor("Strakzat")).toBe("blue");
+    expect(avatarColor(" strakzat ")).toBe("blue");
+  });
+
   it("gives a name one colour, however it was typed", () => {
     // Pinned: a change here recolours everybody.
     expect(avatarColor("Jasper")).toBe("blue");

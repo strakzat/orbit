@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { useAnnotationsSafe } from "../context/use-annotations-safe";
+import { findElementByAnnotationId } from "../utils/find-element";
+import { isPattern, matchRoute } from "../utils/route-matching";
 import { renderWithHtmlToImage, screenshotFeedback } from "../utils/screenshot";
 import { postComment } from "../utils/post-comment";
 import { visibleComments } from "../utils/threads";
@@ -53,6 +55,8 @@ export function useComments({
     rememberOwnComment,
     deletedCommentIds,
     tourStep,
+    allAnnotations,
+    currentRoute,
     allComments,
     allReplies,
     addTourComment,
@@ -116,10 +120,20 @@ export function useComments({
   /** What has to be read now, while the page is as the viewer saw it, and the sending itself. */
   const prepare = useCallback(
     (data: { auteur: string; comment: string }) => {
-      const shooting = capture ? screenshotFeedback(annotationId, capture, label, target) : Promise.resolve(null);
+      // In the thread of an annotation on a pattern, read from another page: what the viewer is on
+      // is not what it is about.
+      const annotation = allAnnotations.find((a) => a.id === annotationId);
+      const elsewhere =
+        annotation &&
+        isPattern(annotation.target) &&
+        !matchRoute(annotation.target, currentRoute) &&
+        !findElementByAnnotationId(annotation.elementId || annotation.id)
+          ? annotation.target
+          : null;
+      const shooting = capture && !elsewhere ? screenshotFeedback(annotationId, capture, label, target) : Promise.resolve(null);
       // The variants the comment was written in, as they stand when it is sent.
-      const varianten = describeVariants();
-      const pagina = typeof window !== "undefined" ? window.location.pathname + window.location.search : "/";
+      const varianten = elsewhere ? "" : describeVariants();
+      const pagina = elsewhere ?? (typeof window !== "undefined" ? window.location.pathname + window.location.search : "/");
 
       const deliver = async () => {
         const created = await postComment(
@@ -141,17 +155,17 @@ export function useComments({
         return created;
       };
 
-      return { varianten, deliver };
+      return { varianten, pagina: elsewhere ?? undefined, deliver };
     },
-    [apiBase, project, annotationId, label, component, target, describeVariants, capture, rememberOwnComment]
+    [apiBase, project, annotationId, label, component, target, describeVariants, capture, rememberOwnComment, allAnnotations, currentRoute]
   );
 
   /** Sends in the background: the comment is on the page at once, and a failure comes back. */
   const sendComment = useCallback(
     (data: { auteur: string; comment: string }) => {
       if (touring) return addTourComment({ ...data, annotationId, label, component });
-      const { varianten, deliver } = prepare(data);
-      sendFeedback({ ...data, annotationId, label, component, varianten: varianten || undefined }, deliver);
+      const { varianten, pagina, deliver } = prepare(data);
+      sendFeedback({ ...data, annotationId, label, component, varianten: varianten || undefined, pagina }, deliver);
     },
     [annotationId, label, component, prepare, sendFeedback, touring, addTourComment]
   );

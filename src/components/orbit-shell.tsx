@@ -1,8 +1,10 @@
 import React, { useEffect, useLayoutEffect, useState } from "react";
 import { FrameContext } from "../context/frame-context";
+import { OverviewBarContext, type OverviewBar } from "../context/overview-bar-context";
 import { useAnnotationsSafe } from "../context/use-annotations-safe";
 import { useAnnotationStyles } from "../styles/inject";
 import { SHELL_LAYOUT_CSS } from "../styles/rules";
+import { cx } from "../utils/cx";
 import { AnnotationPanel } from "./annotation-panel";
 import { OrbitRail } from "./orbit-rail";
 import type { OrbitShellProps } from "../types";
@@ -26,7 +28,7 @@ export function OrbitShell({ children, variants, changelog, frame = true }: Orbi
   useAnnotationStyles();
 
   // Feedback says which variants it was written in: the provider reads them as it is sent.
-  const { registerVariants } = useAnnotationsSafe();
+  const { registerVariants, panelExpanded, pageCovered } = useAnnotationsSafe();
   useEffect(() => {
     registerVariants(variants);
     // Gone with the shell: later feedback is not said to be in variants that are no longer there.
@@ -35,12 +37,24 @@ export function OrbitShell({ children, variants, changelog, frame = true }: Orbi
 
   const [mounted, setMounted] = useState(false);
   useIsomorphicLayoutEffect(() => setMounted(true), []);
+  const [bar, setBar] = useState<OverviewBar | null>(null);
   const [frameElement, setFrameElement] = useState<HTMLElement | null>(null);
+
+  // Behind the overview the app is out of sight, so out of reach too.
+  useEffect(() => {
+    if (!frameElement || !pageCovered) return;
+    frameElement.setAttribute("inert", "");
+    return () => frameElement.removeAttribute("inert");
+  }, [frameElement, pageCovered]);
 
   const chrome = mounted
     ? [
-        React.createElement(OrbitRail, { key: "rail", variants, changelog, overlay: !frame }),
-        React.createElement(AnnotationPanel, { key: "panel" }),
+        React.createElement(OrbitRail, { key: "rail", variants, changelog, overlay: !frame, onBar: setBar }),
+        React.createElement(
+          OverviewBarContext.Provider,
+          { key: "panel", value: bar },
+          React.createElement(AnnotationPanel)
+        ),
       ]
     : [];
 
@@ -52,7 +66,7 @@ export function OrbitShell({ children, variants, changelog, frame = true }: Orbi
     // Not `orbit-root`: the reset would reach the project's own elements in the frame.
     React.createElement(
       "div",
-      { className: "orbit-shell" },
+      { className: cx("orbit-shell", panelExpanded && "orbit-shell--away") },
       // In the server's HTML too, before the sheet is injected (SHELL_LAYOUT_CSS).
       React.createElement("style", { "data-orbit-shell": "" }, SHELL_LAYOUT_CSS),
       React.createElement(

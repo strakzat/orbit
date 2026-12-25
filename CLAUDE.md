@@ -38,6 +38,7 @@ AnnotationProvider (context + state, één poller voor alle comments)
 │   │   ├── ChangesPane     — wat er veranderde, per versie (opt-in met changelog)
 │   │   ├── ProfilePane     — de avatar rechts op de rail: naam, taal en pins van de kijker
 │   │   └── OrbitTour       — de rondleiding: eenmalig per kijker, op voorbeelddata
+│   ├── Overview            — het paneel vergroot: alles op elke pagina, met de rail als bovenbalk
 │   └── AnnotationPanel     — twee panelen rechtsonder boven de rail, Annotaties en Feedback; de tabs Deze pagina / Alle pagina's zijn de bovenste rij
 ├── Inspector               — element picker met spotlight voor feedback comments (de knop staat op de rail)
 ├── FeedbackMarkers         — floating badges op elementen met comments, en de stapels: pins op dezelfde plek, annotaties erbij
@@ -119,7 +120,7 @@ Bestands- en mapnamen zijn `kebab-case`, componentnamen `PascalCase` — `Annota
 src/
 ├── index.ts                          — Public exports
 ├── types.ts                          — Alle TypeScript types
-├── limits.ts                         — MAX_COMMENT_LENGTH en SUPPORT_EMAIL, zonder React: ook voor de server
+├── limits.ts                         — MAX_COMMENT_LENGTH, SUPPORT_EMAIL en STUDIO, zonder React: ook voor de server
 ├── constants.ts                      — Defaults, type-iconen (géén kleuren)
 ├── version.ts                        — ORBIT_VERSION: door de build gezet uit package.json
 ├── labels.ts                         — LABELS per taal (nl, en), fill() voor {templates}, resolveLabels()
@@ -133,6 +134,7 @@ src/
 │   ├── inject.ts                      — useAnnotationStyles() + useInspectorCursor()
 │   └── brand.ts                       — Luminantie: welke tekstkleur op de brandkleur past
 ├── context/
+│   ├── overview-bar-context.ts        — De vakken in de bovenbalk voor de knoppen van het overzicht
 │   ├── frame-context.ts               — FrameContext + useOrbitFrame(): het frame voor de portals van het project
 │   ├── annotation-context.tsx         — Provider: state, keyboard shortcuts, route tracking, runtime tokens
 │   ├── use-annotations.ts             — Hook (throws als buiten provider)
@@ -148,6 +150,8 @@ src/
 │   ├── tour-stars.tsx                 — De sterren van de tour: het canvas, het veld rond de kaart, de boot (uit)
 │   ├── tour-corona.ts                 — De sterren die loslaten van wat een stap aanwijst
 │   ├── annotation-panel.tsx           — Side panel: annotation list + feedback list + filters + search
+│   ├── overview.tsx                   — Het overzicht: een postvak of een bord, voor annotaties en feedback
+│   ├── page-preview.tsx               — De pagina zelf, geschoven tot haar element naast de thread staat
 │   ├── annotation-card.tsx            — Annotation card in panel
 │   ├── annotation-marker.tsx          — Wrapper component: ring + badges + popover
 │   ├── annotation-popover.tsx         — Gedeelde popover (marker, auto-marker én inspector); ThreadSections
@@ -177,6 +181,7 @@ src/
 │   ├── use-comments.ts                — Fetch + submit comments voor specifiek annotationId (polls 30s)
 │   ├── use-reply.ts                   — Een reactie versturen, via de outbox
 │   ├── use-emoji-key.ts               — De sleutel waarmee een emoji van deze browser is, per project
+│   ├── use-thread-element.ts          — Het element van een thread, gezocht tot het er is
 │   ├── use-tip.ts                     — Een tooltip in document.body, gemeten onder z'n knop
 │   ├── use-variant.ts                 — useVariant(): een variant bewaard voor de tab en uit een link
 │   ├── use-viewer.ts                  — Naam, taal en pins van de kijker, in localStorage
@@ -197,6 +202,10 @@ src/
     ├── find-element.ts                — findElementByAnnotationId() 3-tier lookup + highlight overlays
     ├── popover-position.ts            — Smart popover positioning (fixed + absolute varianten)
     ├── route-matching.ts              — Route matching, waar iets staat en navigatie
+    ├── overview.ts                    — Annotaties en feedback per pagina, en de link naar het overzicht
+    ├── search.ts                      — Zoeken in tekst, auteur, element en paginanaam
+    ├── stage.ts                       — stageMs(): hoe lang de overgang naar het overzicht duurt
+    ├── preview.ts                     — Waar de pagina heen schuift voor het voorbeeld
     ├── changelog.ts                   — CHANGELOG.md naar data, versies vergelijken, inline markdown
     ├── variants.ts                    — Groepen, standaardwaarden, beschrijving en link-serialisatie van varianten
     ├── notion-text.ts                 — Tekst in stukken die Notion aanneemt; voor de server en de CLI
@@ -225,7 +234,7 @@ Hover en klik geven hetzelfde antwoord (`utils/pick-element.ts`): wat oplicht, k
 
 **De knop zegt hoe je stopt.** Zolang de inspector aanstaat, groeit er rechts in Feedback plaatsen een × bij, met de tooltip "Stoppen (C of Esc)". `.orbit-rail__close` is altijd gerenderd: z'n kolom gaat van `minmax(0, 0fr)` naar `minmax(0, 1fr)`, zodat de knop vloeiend breder wordt in plaats van te springen, en de × draait erin (`opacity`, `transform`), 200 ms `--orbit-ease`. Dicht is hij precies zo breed als zonder ×.
 
-**Feedback plaatsen en het paneel sluiten elkaar uit.** `setInspectorActive(true)` sluit het paneel, `setPanelOpen(true)` stopt de inspector, ook met een half getypte ballon open. `setPanelOpen(true)` sluit ook de thread die op een pin openstaat: één plek om te lezen. Een pin aanklikken met het paneel open opent z'n thread wel. Dat staat in de provider, niet op de rail, zodat het ook geldt voor `C` en de rondleiding; `openThreadOnPage()` stopt de inspector ook. Uitzetten raakt het andere niet. Stond de focus in het paneel, dan zet `C` hem op Feedback plaatsen.
+**Feedback plaatsen en het paneel sluiten elkaar uit.** `setInspectorActive(true)` sluit het paneel, `setPanelOpen(true)` stopt de inspector, ook met een half getypte ballon open. `setPanelOpen(true)` sluit ook de thread die op een pin openstaat: één plek om te lezen. Een pin aanklikken met het paneel open opent z'n thread wel. Dat staat in de provider, niet op de rail, zodat het ook geldt voor `C` en de rondleiding; `openThreadOnPage()` stopt de inspector ook. Feedback plaatsen onderbreekt het paneel alleen: na versturen of stoppen is het terug, klein of als overzicht (`panelReturnsRef`), tenzij er intussen iets anders openging. Stond de focus in het paneel, dan zet `C` hem op Feedback plaatsen.
 
 **Tijdens het kiezen geen andere markers.** Zolang de inspector aanstaat, tonen `AnnotationMarker`, `AutoAnnotationMarkers` en `FeedbackMarkers` niets, ook als de pins aanstaan: de spotlight gaat over het ene element waar de feedback op komt. Enter is genoeg: ballon én inspector sluiten meteen, pin en teller staan er meteen, en de status-regio meldt "Feedback geplaatst.". Screenshot en POST lopen erachter (`sendComment` in `useComments`, `sendFeedback()` op de context), want op productie duurt dat seconden en daarop wachten maakte de modus traag. Tot de API hem heeft staat de comment in een `outbox` in de provider, gemengd in `allComments` met `delivery` (`sending`, `sent`, `failed`), en in z'n thread; verstuurd blijft hij daar tot de lijst hem heeft, of hooguit een minuut. Mislukt het, dan is de ballon al weg, dus komt er een melding (`FeedbackToasts`). Zolang er iets niet verstuurd is, vraagt de browser of je de pagina wilt verlaten.
 
@@ -274,6 +283,7 @@ Opt-in met `comments.replies`. We zeggen "comment" en "reactie". Uit blijft alle
 - **Opslag.** Een reactie op een comment is een rij in de Feedback-database met de relatie `Reactie op` naar die comment (`parentId`), zonder `Status` en zonder screenshot. `annotationId`, `pagina`, `label` en `component` komen van die comment, niet van waar de kijker nu is. De naam van de rij begint met `↳`: zo is een reactie die z'n relatie kwijt is nog te herkennen, en `GET` laat die weg (`isLostReply()`), anders kwam hij terug als nieuwe open feedback. `Reactie op` staat bewust níet in `OPTIONAL_COLUMNS`: zonder de kolom wordt een reactie geweigerd.
 - **Comments en reacties gescheiden.** De provider geeft ze apart: `allComments` en `allReplies`. Wat feedback telt, leest `allComments` en telt dus nooit een reactie. `useComments()` geeft wel de hele thread. `visibleComments()` (`utils/threads.ts`) hangt elke reactie direct onder de comment, ook een rij die in Notion op een andere reactie antwoordt; een reactie op iets dat er niet is, valt weg. `flatThread()` maakt er de lijst van.
 - **Onthouden.** Wat getypt en niet verstuurd is, blijft per thread in de provider (`getDraft`, `setDraft`, `draftKey` op `CommentForm`) tot de pagina weggaat. Niet in de tour.
+- **Strakzat heeft het beeldmerk als avatar,** in blauw (`isStudio()` in `limits.ts`, `StudioMark` in `icons.ts`), ook bij een oud `Antwoord`.
 - **Oud `Antwoord`** is de eerste reactie, van Strakzat (`labels.replyAnswerAuthor`), zonder tijd, want die weet Notion niet.
 - **Ongelezen.** `unseenReplyIds` geeft de feedbackpin een witte stip, de rij in het paneel "2 nieuwe reacties" in plaats van het aantal, de tab waar ze staan een stip als je op de andere bent, en de knop Feedback op de rail een stip op z'n icoon, op welke pagina ze ook staan. Alleen reacties, niet nieuwe comments: anders stond bij een nieuwe kijker overal een stip. Opgeloste feedback met een ongelezen reactie heeft weer een pin en een kaart, wat de filters ook zeggen: "het gebeurt nog steeds" mag niet uit beeld landen.
 - **Verwijderen neemt de hele thread mee,** ook de reacties van anderen: een gesprek zonder begin leest niemand. Met reacties heet het Thread verwijderen, en de vraag zegt hoeveel er meegaan (`deleteReplies` op `CommentCard`); één reactie weghalen is Reactie verwijderen en neemt niets mee: wat er in Notion onder hing, verhuist naar de comment. `replyCount()` telt ook met `replies` uit, want reacties van toen het aanstond gaan ook mee. De server archiveert van onder naar boven, de comment als laatste (`archiveThread()`): stopt het halverwege, dan is de rest nog te vinden om het opnieuw te proberen. Is de thread weg, dan gaat de focus naar de knop op de rail, of in het paneel naar de tab. `announce()` op de context meldt het, want de thread is er niet meer.
@@ -327,6 +337,27 @@ Als `apiBase` leeg is, wordt `window.location.origin` gebruikt.
 - **Losse feedback wordt ook geparkeerd.** Is het element van een comment verdwenen, dan krijgt de badge een plek in dezelfde kolom linksboven, onder de losse annotaties. `marker-placement.ts` bepaalt de volgorde, zodat `AutoAnnotationMarkers` en `FeedbackMarkers` niet in hetzelfde vakje tekenen.
 - **De tellers op de rail** gaan over deze pagina: annotaties, en open feedback (`isOpen()`: niet Opgelost en niet Afgewezen, nooit een reactie).
 - **Waar een comment staat.** `placeTrail()` (`route-matching.ts`) maakt één regel: de pagina's van de route, dan het component of element. `Home / Tabs`, `… / 40.2 / doelen / <h2> Doelen`. Zonder de query, die zegt hoe de pagina stond en niet waar hij is; meer dan twee pagina's en de eerste vallen weg (de hele route staat in de `title`). In de kop van een thread op het canvas vallen de pagina's weg: je staat er al. De regel staat in de kop van een thread (`PlaceTrail`, `place-trail.tsx`); in de lijst is het element de titel en staat de pagina onderaan de rij. In een component staat de pil tussen pagina's en element, en het element ernaast zoals in de pil van de spotlight: `Home / ◈ NavBar <a> Dashboard`, in de kop van een instance-thread. Feedback op het hele component heeft nergens pagina's, want die staat op elke pagina met dat component; de kop van z'n thread is alleen de pil, en elke comment daarin noemt z'n instance. Met die regel staat er geen paginalink meer onderaan de kaart, want klikken gaat al naar de pagina.
+
+## Het overzicht
+
+Vergroten in de kop van beide panelen opent `Overview` (`overview.tsx`), op de tab van dat paneel, op een eigen toneel: de rail gaat omhoog en wordt de bovenbalk, het prototype gaat eroverheen het beeld uit, en het overzicht komt eronder mee.
+
+- **De overgang** is één vel (`.orbit-shell--away`): frame, rail en overzicht reizen dezelfde afstand met dezelfde tijd en curve (`--orbit-duration-stage`, `--orbit-ease-stage`), dus er komt nooit een kier. Alleen `transform`, en transitions, dus halverwege omkeren kan. De knoppen glijden mee naar hun nieuwe plek (`placesOf()` en `glide()` in `orbit-rail.tsx`, WAAPI). Op de terugweg blijft het overzicht gerenderd en `inert` (`.orbit-overview--out`), en `pageCovered` op de context blijft waar tot het weg is (`stageMs()`): zolang geen pins, geen picker en `inert` op het frame. Met `prefers-reduced-motion` staat alles er meteen.
+- **De bovenbalk** (`.orbit-rail--top`) is dezelfde rail, geen kopie. Links Terug naar prototype, Annotaties en Feedback (hier toggles met `aria-pressed`, met het totaal); in het midden het zoekveld, dat zoekt in de view waar je op staat en per view onthoudt wat er staat; rechts lijst of bord, Link kopiëren en het profiel, dat eronder opengaat. Varianten, Wijzigingen en Feedback plaatsen staan alleen onder het prototype (C werkt wel, en brengt je daarna terug). Wat van het overzicht zelf is, gaat met portals naar de vakken `data-orbit-slot` (`OverviewBarContext`); zonder shell is die context er niet, en dus ook geen Vergroten. De keydown van de toolbar is een native listener, want React geeft toetsen uit een portal aan het overzicht. Het zoekveld blijft gecentreerd doordat het zo breed is als de breedste kant toelaat; tot 1240px valt het woord van Terug naar prototype weg (de × blijft), onder 768px staat het zoekveld op een eigen regel.
+
+- **Een postvak.** Links de lijst, die blijft staan; ernaast de thread (`ThreadPage` met `beside`) en de pagina waar hij over gaat. Onder 1100px staat de pagina boven de thread, onder 768px is het de lijst of de thread, met Terug, zonder pagina. Niets gekozen: geen voorbeeld, en niets telt als gelezen. ↑ en ↓ gaan van rij naar rij.
+- **Het voorbeeld is de pagina zelf** (`page-preview.tsx`, `placePreview()` in `utils/preview.ts`): geen kopie, iframe of screenshot, maar `.orbit-frame`, dat achter het overzicht ligt. De kolom van het voorbeeld is open; het frame komt daar van boven in terug, geknipt op die opening, en schuift (`transform`, `data-orbit-preview`) tot het element in het midden van die opening staat, nooit groter dan het is, en krimpt alleen als het element er niet in past. Dus ingelogd, in de varianten van de thread, en niets laadt dubbel. Het frame houdt z'n breedte, dus de layout verandert niet. Waar de pagina niet reikt, loopt haar eigen achtergrondkleur door (`groundOf()`, een `box-shadow`). Zonder element, of met een element dat niet te zien is (een dichte tab), blijft de pagina weg en zegt een regel het. Bij weggaan krijgt het frame z'n stijl terug. Niet `scrollIntoView()` in het frame: dat scrolt de shell mee. Wat in het frame meet, meet verschoven of verkleind (`compose()` in `screenshot.ts` rekent terug). Met `frame={false}` is er geen voorbeeld.
+- **Openen op de pagina** (`onOpenThread`) leest de thread in het kleine paneel, naast het element (`asked` in `annotation-panel.tsx`). Terug en Escape gaan dan naar het overzicht, met dezelfde thread open.
+- **Bord**, voor beide views, en de keuze geldt voor beide. Feedback: een kolom per status, altijd alle vijf. Annotaties: een kolom per type dat voorkomt. Alleen lezen: de API van de klant schrijft geen status. Een kaart opent het postvak; Terug en Escape gaan naar het bord.
+- **Altijd donker, zoals Radial Studio** (`STUDIO` in `tokens.ts`, ook op de bovenbalk): bijna zwart zonder kleurzweem, dicht, ook in een licht project.
+- **Het is het paneel, groter.** `panelExpanded` op de context hoort bij `panelOpen` en `panelView`, dus Annotaties en Feedback in de bovenbalk wisselen van view.
+- **Eén uitgang: Terug naar prototype** (en Escape, die eerst een open profiel sluit). Die sluit alles, wist wat er gezocht is en vergeet welke thread openstond; daarna opent het kleine paneel. Al het andere legt het overzicht alleen weg: na Feedback plaatsen (verstuurd of gestopt) komt het vanzelf terug, na Openen op de pagina met Terug of Escape, of met C en Escape, met dezelfde thread per view (`opened`), en zo nodig op haar pagina. Navigeren en varianten toepassen wachten daarbij op de screenshot van wat net geplaatst is (`afterCapture()` in `screenshot.ts`), anders kwam de verkeerde pagina in Notion. Een rij heet naar het id waarmee de comment begon (`firstIdOf()`), zodat hij open blijft als het echte id komt. Het kleine paneel is zolang weg (`PanelList` geeft niets terug), maar houdt z'n filters en plek.
+- **Niet modaal, wel de pagina eronder uit.** De bovenbalk blijft werken, dus geen `aria-modal`. `OrbitShell` zet `inert` op het frame en er zijn geen pins. Met `frame={false}` schuift het overzicht over de pagina en kan dat niet: komt de focus met Tab op de pagina, dan gaat het weg; zet het project hem daar zelf, dan komt hij één keer terug.
+- **Groepen** (`utils/overview.ts`): Overal eerst (globale annotaties, feedback op een component of zonder pagina), dan de pagina's op route.
+- **Zoeken** (`utils/search.ts`, ook voor de panelen) vindt ook op paginanaam zoals die boven de groep staat (`pageName()`): elk woord moet ergens voorkomen, `-`, `/` en accenten tellen niet. In het paneel alleen onder Alle pagina's, want op Deze pagina zou de naam alles vinden.
+- **Feedback** telt comments, nooit reacties. Afgerond is Opgelost en Afgewezen (`isOpen()`). De balk is voor het oog; de filters zeggen hetzelfde in woorden. Zonder filter staat alles er, ook wat opgelost is, anders dan in het paneel.
+- **De link** `?orbit.overview=feedback` (of `annotations`) wordt in de eerste render gelezen (een redirect bij het laden neemt de query mee) en daarna van het adres gehaald. `useVariant()` slaat hem over (`OVERVIEW_PARAM`). Bij een eerste bezoek gaat de rondleiding voor, daarna opent het overzicht. In de rondleiding is Vergroten `disabled`.
+- **Een annotatie op een patroon** (`/klanten/:id`): `navigateTo()` gaat er niet heen, want niemand weet welke pagina bedoeld is. Feedback in die thread vanaf een andere pagina krijgt het patroon als `pagina`, zonder screenshot en varianten, en staat op elke pagina van dat patroon (`isOnPage()`).
 
 ## Server helpers (voor consuming projects)
 
@@ -483,7 +514,7 @@ Overschrijf ze op `:root` of op een ancestor. Hernoemen is breaking, dus dat geb
 | Component | `--orbit-component`, `--orbit-component-glass`, `--orbit-component-glass-edge`, `--orbit-text-component_on-glass` — Figma's paars `#9747FF` als accent; chip en tag zijn donkerpaars glas met lichte tekst, de naam in mono (in beide thema's, zoals de spotlight-tag). Bewust niet het paars van `suggestion` |
 | Tags | `--orbit-type-{documentation,pro,question,con,suggestion,critical,user-insight}-{bg,border,fg}` en `--orbit-status-{open,pending,review,resolved,declined}-{bg,fg}`, met `--orbit-tag-lit`. Type, status en een filter dat aanstaat zijn één soort tag, zoals de component-chip: donker glas in één tint, een dunne rand en lichte tekst, in beide thema's. Een icoon alleen heeft de tint van de pins (`--orbit-pin-*`), in light donkerder door `--orbit-hue-shade`. Een andere kleur: `format.test.ts` meet het contrast |
 | Schaal | `--orbit-space-*`, `--orbit-radius-*`, `--orbit-text-*`, `--orbit-shadow-*`, `--orbit-font-body`, `--orbit-font-mono` |
-| Motion | `--orbit-duration-fast`, `--orbit-duration`, `--orbit-duration-slow`, `--orbit-duration-boot`, `--orbit-ease` |
+| Motion | `--orbit-duration-fast`, `--orbit-duration`, `--orbit-duration-slow`, `--orbit-duration-boot`, `--orbit-duration-stage`, `--orbit-ease`, `--orbit-ease-stage` |
 | Stapeling | `--orbit-z-base` (uit `settings.zIndex`) plus vaste offsets, de hoogste `--orbit-z-tour` |
 | Chrome | `--orbit-bg-chrome`, `--orbit-glass-*` (film, chip, edge, pane, hairline, blur), `--orbit-shadow-pane`, `--orbit-rail-height`, `--orbit-frame-bg` |
 

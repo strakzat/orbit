@@ -18,6 +18,8 @@ import { useOwnComments } from "../hooks/use-own-comments";
 import { useAnnotationStyles } from "../styles/inject";
 import { applyRuntimeTokens } from "../styles/brand";
 import { matchRoute, navigateTo } from "../utils/route-matching";
+import { afterCapture, isCapturing } from "../utils/screenshot";
+import { readOverviewLink } from "../utils/overview";
 import { Inspector, INSPECTOR_TOGGLE_ATTR } from "../components/inspector";
 import { FeedbackToasts } from "../components/feedback-toasts";
 import { FeedbackMarkers } from "../components/feedback-markers";
@@ -28,6 +30,7 @@ import { visibleComments } from "../utils/threads";
 import { SEND_TIMEOUT_MS } from "../utils/post-comment";
 import { withOwnEmoji } from "../utils/emoji";
 import { useEmojiKey } from "../hooks/use-emoji-key";
+import { stageMs } from "../utils/stage";
 import { tourAnchors, tourSample, type TourAnchor } from "../utils/tour";
 
 /** The names of the components on the page now. */
@@ -107,6 +110,7 @@ export function AnnotationProvider({
   // from the panel, which opens and closes without them.
   const annotationMode = viewer.showMarkers ?? settings.defaultVisible;
   const [panelOpen, setPanelOpenState] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const [pickedView, setPickedView] = useState<PanelView | null>(null);
   const [openThreadId, setOpenThreadId] = useState<string | null>(null);
   // The stack of pins behind it, for the way back to its list. Another thread is not from that list.
@@ -141,7 +145,14 @@ export function AnnotationProvider({
 
   // Reading the list or placing feedback, never both: turning one on turns the other off. Here
   // rather than on the rail, so the shortcut and the tour follow it too. Off leaves the other be.
+  // Placing feedback only interrupts it: what was open comes back after. Anything else that opens or
+  // closes the panel has decided for itself.
+  const panelOpenRef = useRef(panelOpen);
+  panelOpenRef.current = panelOpen;
+  const panelReturnsRef = useRef(false);
+  const panelViewRef = useRef<PanelView | undefined>(undefined);
   const setPanelOpen = useCallback((open: boolean, view?: PanelView) => {
+    panelReturnsRef.current = false;
     setPanelOpenState(open);
     if (!open) return;
     setPickedView(view ?? null);
@@ -151,9 +162,21 @@ export function AnnotationProvider({
   }, []);
   const setInspectorActive = useCallback((active: boolean) => {
     setInspectorActiveState(active);
-    if (!active) return;
+    if (!active) {
+      if (panelReturnsRef.current) setPanelOpen(true, panelViewRef.current);
+      return;
+    }
+    if (!inspectorActiveRef.current) panelReturnsRef.current = panelOpenRef.current;
     setPanelOpenState(false);
     setOpenStack(null);
+  }, [setPanelOpen]);
+  useState(readOverviewLink);
+  // Only while there is an overview to show it: a route without the shell keeps its pins.
+  const [overviewMounted, setOverviewMounted] = useState(false);
+  const setPanelExpanded = useCallback((enlarge: boolean) => {
+    setExpanded(enlarge);
+    // Behind it a thread on a pin would stay open, and read.
+    if (enlarge) setActiveAnnotationId(null);
   }, []);
   const [contextStack, setContextStack] = useState<string[]>([]);
 
@@ -167,6 +190,21 @@ export function AnnotationProvider({
   const touring = tourStep !== null;
   const touringRef = useRef(touring);
   touringRef.current = touring;
+  // Closing the panel leaves it enlarged for the next time; the tour shows the small one.
+  const panelExpanded = panelOpen && expanded && overviewMounted && !touring;
+  // Closed, the page still has to come back to its place: until then nothing on it can be measured.
+  const [wasExpanded, setWasExpanded] = useState(false);
+  const [isReturning, setIsReturning] = useState(false);
+  if (wasExpanded !== panelExpanded) {
+    setWasExpanded(panelExpanded);
+    setIsReturning(wasExpanded);
+  }
+  useEffect(() => {
+    if (!isReturning) return;
+    const timer = window.setTimeout(() => setIsReturning(false), stageMs());
+    return () => window.clearTimeout(timer);
+  }, [isReturning]);
+  const pageCovered = panelExpanded || isReturning;
 
   const leaveEverything = useCallback(() => {
     setPanelOpen(false);
@@ -273,7 +311,8 @@ export function AnnotationProvider({
       threadForRouteRef.current = id;
       navigateTo(pagina);
     }
-    // Reading a thread is not placing feedback either.
+    // Reading a thread is not placing feedback either, and it is on the page, not in the panel.
+    panelReturnsRef.current = false;
     setInspectorActive(false);
     setActiveAnnotationId(id);
   }, [setInspectorActive]);
@@ -307,9 +346,13 @@ export function AnnotationProvider({
       e.preventDefault();
       // The panel closes with the focus in it: to the button that ends the mode, not to the top of
       // the page.
-      if (document.activeElement?.closest(".orbit-panel")) {
-        document.querySelector<HTMLElement>(`[${INSPECTOR_TOGGLE_ATTR}]`)?.focus();
-      }
+      const toggle = () => document.querySelector<HTMLElement>(`[${INSPECTOR_TOGGLE_ATTR}]`);
+      const isLosingFocus = !!document.activeElement?.closest(
+        ".orbit-panel, .orbit-overview, .orbit-rail--top, .orbit-rail--top ~ .orbit-profile"
+      );
+      if (isLosingFocus) toggle()?.focus();
+      // The top bar doesn't have the button: it comes with the bar at the foot.
+      if (isLosingFocus && !toggle()) requestAnimationFrame(() => toggle()?.focus({ preventScroll: true }));
       setInspectorActive(!inspectorActiveRef.current);
     };
     window.addEventListener("keydown", handler);
@@ -407,7 +450,9 @@ export function AnnotationProvider({
     if (waitingVariantRef.current) clearTimeout(waitingVariantRef.current.timer);
     waitingVariantRef.current = null;
   }, []);
-  const applyPendingVariants = useCallback(function applyNext() {
+  const applyPendingVariants = useCallback(function applyNext(): void {
+    // Feedback was just placed, and the thread behind it is open again: first its screenshot.
+    if (isCapturing()) return afterCapture(applyNext);
     const pinRoute = pendingPinRouteRef.current;
     if (pinRoute !== null && pinRoute !== routeRef.current && threadForRouteRef.current === null) {
       clearPendingVariants();
@@ -564,12 +609,9 @@ export function AnnotationProvider({
     () => (withReplies ? threadedComments : threadedComments.filter((c) => !c.parentId)),
     [withReplies, threadedComments]
   );
+  const firstIdOf = useCallback((id: string) => sentAs.current.get(id) ?? id, []);
   const threadIdOf = useCallback(
-    (c: Comment) => {
-      if (!withReplies) return c.annotationId ?? c.id;
-      const id = c.parentId ?? c.id;
-      return sentAs.current.get(id) ?? id;
-    },
+    (c: Comment) => (withReplies ? firstIdOf(c.parentId ?? c.id) : c.annotationId ?? c.id),
     [withReplies]
   );
   const inThread = useCallback(
@@ -797,6 +839,8 @@ export function AnnotationProvider({
     ? "annotations"
     : pickedView ?? (shownAnnotations.length > 0 ? "annotations" : "feedback");
 
+  panelViewRef.current = panelView;
+
   const value = useMemo<AnnotationContextValue>(
     () => ({
       // The tour shows pins, also to a viewer who hid them. Their choice stays as it is.
@@ -805,6 +849,10 @@ export function AnnotationProvider({
       panelOpen,
       panelView,
       setPanelOpen,
+      panelExpanded,
+      setPanelExpanded,
+      pageCovered,
+      setOverviewMounted,
       activeAnnotationId,
       setActiveAnnotationId,
       openStack,
@@ -838,6 +886,7 @@ export function AnnotationProvider({
       unseenAnnotationIds,
       markSeen,
       threadIdOf,
+      firstIdOf,
       announce,
       isOwnComment,
       rememberOwnComment,
@@ -877,6 +926,8 @@ export function AnnotationProvider({
       setAnnotationMode,
       panelOpen,
       panelView,
+      panelExpanded,
+      pageCovered,
       activeAnnotationId,
       openStack,
       stackedIds,
@@ -905,6 +956,7 @@ export function AnnotationProvider({
       unseenAnnotationIds,
       markSeen,
       threadIdOf,
+      firstIdOf,
       announce,
       isOwnComment,
       rememberOwnComment,

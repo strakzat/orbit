@@ -1,23 +1,30 @@
-import React, { useState, useRef, useCallback, useEffect } from "react";
+import React, { useState, useRef, useCallback, useEffect, useLayoutEffect } from "react";
 import { useAnnotations } from "../context/use-annotations";
 import { useAnnotationStyles } from "../styles/inject";
 import { useRowReplies } from "../hooks/use-row-replies";
+import { useOverviewBar } from "../context/overview-bar-context";
+import { useThreadElement } from "../hooks/use-thread-element";
 import { usePaged } from "../hooks/use-paged";
 import { pageOf, scrollFor, useRememberedScroll, type ScrollMemory } from "../hooks/use-remembered-scroll";
 import { cx } from "../utils/cx";
 import { useStableId } from "../utils/use-stable-id";
 import { findElementByAnnotationId } from "../utils/find-element";
+import { findsAnnotation, findsComment } from "../utils/search";
 import { isOnPage, matchRoute, navigateTo } from "../utils/route-matching";
 import { STATUS_SLUGS } from "../styles/tokens";
-import { XIcon, SearchIcon } from "../icons";
+import { MaximizeIcon, XIcon, SearchIcon } from "../icons";
 import { TYPE_ICONS } from "../constants";
 import { fill } from "../labels";
 import { AnnotationCard } from "./annotation-card";
 import { FeedbackRow } from "./feedback-row";
 import { StatusIcon } from "./status-pill";
 import { ThreadPage, panelThreadOf, type PanelThread } from "./thread-page";
+import { Overview } from "./overview";
 import { Spotlight } from "./spotlight";
 import type { Comment, AnnotationType, PanelView } from "../types";
+
+// The panel can be rendered on the server, where a layout effect warns.
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 const ALL_TYPES: AnnotationType[] = [
   "documentation", "pro", "question", "con", "suggestion", "critical", "user-insight",
@@ -27,22 +34,49 @@ const ALL_STATUSES: Comment["status"][] = ["Open", "In behandeling", "In review"
 const RARE_STATUSES: Comment["status"][] = ["In review", "Afgewezen"];
 const UNRESOLVED: Comment["status"][] = ["Open", "In behandeling", "In review"];
 
+const scrollToElement = (el: HTMLElement) => el.scrollIntoView({ behavior: "smooth", block: "center" });
+
 /**
  * The two panels over the rail, the annotations and the feedback, each under its own button and in
  * the same place. Both stay mounted while closed, so each keeps its own tab, filters and search.
  */
 export function AnnotationPanel() {
   useAnnotationStyles();
-  const { commentsConfig } = useAnnotations();
+  const { commentsConfig, setPanelExpanded } = useAnnotations();
+  const hasBar = useOverviewBar() !== undefined;
+  // A thread opened from the overview is read in the panel, beside what it is about.
+  const [asked, setAsked] = useState<AskedThread | null>(null);
+  const settle = useCallback(() => setAsked(null), []);
+  const list = (view: PanelView) =>
+    React.createElement(PanelList, { view, asked: asked?.view === view ? asked : null, onSettled: settle });
   return React.createElement(
     React.Fragment,
     null,
-    React.createElement(PanelList, { view: "annotations" }),
-    commentsConfig && React.createElement(PanelList, { view: "feedback" })
+    list("annotations"),
+    commentsConfig && list("feedback"),
+    hasBar && React.createElement(Overview, {
+      onOpenThread: (view: PanelView, thread: PanelThread) => {
+        setAsked({ view, thread });
+        setPanelExpanded(false);
+      },
+    })
   );
 }
 
-function PanelList({ view }: { view: PanelView }) {
+interface AskedThread {
+  view: PanelView;
+  thread: PanelThread;
+}
+
+interface PanelListProps {
+  view: PanelView;
+  /** Opens on this thread, whose Back goes to the overview it came from. */
+  asked: AskedThread | null;
+  /** That thread was left. */
+  onSettled: () => void;
+}
+
+function PanelList({ view, asked, onSettled }: PanelListProps) {
 
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
@@ -50,6 +84,9 @@ function PanelList({ view }: { view: PanelView }) {
     panelOpen: anyOpen,
     panelView,
     setPanelOpen,
+    panelExpanded,
+    pageCovered,
+    setPanelExpanded,
     activeAnnotationId,
     setActiveAnnotationId,
     hoveredAnnotationId,
@@ -69,14 +106,14 @@ function PanelList({ view }: { view: PanelView }) {
     language,
     inspectorActive,
     tourStep,
-    threadVariantsApplied,
   } = useAnnotations();
 
-  const panelOpen = anyOpen && panelView === view;
+  const panelOpen = anyOpen && panelView === view && !panelExpanded;
   const [tab, setTab] = useState<"page" | "all">("page");
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<Set<AnnotationType>>(new Set());
   const [statusFilter, setStatusFilter] = useState<Set<Comment["status"]>>(new Set(UNRESOLVED));
+  const hasBar = useOverviewBar() !== undefined;
   const panelRef = useRef<HTMLDivElement>(null);
   // Where each list stood, kept while the panel is closed: it opens there again. Each tab
   // its own, and "Deze pagina" per route, as it is another list on another page.
@@ -102,7 +139,15 @@ function PanelList({ view }: { view: PanelView }) {
   // card by its key, so a card that leaves the list under the mouse (a filter, the poll) takes
   // its spotlight with it, without a mouseleave.
   const [hover, setHover] = useState<{ key: string; el: HTMLElement | null } | null>(null);
-  const [threadEl, setThreadEl] = useState<HTMLElement | null>(null);
+
+  // Before the paint: the panel comes up on the thread, without the list sliding away first.
+  useIsomorphicLayoutEffect(() => {
+    if (asked) openPage(asked.thread, null);
+  }, [asked, openPage]);
+  const goBack = useCallback(() => {
+    if (asked) setPanelExpanded(true);
+    else back();
+  }, [asked, back, setPanelExpanded]);
 
   const openThread = (next: PanelThread, opener: HTMLElement) => {
     setHover(null);
@@ -126,40 +171,14 @@ function PanelList({ view }: { view: PanelView }) {
     if (!panelOpen) {
       back();
       setHover(null);
+      // Closed on a thread from the overview, that is where the next opening is.
+      if (asked && !anyOpen) setPanelExpanded(true);
+      onSettled();
     }
   }, [panelOpen]);
 
-  // The open thread's element, also after the panel took the viewer to its page. Looked for until
-  // it's there: a route renders a frame later, and a variant when the project gets to it. Scrolled
-  // into view, then held in the spotlight.
-  useEffect(() => {
-    if (!threadOpen || !thread) {
-      setThreadEl(null);
-      return;
-    }
-    let frame = 0;
-    const observer = new MutationObserver(() => {
-      if (!frame) frame = requestAnimationFrame(look);
-    });
-    function look() {
-      frame = 0;
-      const el =
-        thread!.kind === "annotation"
-          ? findElementByAnnotationId(thread!.annotation.elementId || thread!.annotation.id)
-          : findElementByAnnotationId(thread!.annotationId, thread!.label || undefined);
-      setThreadEl(el);
-      if (!el) return;
-      observer.disconnect();
-      el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-    observer.observe(document.body, { childList: true, subtree: true });
-    frame = requestAnimationFrame(look);
-    return () => {
-      observer.disconnect();
-      if (frame) cancelAnimationFrame(frame);
-    };
-    // Again after a variant: the element may only exist in the one the thread was written in.
-  }, [threadOpen, thread, currentRoute, threadVariantsApplied]);
+  // Scrolled into view, then held in the spotlight.
+  const threadEl = useThreadElement(threadOpen && !pageCovered ? thread : null, scrollToElement);
 
   const { panelWidth, panelHeight } = settings;
   const title =
@@ -184,13 +203,13 @@ function PanelList({ view }: { view: PanelView }) {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !e.defaultPrevented && panelRef.current?.contains(document.activeElement)) {
         // In a thread, Escape goes back a page; on the list it closes the panel.
-        if (threadOpen) back();
+        if (threadOpen) goBack();
         else close();
       }
     };
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [panelOpen, close, back, threadOpen]);
+  }, [panelOpen, close, goBack, threadOpen]);
 
   const replies = useRowReplies();
 
@@ -207,29 +226,18 @@ function PanelList({ view }: { view: PanelView }) {
 
   if (!mounted || !panelOpen) return null;
 
+  // On one page its name would find everything.
+  const places = tab === "all" ? labels : undefined;
   const sourceAnnotations = tab === "page" ? currentAnnotations : allAnnotations;
   const filtered = sourceAnnotations.filter((a) => {
     if (typeFilter.size > 0 && !typeFilter.has(a.type ?? "documentation")) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      if (!a.title.toLowerCase().includes(q) && !a.body.toLowerCase().includes(q)) return false;
-    }
-    return true;
+    return findsAnnotation(searchQuery, a, places);
   });
 
   const pageFeedback = allFeedback.filter((c) => isOnPage(c, currentRoute, componentsOnPage));
   const sourceFeedback = tab === "page" ? pageFeedback : allFeedback;
   const filteredFeedback = sourceFeedback.filter((c) => {
-    if (!passesStatus(c)) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      if (
-        !c.comment.toLowerCase().includes(q) &&
-        !c.auteur.toLowerCase().includes(q) &&
-        !(c.label ?? "").toLowerCase().includes(q)
-      ) return false;
-    }
-    return true;
+    return passesStatus(c) && findsComment(searchQuery, c, places);
   });
 
   const tabs = [
@@ -281,6 +289,20 @@ function PanelList({ view }: { view: PanelView }) {
             )
         )
       )
+    ),
+    hasBar && React.createElement(
+      "button",
+      {
+        type: "button",
+        className: "orbit-icon-button",
+        "data-orbit-enlarge": "",
+        // The tour's samples are on this page: there is nothing to look over.
+        disabled: tourStep !== null,
+        title: labels.overviewEnlarge,
+        "aria-label": labels.overviewEnlarge,
+        onClick: () => setPanelExpanded(true),
+      },
+      React.createElement(MaximizeIcon, { size: 16 })
     ),
     React.createElement(
       "button",
@@ -473,7 +495,7 @@ function PanelList({ view }: { view: PanelView }) {
     (view === "annotations"
       ? filtered.some((a) => `a:${a.id}` === hover.key)
       : filteredFeedback.some((c) => `f:${c.id}` === hover.key));
-  const lit = inspectorActive ? null : threadOpen ? threadEl : hovered ? hover.el : null;
+  const lit = inspectorActive || pageCovered ? null : threadOpen ? threadEl : hovered ? hover.el : null;
   return React.createElement(
     React.Fragment,
     null,
@@ -512,16 +534,20 @@ function PanelList({ view }: { view: PanelView }) {
             // A new thread is a new page: its comments start empty rather than the last one's.
             key: thread.kind === "annotation" ? `a:${thread.annotation.id}` : `f:${thread.id}`,
             thread,
-            backLabel: title,
+            backLabel: asked ? labels.overview : title,
             backRef,
-            onBack: back,
+            onBack: goBack,
             onClose: close,
             onGone: () => {
               // Its card went with it, so the focus goes to the list it was in.
               // Not if the viewer is outside the panel: someone else can have deleted it.
-              openerRef.current = panelRef.current?.contains(document.activeElement)
-                ? panelRef.current.querySelector<HTMLElement>(".orbit-tab--active")
+              const isHere = panelRef.current?.contains(document.activeElement);
+              openerRef.current = isHere
+                ? panelRef.current!.querySelector<HTMLElement>(".orbit-tab--active")
                 : null;
+              if (isHere) return goBack();
+              // Nor is the overview put over the page they are working in.
+              onSettled();
               back();
             },
             onOpenInstance: (c: Comment) => {

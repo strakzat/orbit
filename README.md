@@ -365,6 +365,7 @@ Every variant takes a `hint`; an option of a `choice` or `multi` can be `disable
 
 - **`defaultValue`** makes a variant resettable: *Standaard herstellen* puts every variant
   on the page back, and the Varianten button carries a dot while one is off its default.
+- The id `overview` is taken: `?orbit.overview=feedback` opens the overview (see below).
 - **`useVariant(id, default)`** keeps the value for the tab (through reloads and page
   changes) and reads it from a link: *Link kopiëren* writes those variants onto the
   address as `?orbit.<id>=<value>`, and Orbit takes them off again once read. Without
@@ -397,6 +398,15 @@ define: { "import.meta.env.CHANGELOG": JSON.stringify(readChangelog(new URL("./C
 ```
 
 Orbit has no production or staging of its own: the project decides by what it passes. `comments={{ enabled: false, … }}` leaves the annotations only. Viewers read the changelog, so put what means nothing to them under `### Internal`: that section is left out. Reading is strict: only `## [1.1.0] - 2026-12-01` headings, the sections Added, Changed, Deprecated, Removed, Fixed and Security, and lists right under a version show. A `####` in a section groups what is under it, a page or a feature each (`#### Overview`), shown under its own title; a `#### Internal` stays hidden too. The build warns about every other line it leaves out (of a code block, the first); what isn't recognised hides what follows it, up to the next heading. What a viewer has read is kept per browser, under `comments.project` (also with feedback off), else `settings.projectName`: set one when projects share an origin. Outside Vite, use `parseChangelog()` from `@strakzat/orbit/server`.
+
+#### The overview
+
+**Vergroten** in the head of either panel opens everything on every page. The rail moves up to become the top bar and
+takes the prototype out of the way. It reads like a mailbox: the list on the left, the open thread beside it, and the
+page it is about, with the element lit. Or as a board: a column for each status of the feedback, or each type of
+annotation. The search is for the view you are on. Send someone straight there with `?orbit.overview=feedback` (or `annotations`), or with
+*Link kopiëren* in the overview. On a first visit the tour comes first.
+It stays where you left it, also while you place feedback, until you choose *Terug naar prototype* or press Escape.
 
 ### 2. Annotations data in your project
 

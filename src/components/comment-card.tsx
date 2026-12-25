@@ -11,7 +11,8 @@ import { groupEmoji } from "../utils/emoji";
 import { ConfirmDialog } from "./confirm-dialog";
 import { FailureText } from "./failure-text";
 import { StatusPill } from "./status-pill";
-import { TrashIcon } from "../icons";
+import { StudioMark, TrashIcon } from "../icons";
+import { isStudio } from "../limits";
 import { answerId } from "../utils/threads";
 import { PlaceTrail } from "./place-trail";
 import { OldAnswer } from "./feedback-row";
@@ -113,7 +114,7 @@ export function CommentCard({
     React.createElement(
       "span",
       { className: "orbit-avatar", "data-orbit-avatar": avatarColor(comment.auteur), "aria-hidden": true },
-      initials(comment.auteur)
+      isStudio(comment.auteur) ? React.createElement(StudioMark) : initials(comment.auteur)
     ),
 
     React.createElement(

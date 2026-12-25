@@ -232,8 +232,26 @@ const CHROME = `
   min-height: 0;
   overflow: hidden;
   transform: translateZ(0);
+  transform-origin: 0 0;
   border-radius: 0 0 24px 24px;
   background: var(--orbit-frame-bg);
+  transition: transform var(--orbit-duration-stage) var(--orbit-ease-stage);
+}
+
+/* The overview: the bar goes up to the top, the prototype out ahead of it and the overview along
+   behind, as one sheet. One distance, one time, one curve: they never come apart. */
+.orbit-shell--away {
+  background: var(--orbit-boot-bg);
+}
+
+.orbit-shell--away > .orbit-frame {
+  transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-frame {
+    transition: none;
+  }
 }
 
 .orbit-frame__scroll {
@@ -251,6 +269,87 @@ const CHROME = `
   padding: 0 var(--orbit-space-3);
   background: var(--orbit-bg-chrome);
   color: var(--orbit-text-primary);
+  transition: transform var(--orbit-duration-stage) var(--orbit-ease-stage);
+}
+
+/* As the top bar: what the overview needs, its search in the middle whatever is beside it: as wide as the
+   wider side leaves on both. */
+.orbit-rail--top {
+  z-index: calc(var(--orbit-z-base) + var(--orbit-z-popover));
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) clamp(180px, 100vw - 1012px, 420px) minmax(max-content, 1fr);
+  gap: var(--orbit-space-4);
+  box-shadow: inset 0 -1px var(--orbit-glass-hairline);
+  transform: translateY(calc(var(--orbit-rail-height) - 100vh));
+  transform: translateY(calc(var(--orbit-rail-height) - 100dvh));
+}
+
+.orbit-rail--top > .orbit-rail__group:last-of-type {
+  justify-content: flex-end;
+}
+
+.orbit-rail--top [data-orbit-slot] {
+  display: flex;
+  align-items: center;
+  gap: var(--orbit-space-1);
+  animation: orbit-slot-in var(--orbit-duration-slow) var(--orbit-ease) 120ms backwards;
+}
+
+@keyframes orbit-slot-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.orbit-rail--top .orbit-search {
+  flex: 1;
+  margin: 0;
+}
+
+.orbit-rail--top .orbit-search .orbit-input {
+  height: 34px;
+  padding-left: 36px;
+  border-radius: var(--orbit-radius-full);
+}
+
+.orbit-rail--top .orbit-search__icon {
+  left: var(--orbit-space-3);
+}
+
+/* The profile hangs from the bar, over the overview. */
+.orbit-rail--top ~ .orbit-profile {
+  top: calc(var(--orbit-rail-height) + var(--orbit-space-2));
+  bottom: auto;
+  z-index: calc(var(--orbit-z-base) + var(--orbit-z-popover));
+}
+
+@media (max-width: 1240px) {
+  .orbit-rail--top {
+    grid-template-columns: minmax(max-content, 1fr) clamp(180px, 100vw - 718px, 420px) minmax(max-content, 1fr);
+  }
+
+  .orbit-rail--top .orbit-rail__back .orbit-rail__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* No room between the two groups: the search gets a line of its own, over the overview's head. */
+@media (max-width: 767px) {
+  .orbit-rail--top {
+    display: flex;
+  }
+
+  .orbit-rail--top [data-orbit-slot="search"] {
+    position: absolute;
+    top: calc(100% + var(--orbit-space-3));
+    right: var(--orbit-space-3);
+    left: var(--orbit-space-3);
+    z-index: 1;
+  }
 }
 
 /* The version on the Changes button: what the changes are up to, quieter than the name. */
@@ -319,6 +418,11 @@ const CHROME = `
   bottom: 0;
   left: 0;
   z-index: calc(var(--orbit-z-base) + var(--orbit-z-toolbar));
+}
+
+/* Over the overview: on a phone its search hangs there. */
+.orbit-rail--overlay.orbit-rail--top {
+  z-index: calc(var(--orbit-z-base) + var(--orbit-z-popover));
 }
 
 .orbit-rail__group {
@@ -1804,6 +1908,399 @@ const PANEL = `
   }
 }
 
+/* The panel enlarged: all of the window under the bar, its corners round where the frame's are above
+   one. Opaque, as the page is gone; only the opening for the preview shows it. */
+.orbit-overview {
+  position: fixed;
+  inset: var(--orbit-rail-height) 0 0;
+  z-index: calc(var(--orbit-z-base) + var(--orbit-z-toolbar));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--orbit-text-primary);
+  transition: transform var(--orbit-duration-stage) var(--orbit-ease-stage);
+}
+
+.orbit-overview--out {
+  transform: translateY(100%);
+}
+
+/* The page has left the opening, on its way to its place. */
+.orbit-overview--out .orbit-preview {
+  background: var(--orbit-glass-pane);
+}
+
+/* A browser without it shows the overview in place, and the bar arriving. */
+@starting-style {
+  .orbit-overview {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-root.orbit-overview {
+    transition: opacity var(--orbit-duration-slow) var(--orbit-ease) !important;
+  }
+
+  .orbit-overview--out {
+    transform: none;
+    opacity: 0;
+  }
+
+  @starting-style {
+    .orbit-overview {
+      transform: none;
+      opacity: 0;
+    }
+  }
+}
+
+.orbit-overview--board,
+.orbit-split__list,
+.orbit-split__thread {
+  background: var(--orbit-glass-pane);
+}
+
+/* Studio's pill: the choices side by side on one film. */
+.orbit-pills {
+  display: flex;
+  flex: none;
+  padding: 3px;
+  border-radius: var(--orbit-radius-full);
+  background: var(--orbit-glass-film-faint);
+  box-shadow: var(--orbit-glass-edge);
+}
+
+.orbit-pills .orbit-tab {
+  height: 28px;
+  font-size: var(--orbit-text-sm);
+}
+
+/* A mailbox: the list, the thread, and the page it is about. */
+.orbit-split {
+  display: grid;
+  flex: 1;
+  grid-template: minmax(0, 1fr) / minmax(300px, 360px) minmax(340px, 1fr) minmax(0, 1.4fr);
+  min-height: 0;
+}
+
+.orbit-split--bare {
+  grid-template-columns: minmax(300px, 400px) minmax(0, 1fr);
+}
+
+.orbit-split__list,
+.orbit-split__thread {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--orbit-glass-hairline);
+}
+
+.orbit-split--bare .orbit-split__thread {
+  border-right: 0;
+}
+
+.orbit-split__list > .orbit-filters {
+  padding-top: var(--orbit-space-4);
+}
+
+.orbit-split__thread {
+  position: relative;
+}
+
+.orbit-root .orbit-split__open {
+  position: absolute;
+  top: 8px;
+  right: var(--orbit-space-3);
+  z-index: 1;
+}
+
+/* Nothing to show beside it yet. */
+.orbit-split:not(.orbit-split--open) .orbit-split__thread {
+  grid-area: 1 / 2 / -1 / -1;
+  border: 0;
+}
+
+.orbit-split__pick {
+  margin: auto;
+}
+
+/* Back is for where the list isn't beside it: from the board, and in a narrow window. */
+.orbit-split__thread > .orbit-panel__header {
+  display: none;
+}
+
+.orbit-split--from-board .orbit-split__thread > .orbit-panel__header {
+  display: flex;
+}
+
+.orbit-split--from-board .orbit-popover__bar {
+  padding-right: var(--orbit-space-4);
+}
+
+.orbit-overview__scroll {
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--orbit-space-2) var(--orbit-space-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.orbit-overview__progress {
+  padding: var(--orbit-space-3) var(--orbit-space-2) 0;
+}
+
+.orbit-overview__total {
+  margin-bottom: var(--orbit-space-2);
+  color: var(--orbit-text-tertiary);
+  font-size: var(--orbit-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.orbit-overview__bar {
+  display: flex;
+  gap: 2px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--orbit-radius-full);
+}
+
+.orbit-overview__bar > span {
+  flex-basis: 0;
+  min-width: 4px;
+  background: var(--orbit-variant-hue);
+}
+
+/* What is left to do is the track. */
+.orbit-overview__bar > [data-orbit-status="open"] {
+  background: color-mix(in srgb, var(--orbit-text-primary) 16%, transparent);
+}
+
+.orbit-overview__amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.orbit-overview__group {
+  padding-top: var(--orbit-space-5);
+}
+
+/* Lit under the mouse beside the open one, two rows stay two cards. */
+.orbit-overview__group > [data-orbit-row] + [data-orbit-row] {
+  margin-top: var(--orbit-space-1);
+}
+
+.orbit-overview__page {
+  display: flex;
+  align-items: baseline;
+  gap: var(--orbit-space-1-5);
+  margin: 0 var(--orbit-space-2) var(--orbit-space-1);
+  color: var(--orbit-text-quaternary);
+  font-size: var(--orbit-text-xs);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.orbit-overview .orbit-card--active,
+.orbit-overview .orbit-comment--active {
+  border-color: transparent;
+  background: var(--orbit-glass-chip);
+  box-shadow: var(--orbit-glass-chip-edge);
+}
+
+/* The board: a pane for each status or type, side by side as long as they fit. */
+.orbit-overview--board > .orbit-overview__progress {
+  display: flex;
+  align-items: center;
+  gap: var(--orbit-space-3);
+  padding: var(--orbit-space-4) var(--orbit-space-5) 0;
+}
+
+.orbit-overview--board > .orbit-overview__progress > .orbit-overview__total {
+  flex: none;
+  margin: 0;
+}
+
+.orbit-overview--board > .orbit-overview__progress > .orbit-overview__bar {
+  flex: 0 1 240px;
+}
+
+.orbit-board {
+  display: flex;
+  flex: 1;
+  gap: var(--orbit-space-3);
+  min-height: 0;
+  padding: var(--orbit-space-4);
+  overflow-x: auto;
+}
+
+.orbit-board__column {
+  display: flex;
+  flex: 1 0 248px;
+  flex-direction: column;
+  min-height: 0;
+  border-radius: var(--orbit-radius-2xl);
+  background: var(--orbit-glass-film-faint);
+  box-shadow: var(--orbit-glass-edge);
+}
+
+.orbit-board__title {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--orbit-space-2);
+  height: 44px;
+  padding: 0 var(--orbit-space-4);
+  font-size: var(--orbit-text-sm);
+  font-weight: 500;
+}
+
+.orbit-board__cards {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--orbit-space-2);
+  min-height: 0;
+  padding: var(--orbit-space-1) var(--orbit-space-2) var(--orbit-space-2);
+  overflow-y: auto;
+}
+
+.orbit-board .orbit-comment--row,
+.orbit-board .orbit-card--row {
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--orbit-space-3);
+  border-radius: var(--orbit-radius-xl);
+  background: var(--orbit-glass-film);
+  box-shadow: var(--orbit-glass-edge);
+}
+
+.orbit-board .orbit-comment--short:hover,
+.orbit-board .orbit-card--row:hover {
+  background: var(--orbit-glass-film-strong);
+}
+
+/* The column says it. */
+.orbit-board .orbit-comment--row > .orbit-row__icon,
+.orbit-board .orbit-card--row > .orbit-row__icon {
+  display: none;
+}
+
+.orbit-board .orbit-comment__text,
+.orbit-board .orbit-card__body {
+  -webkit-line-clamp: 4;
+}
+
+/* What the panes leave open of the page behind them (page-preview.tsx). */
+.orbit-preview {
+  position: relative;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.orbit-preview__ring {
+  position: absolute;
+  border-radius: var(--orbit-spotlight-radius, var(--orbit-radius-xs));
+  outline: 1px solid var(--orbit-spotlight-ring);
+  box-shadow: 0 0 0 200vmax var(--orbit-scrim);
+  transition: all 320ms var(--orbit-ease);
+  animation: orbit-ring-in 320ms var(--orbit-ease);
+}
+
+@keyframes orbit-ring-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.orbit-preview__note:not(:empty) {
+  position: absolute;
+  bottom: var(--orbit-space-4);
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  transform: translateX(-50%);
+  padding: var(--orbit-space-2) var(--orbit-space-4);
+  border-radius: var(--orbit-radius-2xl);
+  background: var(--orbit-bg-secondary);
+  box-shadow: var(--orbit-glass-edge);
+  color: var(--orbit-text-secondary);
+  font-size: var(--orbit-text-sm);
+}
+
+.orbit-frame[data-orbit-preview] {
+  border-radius: 0;
+  transition:
+    transform 320ms var(--orbit-ease),
+    clip-path 320ms var(--orbit-ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-frame[data-orbit-preview] {
+    transition: none;
+  }
+}
+
+/* No room for three: the page goes over the thread. */
+@media (max-width: 1099px) {
+  .orbit-split:not(.orbit-split--bare) {
+    grid-template: minmax(0, 2fr) minmax(0, 3fr) / minmax(280px, 340px) minmax(0, 1fr);
+  }
+
+  .orbit-split:not(.orbit-split--bare) .orbit-split__list {
+    grid-row: 1 / 3;
+  }
+
+  .orbit-split--open:not(.orbit-split--bare) .orbit-split__thread {
+    grid-row: 2;
+    border-top: 1px solid var(--orbit-glass-hairline);
+    border-right: 0;
+  }
+
+  .orbit-split .orbit-preview {
+    grid-area: 1 / 2;
+  }
+}
+
+/* Nor for two: the list, or the thread in its place. */
+@media (max-width: 767px), (max-height: 480px) {
+  .orbit-split.orbit-split {
+    display: flex;
+  }
+
+  .orbit-split__list,
+  .orbit-split__thread {
+    flex: 1;
+    border: 0;
+  }
+
+  .orbit-split .orbit-preview,
+  .orbit-split:not(.orbit-split--open) .orbit-split__thread,
+  .orbit-split--open .orbit-split__list {
+    display: none;
+  }
+
+  .orbit-split__thread > .orbit-panel__header {
+    display: flex;
+  }
+
+}
+
+/* Under the search, which hangs from the bar. */
+@media (max-width: 767px) {
+  .orbit-overview {
+    padding-top: 58px;
+    background: var(--orbit-glass-pane);
+  }
+}
+
+/* A phone's one line is for the views and the way out. */
+@media (max-width: 480px) {
+  .orbit-overview__link {
+    display: none;
+  }
+}
+
 /* What changed: a card for each version, and the version as the pane's next page. */
 .orbit-changes__new {
   flex: none;
@@ -2024,6 +2521,11 @@ const PANEL = `
 .orbit-icon-button:hover {
   background: var(--orbit-glass-chip);
   color: var(--orbit-text-primary);
+}
+
+.orbit-icon-button:disabled {
+  opacity: 0.4;
+  pointer-events: none;
 }
 
 .orbit-icon-button:active {

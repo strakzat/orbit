@@ -46,6 +46,9 @@ export function matchRoute(pattern: string, path: string): boolean {
   return true;
 }
 
+/** Not a page but many: `/klanten/:id`. */
+export const isPattern = (target: string) => /(^|[/=]):/.test(target);
+
 /**
  * Whether feedback is on a component as a whole, rather than on one instance in it. Both name the
  * component; only the whole has its selector for an `annotationId`, the one every instance answers to.
@@ -67,7 +70,9 @@ export function isOnPage(
   componentsOnPage: Set<string>
 ): boolean {
   if (isComponentWide(comment)) return componentsOnPage.has(comment.component!);
-  return !comment.pagina || matchRoute(route, comment.pagina);
+  if (!comment.pagina) return true;
+  // On an annotation of a pattern, read from another page: it is on every page of the pattern.
+  return isPattern(comment.pagina) ? matchRoute(comment.pagina, route) : matchRoute(route, comment.pagina);
 }
 
 /** The pages a place keeps before its element: the ones nearest to it. */
@@ -97,6 +102,8 @@ export function elementTitle(label: string | undefined): string {
 /** Pushes a route target onto history and lets a listening router pick it up. */
 export function navigateTo(target: string): void {
   if (!target || target === "global") return;
+  // Nothing says which page was meant.
+  if (isPattern(target)) return;
 
   const url = target.startsWith("?")
     ? `/${target}`

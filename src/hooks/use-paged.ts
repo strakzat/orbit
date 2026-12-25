@@ -17,7 +17,7 @@ export function usePaged<T>(containerRef: RefObject<HTMLElement | null>, initial
 
   // The card's own button, from the click: Safari does not focus a button it clicks, so the
   // focused element would not say which card it was.
-  const open = useCallback((next: T, opener: HTMLElement) => {
+  const open = useCallback((next: T, opener: HTMLElement | null) => {
     openerRef.current = opener;
     setPage(next);
     setIsOpen(true);

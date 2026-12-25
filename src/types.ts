@@ -36,6 +36,27 @@ export interface AnnotationLabels {
   panelTitle: string;
   /** The panel's name and its button's without feedback: `comments` off. */
   panelTitleAnnotations: string;
+  /** The panel enlarged over the whole frame, as Back from a thread names it. */
+  overview: string;
+  overviewEnlarge: string;
+  overviewBack: string;
+  /** What is on every page: global annotations, feedback on a whole component. */
+  overviewEverywhere: string;
+  /** `{done}` of `{total}` feedback is done. */
+  overviewDone: string;
+  /** Under an annotation: `{count}` feedback, `{open}` of it open. */
+  overviewFeedback: string;
+  /** The overview's two layouts of feedback. */
+  overviewList: string;
+  overviewBoard: string;
+  overviewLayout: string;
+  /** Beside the list, with no thread open. */
+  overviewPick: string;
+  /** A column of the board without feedback. */
+  overviewNone: string;
+  preview: string;
+  previewOpen: string;
+  previewMissing: string;
   /** The rail's button for what changed, and the pane's name. */
   changes: string;
   /** One change of a version without sections: "1 change". */
@@ -451,6 +472,13 @@ export interface AnnotationContextValue {
    * annotations, or the feedback in a project that has none.
    */
   setPanelOpen: (value: boolean, view?: PanelView) => void;
+  /** The open panel is enlarged over the whole frame: the overview. Closing it ends that too. */
+  panelExpanded: boolean;
+  setPanelExpanded: (value: boolean) => void;
+  /** The overview covers the page, or is still on its way off it: nothing on the page can be pointed at. */
+  pageCovered: boolean;
+  /** The overview says it is there: it goes with the shell, on a route without one. */
+  setOverviewMounted: (value: boolean) => void;
   activeAnnotationId: string | null;
   setActiveAnnotationId: (id: string | null) => void;
   /**
@@ -509,6 +537,8 @@ export interface AnnotationContextValue {
    * the same when a comment just sent gets its real id.
    */
   threadIdOf: (comment: Comment) => string;
+  /** The id a comment began with here: once sent, it has the API's. */
+  firstIdOf: (id: string) => string;
   /** Says something to a screen reader, also when what it is about has just left the page. */
   announce: (text: string) => void;
   /** Whether this browser wrote the comment, and kept the token to delete it. */

@@ -1,8 +1,10 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useAnnotations } from "../context/use-annotations";
+import type { OverviewBar } from "../context/overview-bar-context";
 import { ORBIT_UI_ATTR } from "../constants";
 import { cx } from "../utils/cx";
 import { isOnPage } from "../utils/route-matching";
+import { stageMs } from "../utils/stage";
 import { isOpen } from "../utils/threads";
 import { useStableId } from "../utils/use-stable-id";
 import { ClockRewindIcon, FileTextIcon, MessageChatSquareIcon, MessagePlusSquareIcon, SettingsIcon, SlidersIcon, UserIcon, XIcon } from "../icons";
@@ -32,11 +34,39 @@ const TOUR_TARGET: Record<string, TourStepId> = {
 const TOUR_PRESSABLE: TourStepId[] = ["feedback", "panel", "changes"];
 const NO_RELEASES: OrbitRelease[] = [];
 
+/** Where each button is, from the left of the window. */
+function placesOf(rail: HTMLElement | null): Map<string, number> {
+  return new Map(
+    Array.from(rail?.querySelectorAll<HTMLElement>("[data-orbit-place]") ?? []).map((el) => [
+      el.dataset.orbitPlace!,
+      el.getBoundingClientRect().left,
+    ])
+  );
+}
+
+/** From where each was to where it is now, along with the bar. What wasn't there fades in. */
+function glide(rail: HTMLElement, from: Map<string, number>) {
+  const duration = stageMs();
+  if (!duration) return;
+  const easing = getComputedStyle(rail).getPropertyValue("--orbit-ease-stage").trim() || "ease-out";
+  for (const el of Array.from(rail.querySelectorAll<HTMLElement>("[data-orbit-place]"))) {
+    const was = from.get(el.dataset.orbitPlace!);
+    if (was === undefined) {
+      el.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: duration / 2, delay: duration / 4, fill: "backwards" });
+      continue;
+    }
+    const x = was - el.getBoundingClientRect().left;
+    if (x) el.animate?.([{ transform: `translateX(${x}px)` }, { transform: "none" }], { duration, easing });
+  }
+}
+
 interface OrbitRailProps {
   variants?: OrbitVariant[];
   changelog?: OrbitRelease[];
   /** Laid over the foot of the window, for a shell without a frame. */
   overlay: boolean;
+  /** The places in it for the overview's own controls, while it is the top bar. */
+  onBar: (bar: OverviewBar | null) => void;
 }
 
 /**
@@ -47,7 +77,7 @@ interface OrbitRailProps {
 // Long enough for a screen reader to see the live region empty.
 const SPOKEN_DELAY_MS = 150;
 
-export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitRailProps) {
+export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }: OrbitRailProps) {
   const {
     labels,
     panelOpen,
@@ -71,6 +101,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
     startTour,
     abandonTour,
     threadVariantsApplied,
+    panelExpanded,
   } = useAnnotations();
 
   const [variantsOpen, setVariantsOpen] = useState(false);
@@ -83,6 +114,24 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
   const [focusIndex, setFocusIndex] = useState(0);
   const railRef = useRef<HTMLDivElement>(null);
   const touring = tourStep !== null;
+  // The overview turns it into the bar at the top. What stays in it glides to its new place: read here,
+  // as the last moment it is still in the old one, also halfway.
+  const lastRef = useRef({ isTop: false, places: null as Map<string, number> | null });
+  if (lastRef.current.isTop !== panelExpanded && !lastRef.current.places) lastRef.current.places = placesOf(railRef.current);
+  useLayoutEffect(() => {
+    const { isTop, places } = lastRef.current;
+    lastRef.current = { isTop: panelExpanded, places: null };
+    const rail = railRef.current;
+    if (!rail || !places || isTop === panelExpanded) return;
+    const slot = (name: string) => rail.querySelector<HTMLElement>(`[data-orbit-slot="${name}"]`)!;
+    onBar(panelExpanded ? { back: slot("back"), search: slot("search"), tools: slot("tools") } : null);
+    // What these open belongs to the page.
+    setVariantsOpen(false);
+    setChangesOpen(false);
+    setProfileOpen(false);
+    glide(rail, places);
+  }, [panelExpanded, onBar]);
+  useLayoutEffect(() => () => onBar(null), [onBar]);
   const paneId = useStableId("orbit-variants");
   const profileId = useStableId("orbit-profile");
   const changesId = useStableId("orbit-changes");
@@ -102,7 +151,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
   const hasAnnotations = !commentsConfig || allAnnotations.length > 0;
   // The toolbar's one tab stop, kept on a button that is there: the list shrinks when the
   // variants or the comments go.
-  const buttonCount = (hasVariants ? 1 : 0) + (hasChanges ? 1 : 0) + (commentsConfig ? 2 : 0) + (hasAnnotations ? 1 : 0) + 1;
+  const buttonCount = (hasVariants && !panelExpanded ? 1 : 0) + (hasChanges && !panelExpanded ? 1 : 0) + (commentsConfig ? 1 : 0) + (commentsConfig && !panelExpanded ? 1 : 0) + (hasAnnotations ? 1 : 0) + 1;
   const tabStop = Math.min(focusIndex, buttonCount - 1);
 
   // What is open on this page.
@@ -186,6 +235,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
         "button",
         {
           key,
+          "data-orbit-place": key,
           type: "button",
           // In the tour the one button that works is the tab stop: the others are disabled.
           tabIndex: (touring ? pressable : index === tabStop) ? 0 : -1,
@@ -208,7 +258,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
     return buttons[index];
   };
 
-  const variantsButton = hasVariants
+  const variantsButton = hasVariants && !panelExpanded
     ? item(
         "variants",
         variantsOpen,
@@ -231,7 +281,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
       )
     : null;
 
-  const changesButton = hasChanges
+  const changesButton = hasChanges && !panelExpanded
     ? item(
         "changes",
         changesOpen,
@@ -261,7 +311,8 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
       )
     : null;
 
-  const inspectorButton = commentsConfig
+  // Feedback is placed on the page: at the top there is none to place it on.
+  const inspectorButton = commentsConfig && !panelExpanded
     ? item(
         "inspector",
         inspectorActive,
@@ -303,11 +354,13 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
         className: "orbit-rail__item--panel",
         // In a narrow window the button is an icon and a count.
         title: label,
-        "aria-expanded": isOn,
-        "aria-label": [label, count > 0 && fill(labels.onThisPage, { count }), unseen && labels.markerUnseen]
+        "aria-expanded": panelExpanded ? undefined : isOn,
+        "aria-pressed": panelExpanded ? isOn : undefined,
+        "aria-label": [label, panelExpanded ? String(count) : count > 0 && fill(labels.onThisPage, { count }), unseen && labels.markerUnseen]
           .filter(Boolean)
           .join(", "),
-        onClick: () => setPanelOpen(!isOn, view),
+        // At the top they are the two views: one of them is always there.
+        onClick: () => setPanelOpen(panelExpanded || !isOn, view),
       },
       // The dot sits on the icon: beside the count it would read as part of it.
       React.createElement(
@@ -326,7 +379,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
         "annotations",
         commentsConfig ? labels.viewAnnotations : labels.panelTitleAnnotations,
         React.createElement(FileTextIcon, { size: 16 }),
-        currentAnnotations.length
+        (panelExpanded ? allAnnotations : currentAnnotations).length
       )
     : null;
   const commentsButton = commentsConfig
@@ -335,7 +388,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
         "feedback",
         labels.viewFeedback,
         React.createElement(MessageChatSquareIcon, { size: 16 }),
-        openFeedback,
+        panelExpanded ? allComments.length : openFeedback,
         // On any page: the list says which.
         !!commentsConfig.replies && unseenReplyIds.size > 0
       )
@@ -357,7 +410,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
         if (profileOpen) return setProfileOpen(false);
         // The profile has the stage to itself: the panel, a popover, the inspector and the
         // variants all close. The pins stay: whether they show is the viewer's own setting.
-        setPanelOpen(false);
+        if (!panelExpanded) setPanelOpen(false);
         setInspectorActive(false);
         setActiveAnnotationId(null);
         setVariantsOpen(false);
@@ -376,7 +429,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
   );
 
   // ARIA's toolbar pattern: the arrow keys, Home and End move between the buttons.
-  const onKeyDown = (e: React.KeyboardEvent) => {
+  const onKeyDown = (e: KeyboardEvent) => {
     const list = Array.from(railRef.current?.querySelectorAll<HTMLElement>(".orbit-rail__item") ?? []);
     const at = list.indexOf(document.activeElement as HTMLElement);
     if (at < 0) return;
@@ -391,6 +444,13 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
     e.preventDefault();
     list[to].focus();
   };
+  // Native: the overview's own buttons are in the bar through a portal, and React would hand their keys
+  // to the overview.
+  useEffect(() => {
+    const rail = railRef.current;
+    rail?.addEventListener("keydown", onKeyDown);
+    return () => rail?.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   return React.createElement(
     React.Fragment,
@@ -404,11 +464,27 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay }: OrbitR
         lang: language,
         "aria-orientation": "horizontal",
         [ORBIT_UI_ATTR]: "",
-        className: cx("orbit-root", "orbit-rail", hasChanges && "orbit-rail--changes", overlay && "orbit-rail--overlay"),
-        onKeyDown,
+        className: cx("orbit-root", "orbit-rail", hasChanges && "orbit-rail--changes", overlay && "orbit-rail--overlay", panelExpanded && "orbit-rail--top"),
       },
-      React.createElement("div", { className: "orbit-rail__group" }, variantsButton, changesButton),
-      React.createElement("div", { className: "orbit-rail__group" }, inspectorButton, annotationsButton, commentsButton, profileButton),
+      React.createElement(
+        "div",
+        { className: "orbit-rail__group" },
+        panelExpanded && React.createElement("span", { "data-orbit-slot": "back" }),
+        variantsButton,
+        changesButton,
+        panelExpanded && annotationsButton,
+        panelExpanded && commentsButton
+      ),
+      panelExpanded && React.createElement("span", { "data-orbit-slot": "search" }),
+      React.createElement(
+        "div",
+        { className: "orbit-rail__group" },
+        panelExpanded && React.createElement("span", { "data-orbit-slot": "tools" }),
+        inspectorButton,
+        !panelExpanded && annotationsButton,
+        !panelExpanded && commentsButton,
+        profileButton
+      ),
       React.createElement("p", { className: "orbit-sr-only", role: "status" }, spoken)
     ),
     hasVariants && variantsOpen
