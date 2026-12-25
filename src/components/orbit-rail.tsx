@@ -4,7 +4,6 @@ import type { OverviewBar } from "../context/overview-bar-context";
 import { ORBIT_UI_ATTR } from "../constants";
 import { cx } from "../utils/cx";
 import { isOnPage } from "../utils/route-matching";
-import { findsAnnotation, findsComment } from "../utils/search";
 import { stageMs } from "../utils/stage";
 import { isOpen } from "../utils/threads";
 import { useStableId } from "../utils/use-stable-id";
@@ -103,7 +102,6 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
     abandonTour,
     threadVariantsApplied,
     panelExpanded,
-    overviewSearch,
   } = useAnnotations();
 
   const [variantsOpen, setVariantsOpen] = useState(false);
@@ -381,9 +379,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
         "annotations",
         commentsConfig ? labels.viewAnnotations : labels.panelTitleAnnotations,
         React.createElement(FileTextIcon, { size: 16 }),
-        panelExpanded
-          ? allAnnotations.filter((a) => findsAnnotation(overviewSearch, a, labels)).length
-          : currentAnnotations.length
+        (panelExpanded ? allAnnotations : currentAnnotations).length
       )
     : null;
   const commentsButton = commentsConfig
@@ -392,7 +388,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
         "feedback",
         labels.viewFeedback,
         React.createElement(MessageChatSquareIcon, { size: 16 }),
-        panelExpanded ? allComments.filter((c) => findsComment(overviewSearch, c, labels)).length : openFeedback,
+        panelExpanded ? allComments.length : openFeedback,
         // On any page: the list says which.
         !!commentsConfig.replies && unseenReplyIds.size > 0
       )

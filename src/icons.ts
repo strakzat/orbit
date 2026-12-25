@@ -213,18 +213,16 @@ export const RefreshIcon = createIcon([
   ["path", { d: "M2 10s2.005-2.732 3.634-4.362A9 9 0 1 1 3.36 14.5M2 10V4m0 6h6" }],
 ]);
 
-/** link-01: a link to the prototype in its variants. */
+/** rows-03 and columns-03: the overview as a list and as a board. */
 export const ListIcon = createIcon([
-  ["path", { d: "M8 6h13M8 12h13M8 18h13" }],
-  ["path", { d: "M3 6h.01M3 12h.01M3 18h.01" }],
+  ["path", { d: "M3 9h18M3 15h18M7.8 3h8.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C21 5.28 21 6.12 21 7.8v8.4c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V7.8c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C5.28 3 6.12 3 7.8 3Z" }],
 ]);
 
 export const BoardIcon = createIcon([
-  ["rect", { x: 3, y: 4, width: 5, height: 16, rx: 1.5 }],
-  ["rect", { x: 9.5, y: 4, width: 5, height: 10, rx: 1.5 }],
-  ["rect", { x: 16, y: 4, width: 5, height: 13, rx: 1.5 }],
+  ["path", { d: "M9 3v18m6-18v18M7.8 3h8.4c1.68 0 2.52 0 3.162.327a3 3 0 0 1 1.311 1.311C21 5.28 21 6.12 21 7.8v8.4c0 1.68 0 2.52-.327 3.162a3 3 0 0 1-1.311 1.311C18.72 21 17.88 21 16.2 21H7.8c-1.68 0-2.52 0-3.162-.327a3 3 0 0 1-1.311-1.311C3 18.72 3 17.88 3 16.2V7.8c0-1.68 0-2.52.327-3.162a3 3 0 0 1 1.311-1.311C5.28 3 6.12 3 7.8 3Z" }],
 ]);
 
+/** link-01: a link to the prototype in its variants. */
 export const LinkIcon = createIcon([
   ["path", { d: "m12.708 18.364-1.415 1.414a5 5 0 1 1-7.07-7.07l1.413-1.415m12.728 1.414 1.415-1.414a5 5 0 0 0-7.071-7.071l-1.415 1.414M8.5 15.5l7-7" }],
 ]);

@@ -191,7 +191,6 @@ export function AnnotationProvider({
   touringRef.current = touring;
   // Closing the panel leaves it enlarged for the next time; the tour shows the small one.
   const panelExpanded = panelOpen && expanded && overviewMounted && !touring;
-  const [overviewSearch, setOverviewSearch] = useState("");
   // Closed, the page still has to come back to its place: until then nothing on it can be measured.
   const [wasExpanded, setWasExpanded] = useState(false);
   const [isReturning, setIsReturning] = useState(false);
@@ -849,8 +848,6 @@ export function AnnotationProvider({
       panelExpanded,
       setPanelExpanded,
       pageCovered,
-      overviewSearch,
-      setOverviewSearch,
       setOverviewMounted,
       activeAnnotationId,
       setActiveAnnotationId,
@@ -926,7 +923,6 @@ export function AnnotationProvider({
       panelView,
       panelExpanded,
       pageCovered,
-      overviewSearch,
       activeAnnotationId,
       openStack,
       stackedIds,

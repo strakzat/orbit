@@ -24,6 +24,7 @@ import { ThreadPage, panelThreadOf, type PanelThread } from "./thread-page";
 import type { Annotation, AnnotationType, Comment, CommentStatus, PanelView } from "../types";
 
 const COPIED_MS = 2000;
+const NO_SEARCHES: Record<PanelView, string> = { annotations: "", feedback: "" };
 // Done first, as progress reads.
 const PROGRESS: CommentStatus[] = ["Opgelost", "Afgewezen", "In review", "In behandeling", "Open"];
 const COLUMNS: CommentStatus[] = ["Open", "In behandeling", "In review", "Opgelost", "Afgewezen"];
@@ -52,7 +53,7 @@ interface OverviewProps {
 /**
  * The panel, enlarged: everything on every page, on a stage of its own. The rail goes up to be its top
  * bar and takes the prototype out over the top; the overview comes along under it. The bar has the way
- * back, the two views, one search for both and how they are laid out: as a mailbox, the list beside
+ * back, the two views, a search in the one you are on and how they are laid out: as a mailbox, the list beside
  * the thread that is open and the page it is about, or as a board, a column for each status or type.
  * Anything else that needs the page puts it away, open thread and all, for when the panel opens again:
  * only the way back ends it. Mounted while it's closed, for that and for its filters and place.
@@ -61,8 +62,6 @@ export function Overview({ onOpenThread }: OverviewProps) {
   const {
     panelExpanded,
     pageCovered,
-    overviewSearch,
-    setOverviewSearch,
     setPanelExpanded,
     setOverviewMounted,
     panelView,
@@ -91,6 +90,8 @@ export function Overview({ onOpenThread }: OverviewProps) {
   const [copied, setCopied] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const bar = useOverviewBar();
+  // Each view has its own: switching doesn't take a search along, and it is there on the way back.
+  const [searches, setSearches] = useState(NO_SEARCHES);
   const closeRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const frame = useOrbitFrame();
@@ -138,7 +139,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
     setPanelOpen(false);
     setPanelExpanded(false);
     setOpened({});
-    setOverviewSearch("");
+    setSearches(NO_SEARCHES);
     // At the foot again the button is another one.
     requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-annotation-button="${panelView}"]`)?.focus());
   };
@@ -201,7 +202,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
     return () => window.clearTimeout(timer);
   }, [copied]);
 
-  const query = overviewSearch.trim();
+  const query = searches[panelView].trim();
 
   const annotationGroups = useMemo(
     () => (panelExpanded ? annotationsByPage(allAnnotations) : []),
@@ -226,6 +227,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
   }
 
   const feedback = panelView === "feedback";
+  const searchLabel = feedback ? labels.searchFeedbackPlaceholder : labels.searchPlaceholder;
   // As in a mailbox: the arrows go from row to row.
   const walk = (e: React.KeyboardEvent<HTMLElement>) => {
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
@@ -479,15 +481,15 @@ export function Overview({ onOpenThread }: OverviewProps) {
       React.createElement(
         "div",
         { className: "orbit-search", role: "search" },
-        React.createElement("label", { className: "orbit-sr-only", htmlFor: searchId }, labels.overviewSearch),
+        React.createElement("label", { className: "orbit-sr-only", htmlFor: searchId }, searchLabel),
         React.createElement("span", { className: "orbit-search__icon" }, React.createElement(SearchIcon, { size: 14 })),
         React.createElement("input", {
           id: searchId,
           className: "orbit-input",
           type: "search",
-          placeholder: labels.overviewSearch,
-          value: overviewSearch,
-          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setOverviewSearch(e.target.value),
+          placeholder: searchLabel,
+          value: searches[panelView],
+          onChange: (e: React.ChangeEvent<HTMLInputElement>) => setSearches((s) => ({ ...s, [panelView]: e.target.value })),
         })
       ),
       bar.search,

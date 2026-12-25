@@ -12,8 +12,6 @@ const NOOP_CONTEXT: AnnotationContextValue = {
   panelExpanded: false,
   setPanelExpanded: () => {},
   pageCovered: false,
-  overviewSearch: "",
-  setOverviewSearch: () => {},
   setOverviewMounted: () => {},
   activeAnnotationId: null,
   setActiveAnnotationId: () => {},

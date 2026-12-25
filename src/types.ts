@@ -39,9 +39,8 @@ export interface AnnotationLabels {
   /** The panel enlarged over the whole frame, as Back from a thread names it. */
   overview: string;
   overviewEnlarge: string;
-  /** What is on every page: global annotations, feedback on a whole component. */
   overviewBack: string;
-  overviewSearch: string;
+  /** What is on every page: global annotations, feedback on a whole component. */
   overviewEverywhere: string;
   /** `{done}` of `{total}` feedback is done. */
   overviewDone: string;
@@ -478,9 +477,6 @@ export interface AnnotationContextValue {
   setPanelExpanded: (value: boolean) => void;
   /** The overview covers the page, or is still on its way off it: nothing on the page can be pointed at. */
   pageCovered: boolean;
-  /** What is searched for in the overview, in both views at once. */
-  overviewSearch: string;
-  setOverviewSearch: (value: string) => void;
   /** The overview says it is there: it goes with the shell, on a route without one. */
   setOverviewMounted: (value: boolean) => void;
   activeAnnotationId: string | null;

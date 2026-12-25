@@ -8,7 +8,7 @@
 - **The page beside the thread is the real one,** moved until the element is in view and lit: signed in, in the variants
   the feedback was written in. A button opens the thread on the page itself.
 - **Both as a board:** a column for each status of the feedback, with how much is done, or for each type of annotation.
-- **One search for annotations and feedback,** in the middle of the bar, with the number of hits on each.
+- The search in the middle of the bar is for the view you are on, annotations or feedback.
 - The overview is dark, in the look of Radial Studio, also in a project with the light theme.
 - **A link to it:** `?orbit.overview=feedback` or `=annotations`, or Copy link in the overview. Someone's first visit
   has the tour first. `overview` is no longer available as the id of a `useVariant()` variant.
@@ -20,9 +20,8 @@
 - **A reply from Strakzat has our logo** for an avatar, in place of an S.
 - With `frame={false}` there is no preview: the page can't be moved there.
 - New labels: `overview`, `overviewEnlarge`, `overviewEverywhere`, `overviewDone`, `overviewFeedback`,
-  `overviewBack`, `overviewSearch`, `overviewList`, `overviewBoard`, `overviewLayout`, `overviewPick`, `overviewNone`, `preview`, `previewOpen`,
-  `previewMissing`. New on the context: `panelExpanded`, `setPanelExpanded`, `pageCovered`,
-  `overviewSearch`, `setOverviewSearch`.
+  `overviewBack`, `overviewList`, `overviewBoard`, `overviewLayout`, `overviewPick`, `overviewNone`, `preview`, `previewOpen`,
+  `previewMissing`. New on the context: `panelExpanded`, `setPanelExpanded`, `pageCovered`.
 
 ## 4.19.0
 
