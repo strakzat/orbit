@@ -279,6 +279,7 @@ const CHROME = `
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) clamp(180px, 100vw - 1012px, 420px) minmax(max-content, 1fr);
   gap: var(--orbit-space-4);
+  box-shadow: inset 0 -1px var(--orbit-glass-hairline);
   transform: translateY(calc(var(--orbit-rail-height) - 100vh));
   transform: translateY(calc(var(--orbit-rail-height) - 100dvh));
 }
@@ -327,8 +328,7 @@ const CHROME = `
     grid-template-columns: minmax(max-content, 1fr) clamp(180px, 100vw - 718px, 420px) minmax(max-content, 1fr);
   }
 
-  .orbit-rail--top .orbit-rail__back .orbit-rail__label,
-  .orbit-rail--top .orbit-rail__item--inspector .orbit-rail__label {
+  .orbit-rail--top .orbit-rail__back .orbit-rail__label {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -1912,14 +1912,11 @@ const PANEL = `
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 24px 24px 0 0;
   color: var(--orbit-text-primary);
   transition: transform var(--orbit-duration-stage) var(--orbit-ease-stage);
 }
 
 .orbit-overview--out {
-  /* Square: the page is behind its corners again. */
-  border-radius: 0;
   transform: translateY(100%);
 }
 

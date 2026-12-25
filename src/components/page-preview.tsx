@@ -4,8 +4,6 @@ import { ringRadius } from "../utils/pick-element";
 import { placePreview, shownPart, type PreviewBox } from "../utils/preview";
 
 const RING_PAD = 4;
-// The overview's own, at its top (.orbit-overview): the opening is in its right corner.
-const CORNER = 24;
 // A page renders a moment after it was gone to: until then nothing is missing.
 const MISSING_AFTER_MS = 800;
 
@@ -122,7 +120,7 @@ export function PagePreview({ frame, el }: PagePreviewProps) {
         top + page.height * scale - y0 - box.height,
         x0 - left,
       ];
-      frame.style.clipPath = `inset(${inset.map((n) => `${n / scale}px`).join(" ")} round 0px ${CORNER / scale}px 0px 0px)`;
+      frame.style.clipPath = `inset(${inset.map((n) => `${n / scale}px`).join(" ")})`;
       frame.style.boxShadow = `0 0 0 ${Math.ceil(Math.max(page.width, page.height) / scale)}px ${groundOf(frame)}`;
       frame.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
       const next = {

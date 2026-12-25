@@ -7,7 +7,7 @@ import { useThreadElement } from "../hooks/use-thread-element";
 import { useRememberedScroll, scrollFor, type ScrollMemory } from "../hooks/use-remembered-scroll";
 import { useRowReplies } from "../hooks/use-row-replies";
 import { TYPE_ICONS, ORBIT_UI_ATTR } from "../constants";
-import { BoardIcon, CheckIcon, ChevronLeftIcon, ExternalLinkIcon, LinkIcon, ListIcon, SearchIcon } from "../icons";
+import { BoardIcon, CheckIcon, ExternalLinkIcon, LinkIcon, ListIcon, SearchIcon, XIcon } from "../icons";
 import { fill } from "../labels";
 import { STATUS_SLUGS } from "../styles/tokens";
 import { cx } from "../utils/cx";
@@ -469,7 +469,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
       React.createElement(
         "button",
         { ref: closeRef, type: "button", className: "orbit-rail__item orbit-rail__back", title: labels.overviewBack, onClick: close },
-        React.createElement(ChevronLeftIcon, { size: 16 }),
+        React.createElement(XIcon, { size: 16 }),
         React.createElement("span", { className: "orbit-rail__label" }, labels.overviewBack)
       ),
       bar.back,

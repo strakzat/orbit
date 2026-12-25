@@ -45,15 +45,14 @@ function placesOf(rail: HTMLElement | null): Map<string, number> {
   );
 }
 
-/** From where each was to where it is now, along with the bar. What wasn't there fades in, and so does
-    Feedback plaatsen: the two views pass it, and would go through its words. */
+/** From where each was to where it is now, along with the bar. What wasn't there fades in. */
 function glide(rail: HTMLElement, from: Map<string, number>) {
   const duration = stageMs();
   if (!duration) return;
   const easing = getComputedStyle(rail).getPropertyValue("--orbit-ease-stage").trim() || "ease-out";
   for (const el of Array.from(rail.querySelectorAll<HTMLElement>("[data-orbit-place]"))) {
     const was = from.get(el.dataset.orbitPlace!);
-    if (was === undefined || el.dataset.orbitPlace === "inspector") {
+    if (was === undefined) {
       el.animate?.([{ opacity: 0 }, { opacity: 1 }], { duration: duration / 2, delay: duration / 4, fill: "backwards" });
       continue;
     }
@@ -154,7 +153,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
   const hasAnnotations = !commentsConfig || allAnnotations.length > 0;
   // The toolbar's one tab stop, kept on a button that is there: the list shrinks when the
   // variants or the comments go.
-  const buttonCount = (hasVariants && !panelExpanded ? 1 : 0) + (hasChanges && !panelExpanded ? 1 : 0) + (commentsConfig ? 2 : 0) + (hasAnnotations ? 1 : 0) + 1;
+  const buttonCount = (hasVariants && !panelExpanded ? 1 : 0) + (hasChanges && !panelExpanded ? 1 : 0) + (commentsConfig ? 1 : 0) + (commentsConfig && !panelExpanded ? 1 : 0) + (hasAnnotations ? 1 : 0) + 1;
   const tabStop = Math.min(focusIndex, buttonCount - 1);
 
   // What is open on this page.
@@ -314,7 +313,8 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
       )
     : null;
 
-  const inspectorButton = () => commentsConfig
+  // Feedback is placed on the page: at the top there is none to place it on.
+  const inspectorButton = commentsConfig && !panelExpanded
     ? item(
         "inspector",
         inspectorActive,
@@ -343,9 +343,6 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
         )
       )
     : null;
-
-  // Made in the order they are in, which the arrow keys follow.
-  const inspectorFirst = panelExpanded ? null : inspectorButton();
 
   // The two lists, each a panel of its own in the same place: opening one closes the other.
   const panelItem = (key: string, view: PanelView, label: string, icon: React.ReactNode, count: number, unseen?: boolean) => {
@@ -400,8 +397,6 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
         !!commentsConfig.replies && unseenReplyIds.size > 0
       )
     : null;
-
-  const inspectorLast = panelExpanded ? inspectorButton() : null;
 
   // The viewer as a monogram once they have a name, the profile icon until then. The name is for
   // feedback: without it there is no one to show, only settings.
@@ -489,7 +484,7 @@ export function OrbitRail({ variants, changelog = NO_RELEASES, overlay, onBar }:
         "div",
         { className: "orbit-rail__group" },
         panelExpanded && React.createElement("span", { "data-orbit-slot": "tools" }),
-        inspectorFirst || inspectorLast,
+        inspectorButton,
         !panelExpanded && annotationsButton,
         !panelExpanded && commentsButton,
         profileButton
