@@ -1976,6 +1976,11 @@ const PANEL = `
   padding-top: var(--orbit-space-5);
 }
 
+/* Lit under the mouse beside the open one, two rows stay two cards. */
+.orbit-overview__group > [data-orbit-row] + [data-orbit-row] {
+  margin-top: var(--orbit-space-1);
+}
+
 .orbit-overview__page {
   display: flex;
   align-items: baseline;
