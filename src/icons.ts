@@ -99,13 +99,6 @@ export const MaximizeIcon = createIcon([
   ["path", { d: "m3 21 7-7" }],
 ]);
 
-export const MinimizeIcon = createIcon([
-  ["path", { d: "M4 14h6v6" }],
-  ["path", { d: "M20 10h-6V4" }],
-  ["path", { d: "m14 10 7-7" }],
-  ["path", { d: "m3 21 7-7" }],
-]);
-
 export const ExternalLinkIcon = createIcon([
   ["path", { d: "M15 3h6v6" }],
   ["path", { d: "M10 14 21 3" }],
@@ -260,3 +253,17 @@ export const StatusDeclinedIcon = createIcon([
   ["circle", { cx: 12, cy: 12, r: 9, fill: "currentColor" }],
   ["path", { d: "m9 9 6 6M15 9l-6 6", ...CUT }],
 ]);
+
+/** The studio's mark: two filled bands, so not of the stroked set. In the colour of its avatar. */
+export function StudioMark({ size = 14 }: { size?: number }) {
+  return React.createElement(
+    "svg",
+    { width: size, height: size, viewBox: "0 0 32 32", fill: "currentColor", "aria-hidden": true, focusable: "false" },
+    React.createElement("path", {
+      d: "M9.01 10.334v3.794l6.988 2.796 10.484-4.194v11.282l-10.484 4.244L2.02 22.615v3.744L15.998 32l13.978-5.641V7.539l-13.978 5.64-6.989-2.845z",
+    }),
+    React.createElement("path", {
+      d: "M15.998 5.641 2.02 0v18.82l13.978 5.642 6.99-2.796v-3.794l-6.99 2.846-10.483-4.244V5.192l10.483 4.193 13.978-5.64V0L15.998 5.641z",
+    })
+  );
+}

@@ -1,4 +1,5 @@
 import { ANONYMOUS } from "../constants";
+import { isStudio } from "../limits";
 import type { AnnotationLabels } from "../types";
 
 /** Small presentational formatters shared by the comment components. */
@@ -24,6 +25,7 @@ const NAMELESS = new Set(["", ANONYMOUS.toLowerCase(), "anoniem"]);
 export function avatarColor(name: string): (typeof AVATAR_COLORS)[number] | undefined {
   const key = name.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
   if (NAMELESS.has(key)) return undefined;
+  if (isStudio(key)) return "blue";
   // FNV-1a, then folded: its low bits alone spread short names poorly.
   let hash = 0x811c9dc5;
   for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 0x01000193);

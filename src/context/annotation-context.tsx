@@ -143,9 +143,16 @@ export function AnnotationProvider({
 
   // Reading the list or placing feedback, never both: turning one on turns the other off. Here
   // rather than on the rail, so the shortcut and the tour follow it too. Off leaves the other be.
+  // Placing feedback only interrupts it: what was open comes back after. Anything else that opens or
+  // closes the panel has decided for itself.
+  const panelOpenRef = useRef(panelOpen);
+  panelOpenRef.current = panelOpen;
+  const panelReturnsRef = useRef(false);
+  const panelViewRef = useRef<PanelView | undefined>(undefined);
   const setPanelOpen = useCallback((open: boolean, view?: PanelView) => {
+    panelReturnsRef.current = false;
     setPanelOpenState(open);
-    if (!open) return setExpanded(false);
+    if (!open) return;
     setPickedView(view ?? null);
     setInspectorActiveState(false);
     // One place to read: the thread on a pin closes. A pin clicked after this opens over the page again.
@@ -153,15 +160,17 @@ export function AnnotationProvider({
   }, []);
   const setInspectorActive = useCallback((active: boolean) => {
     setInspectorActiveState(active);
-    if (!active) return;
+    if (!active) {
+      if (panelReturnsRef.current) setPanelOpen(true, panelViewRef.current);
+      return;
+    }
+    if (!inspectorActiveRef.current) panelReturnsRef.current = panelOpenRef.current;
     setPanelOpenState(false);
-    setExpanded(false);
     setOpenStack(null);
-  }, []);
+  }, [setPanelOpen]);
   useState(readOverviewLink);
   // Only while there is an overview to show it: a route without the shell keeps its pins.
   const [overviewMounted, setOverviewMounted] = useState(false);
-  const panelExpanded = panelOpen && expanded && overviewMounted;
   const setPanelExpanded = useCallback((enlarge: boolean) => {
     setExpanded(enlarge);
     // Behind it a thread on a pin would stay open, and read.
@@ -179,6 +188,8 @@ export function AnnotationProvider({
   const touring = tourStep !== null;
   const touringRef = useRef(touring);
   touringRef.current = touring;
+  // Closing the panel leaves it enlarged for the next time; the tour shows the small one.
+  const panelExpanded = panelOpen && expanded && overviewMounted && !touring;
 
   const leaveEverything = useCallback(() => {
     setPanelOpen(false);
@@ -285,7 +296,8 @@ export function AnnotationProvider({
       threadForRouteRef.current = id;
       navigateTo(pagina);
     }
-    // Reading a thread is not placing feedback either.
+    // Reading a thread is not placing feedback either, and it is on the page, not in the panel.
+    panelReturnsRef.current = false;
     setInspectorActive(false);
     setActiveAnnotationId(id);
   }, [setInspectorActive]);
@@ -808,6 +820,8 @@ export function AnnotationProvider({
   const panelView: PanelView = !commentsConfig?.enabled
     ? "annotations"
     : pickedView ?? (shownAnnotations.length > 0 ? "annotations" : "feedback");
+
+  panelViewRef.current = panelView;
 
   const value = useMemo<AnnotationContextValue>(
     () => ({

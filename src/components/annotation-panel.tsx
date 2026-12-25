@@ -166,6 +166,8 @@ function PanelList({ view, asked, onSettled }: PanelListProps) {
     if (!panelOpen) {
       back();
       setHover(null);
+      // Closed on a thread from the overview, that is where the next opening is.
+      if (asked && !anyOpen) setPanelExpanded(true);
       onSettled();
     }
   }, [panelOpen]);

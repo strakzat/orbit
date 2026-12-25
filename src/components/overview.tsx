@@ -5,7 +5,7 @@ import { useThreadElement } from "../hooks/use-thread-element";
 import { useRememberedScroll, scrollFor, type ScrollMemory } from "../hooks/use-remembered-scroll";
 import { useRowReplies } from "../hooks/use-row-replies";
 import { TYPE_ICONS, ORBIT_UI_ATTR } from "../constants";
-import { CheckIcon, ExternalLinkIcon, LinkIcon, MinimizeIcon, SearchIcon, XIcon } from "../icons";
+import { CheckIcon, ExternalLinkIcon, LinkIcon, SearchIcon, XIcon } from "../icons";
 import { fill } from "../labels";
 import { STATUS_SLUGS } from "../styles/tokens";
 import { cx } from "../utils/cx";
@@ -27,6 +27,12 @@ const COLUMNS: CommentStatus[] = ["Open", "In behandeling", "In review", "Opgelo
 // A column once there is something in it, as its filter.
 const RARE: CommentStatus[] = ["In review", "Afgewezen"];
 
+/** What is read beside the list, and the row it is of. */
+interface OpenThread {
+  row: string;
+  thread: PanelThread;
+}
+
 /** A status someone added in Notion counts as open, as it does everywhere. */
 const statusOf = (c: Comment): CommentStatus => (c.status in STATUS_SLUGS ? c.status : "Open");
 
@@ -45,12 +51,11 @@ interface OverviewProps {
  * The panel, enlarged over the whole frame: everything on every page. As a mailbox: the list stays on
  * the left, beside it the thread that is open and the page it is about. Feedback also as a board, a
  * column for each status. The rail stays, and its two buttons switch between the views; anything else
- * there leaves it. Mounted while it's closed, so its search, filters and place are there when it opens
- * again.
+ * there puts it away, open thread and all, for when the panel opens again: only its own close button
+ * ends it. Mounted while it's closed, for that and for its search, filters and place.
  */
 export function Overview({ onOpenThread }: OverviewProps) {
   const {
-    panelOpen,
     panelExpanded,
     setPanelExpanded,
     setOverviewMounted,
@@ -75,10 +80,12 @@ export function Overview({ onOpenThread }: OverviewProps) {
   const [types, setTypes] = useState<ReadonlySet<AnnotationType>>(new Set());
   const [statuses, setStatuses] = useState<ReadonlySet<CommentStatus>>(new Set());
   const [isBoard, setIsBoard] = useState(false);
-  const [open, setOpen] = useState<{ view: PanelView; row: string; thread: PanelThread } | null>(null);
+  const [opened, setOpened] = useState<Partial<Record<PanelView, OpenThread>>>({});
+  const open = opened[panelView] ?? null;
+  const setOpen = (next: OpenThread | null) => setOpened((prev) => ({ ...prev, [panelView]: next ?? undefined }));
   const [copied, setCopied] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const minimizeRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const frame = useOrbitFrame();
   const scrolls = useRef(new Map<string, ScrollMemory>());
@@ -101,17 +108,32 @@ export function Overview({ onOpenThread }: OverviewProps) {
     setPanelExpanded(true);
   }, [isTourFirst, setPanelOpen, setPanelExpanded]);
 
-  // Closed or switched, the thread was left. Read on the page it stays, for the way back.
-  useEffect(() => {
-    setOpen((prev) => (panelOpen && prev?.view === panelView ? prev : null));
-  }, [panelOpen, panelView]);
-  const thread = panelExpanded && open?.view === panelView ? open.thread : null;
+  const thread = panelExpanded && open ? open.thread : null;
   const threadEl = useThreadElement(thread);
 
-  const minimize = useCallback(() => {
+  // The page of what is open, if the viewer is on another.
+  const pageFor = ({ row, thread: next }: OpenThread): string | null => {
+    const c = allComments.find((comment) => `f:${comment.id}` === row);
+    if (c) return c.pagina && !isOnPage(c, currentRoute, componentsOnPage) ? c.pagina : null;
+    if (next.kind !== "annotation") return null;
+    const { target } = next.annotation;
+    return target !== "global" && !matchRoute(target, currentRoute) ? target : null;
+  };
+  // Opened again, or the other view: the viewer can have gone to another page since.
+  useEffect(() => {
+    if (!panelExpanded || !open) return;
+    // Deleted meanwhile, there is nothing left to read.
+    if (open.row.startsWith("f:") && !allComments.some((c) => `f:${c.id}` === open.row)) return setOpen(null);
+    const page = pageFor(open);
+    if (page) navigateTo(page);
+  }, [panelExpanded, panelView]);
+
+  const close = () => {
+    setPanelOpen(false);
     setPanelExpanded(false);
-    requestAnimationFrame(() => document.querySelector<HTMLElement>("[data-orbit-enlarge]")?.focus());
-  }, [setPanelExpanded]);
+    setOpened({});
+    document.querySelector<HTMLElement>(`[data-annotation-button="${panelView}"]`)?.focus();
+  };
 
   const rowOf = (key: string) =>
     Array.from(ref.current?.querySelectorAll<HTMLElement>("[data-orbit-row]") ?? [])
@@ -122,7 +144,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
   const leaveThread = () => {
     const row = open?.row;
     setOpen(null);
-    requestAnimationFrame(() => ((row && rowOf(row)) || minimizeRef.current)?.focus());
+    requestAnimationFrame(() => ((row && rowOf(row)) || closeRef.current)?.focus());
   };
 
   // Where Back shows, the list went: so did what had the focus.
@@ -137,17 +159,17 @@ export function Overview({ onOpenThread }: OverviewProps) {
   useEffect(() => {
     if (!panelExpanded) return;
     // Back from the page: on the row of what was read there.
-    ((open && rowOf(open.row)) || minimizeRef.current)?.focus({ preventScroll: true });
+    ((open && rowOf(open.row)) || closeRef.current)?.focus({ preventScroll: true });
     // Without a frame the page can't be made inert: tabbed into, it has to be in sight.
     const onFocusIn = (e: FocusEvent) => {
       const el = e.target instanceof Element ? e.target : null;
       if (el && el !== document.body && !el.closest(`.orbit-root, [${ORBIT_UI_ATTR}], [data-sonner-toaster]`)) {
-        setPanelExpanded(false);
+        setPanelOpen(false);
       }
     };
     document.addEventListener("focusin", onFocusIn);
     return () => document.removeEventListener("focusin", onFocusIn);
-  }, [panelExpanded, setPanelExpanded]);
+  }, [panelExpanded, setPanelOpen]);
 
   useEffect(() => {
     if (!panelExpanded) return;
@@ -155,7 +177,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       e.preventDefault();
       if (thread && isBackShown()) leaveThread();
-      else minimize();
+      else close();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
@@ -191,21 +213,18 @@ export function Overview({ onOpenThread }: OverviewProps) {
   const row = (key: string, child: React.ReactElement) =>
     React.createElement("div", { key, "data-orbit-row": key }, child);
 
-  const show = (rowKey: string, next: PanelThread, target: string | null) => {
-    setOpen({ view: panelView, row: rowKey, thread: next });
-    if (target) navigateTo(target);
+  const show = (next: OpenThread) => {
+    const page = pageFor(next);
+    setOpen(next);
+    if (page) navigateTo(page);
   };
-  const openAnnotation = (annotation: Annotation, rowKey = `a:${annotation.id}`) =>
-    show(
-      rowKey,
-      { kind: "annotation", annotation },
-      annotation.target !== "global" && !matchRoute(annotation.target, currentRoute) ? annotation.target : null
-    );
   const openComment = (c: Comment) => {
-    const page = c.pagina && !isOnPage(c, currentRoute, componentsOnPage) ? c.pagina : null;
     // With replies on, feedback on an annotation is a reply to it: its thread is the annotation's.
     const annotation = commentsConfig?.replies && allAnnotations.find((a) => a.id === c.annotationId);
-    show(`f:${c.id}`, annotation ? { kind: "annotation", annotation } : panelThreadOf(c, threadIdOf(c)), page);
+    show({
+      row: `f:${c.id}`,
+      thread: annotation ? { kind: "annotation", annotation } : panelThreadOf(c, threadIdOf(c)),
+    });
   };
 
   const feedbackRow = (c: Comment, withPage = false) =>
@@ -269,7 +288,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
               feedback: own.length
                 ? fill(labels.overviewFeedback, { count: own.length, open: own.filter((c) => isOpen(c.status)).length })
                 : undefined,
-              onSelect: () => openAnnotation(annotation),
+              onSelect: () => show({ row: `a:${annotation.id}`, thread: { kind: "annotation", annotation } }),
             })
           );
         })
@@ -555,25 +574,11 @@ export function Overview({ onOpenThread }: OverviewProps) {
       React.createElement(
         "button",
         {
-          ref: minimizeRef,
-          type: "button",
-          className: "orbit-icon-button",
-          title: labels.overviewMinimize,
-          "aria-label": labels.overviewMinimize,
-          onClick: minimize,
-        },
-        React.createElement(MinimizeIcon, { size: 16 })
-      ),
-      React.createElement(
-        "button",
-        {
+          ref: closeRef,
           type: "button",
           className: "orbit-icon-button",
           "aria-label": labels.close,
-          onClick: () => {
-            setPanelOpen(false);
-            document.querySelector<HTMLElement>(`[data-annotation-button="${panelView}"]`)?.focus();
-          },
+          onClick: close,
         },
         React.createElement(XIcon, { size: 16 })
       )

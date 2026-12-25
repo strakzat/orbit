@@ -39,7 +39,6 @@ export interface AnnotationLabels {
   /** The panel enlarged over the whole frame, as Back from a thread names it. */
   overview: string;
   overviewEnlarge: string;
-  overviewMinimize: string;
   /** What is on every page: global annotations, feedback on a whole component. */
   overviewEverywhere: string;
   /** `{done}` of `{total}` feedback is done. */

@@ -262,11 +262,8 @@ export function Inspector() {
       const el = e.target as HTMLElement;
       if (isInspectorUI(el)) return;
 
-      // Let annotation button clicks through — deactivate inspector
-      if (isAnnotationButton(el)) {
-        setActive(false);
-        return;
-      }
+      // The rail's: opening the panel ends the picking itself.
+      if (isAnnotationButton(el)) return;
 
       e.preventDefault();
       e.stopPropagation();
@@ -306,8 +303,9 @@ export function Inspector() {
           setSelected(null);
           focusToggle();
         } else if (active) {
-          setActive(false);
+          // First: a panel that comes back takes it from there.
           focusToggle();
+          setActive(false);
         }
         return;
       }
@@ -382,10 +380,10 @@ export function Inspector() {
           // The spotlight says where it drew the ring and the tag.
           anchor: spotlightAnchor(litRect),
           onSent: () => {
+            focusToggle();
             setActive(false);
             // Practice is placed nowhere, so it isn't said to be.
             if (tourStep === null) setNotice(labels.feedbackPlaced);
-            focusToggle();
           },
         })
       : null;
