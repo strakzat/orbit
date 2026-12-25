@@ -133,7 +133,7 @@ export function FeedbackMarkers() {
   const {
     annotationMode,
     inspectorActive,
-    panelExpanded,
+    pageCovered,
     allComments,
     allReplies,
     unseenReplyIds,
@@ -163,7 +163,7 @@ export function FeedbackMarkers() {
   const stackId = useStableId("orbit-pin-stack");
 
   // Not while picking: the spotlight is about the one element feedback goes on.
-  const showMarkers = mounted && annotationMode && !inspectorActive && !panelExpanded;
+  const showMarkers = mounted && annotationMode && !inspectorActive && !pageCovered;
 
   const activeBadge = activeAnnotationId
     ? badges.find((b) => b.threadId === activeAnnotationId)

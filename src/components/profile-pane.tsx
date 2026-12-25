@@ -97,7 +97,9 @@ export function ProfilePane({ id, onClose, onAnnounce }: ProfilePaneProps) {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented) return;
       const active = document.activeElement as HTMLElement | null;
-      if (paneRef.current?.contains(active) || active?.closest("[data-orbit-profile-toggle]")) onClose(true);
+      if (!paneRef.current?.contains(active) && !active?.closest("[data-orbit-profile-toggle]")) return;
+      e.preventDefault();
+      onClose(true);
     };
     const onPointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement;

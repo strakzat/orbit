@@ -211,6 +211,7 @@ export function Inspector() {
     commentsConfig,
     inspectorActive: active,
     setInspectorActive: setActive,
+    pageCovered,
     labels,
     tourStep,
   } = useAnnotationsSafe();
@@ -231,7 +232,9 @@ export function Inspector() {
     return () => window.clearTimeout(id);
   }, [notice]);
 
-  useInspectorCursor(active && !selected);
+  // From the overview the page first comes back: picked on its way, it would be missed.
+  const picking = active && !pageCovered;
+  useInspectorCursor(picking && !selected);
 
   useEffect(() => {
     if (active) return;
@@ -242,7 +245,7 @@ export function Inspector() {
 
   const handleMouseMove = useCallback(
     (e: MouseEvent) => {
-      if (!active || selected) return;
+      if (!picking || selected) return;
       const el = document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null;
       if (el === hitRef.current) return;
       hitRef.current = el;
@@ -253,12 +256,12 @@ export function Inspector() {
       const levels = levelsFrom(el);
       setHover(levels.length ? { levels, index: 0 } : null);
     },
-    [active, selected]
+    [picking, selected]
   );
 
   const handleClick = useCallback(
     (e: MouseEvent) => {
-      if (!active) return;
+      if (!picking) return;
       const el = e.target as HTMLElement;
       if (isInspectorUI(el)) return;
 
@@ -293,7 +296,7 @@ export function Inspector() {
       setHover(null);
       hitRef.current = null;
     },
-    [active, hover, selected, setActive]
+    [picking, hover, selected]
   );
 
   const handleKeyDown = useCallback(
@@ -360,7 +363,7 @@ export function Inspector() {
   const litRect = lit?.isConnected ? lit.getBoundingClientRect() : null;
 
   // Radial's spotlight, while picking.
-  const spotlight = active
+  const spotlight = picking
     ? React.createElement(Spotlight, {
         key: "spotlight",
         el: lit,

@@ -401,11 +401,12 @@ Orbit has no production or staging of its own: the project decides by what it pa
 
 #### The overview
 
-**Vergroten** in the head of either panel opens everything on every page, like a mailbox: the list on the left, the open
-thread beside it, and the page it is about, with the element lit. Feedback can also be a board with a column
-for each status. Send someone straight there with `?orbit.overview=feedback` (or `annotations`), or with
+**Vergroten** in the head of either panel opens everything on every page. The rail moves up to become the top bar and
+takes the prototype out of the way. It reads like a mailbox: the list on the left, the open thread beside it, and the
+page it is about, with the element lit. Or as a board: a column for each status of the feedback, or each type of
+annotation. One search covers both. Send someone straight there with `?orbit.overview=feedback` (or `annotations`), or with
 *Link kopiëren* in the overview. On a first visit the tour comes first.
-It stays where you left it, also while you place feedback, until you close it with ×.
+It stays where you left it, also while you place feedback, until you choose *Terug naar prototype* or press Escape.
 
 ### 2. Annotations data in your project
 

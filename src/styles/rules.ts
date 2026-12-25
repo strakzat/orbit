@@ -232,8 +232,26 @@ const CHROME = `
   min-height: 0;
   overflow: hidden;
   transform: translateZ(0);
+  transform-origin: 0 0;
   border-radius: 0 0 24px 24px;
   background: var(--orbit-frame-bg);
+  transition: transform var(--orbit-duration-stage) var(--orbit-ease-stage);
+}
+
+/* The overview: the bar goes up to the top, the prototype out ahead of it and the overview along
+   behind, as one sheet. One distance, one time, one curve: they never come apart. */
+.orbit-shell--away {
+  background: var(--orbit-boot-bg);
+}
+
+.orbit-shell--away > .orbit-frame {
+  transform: translateY(-100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-frame {
+    transition: none;
+  }
 }
 
 .orbit-frame__scroll {
@@ -251,6 +269,87 @@ const CHROME = `
   padding: 0 var(--orbit-space-3);
   background: var(--orbit-bg-chrome);
   color: var(--orbit-text-primary);
+  transition: transform var(--orbit-duration-stage) var(--orbit-ease-stage);
+}
+
+/* As the top bar: what the overview needs, its search in the middle whatever is beside it: as wide as the
+   wider side leaves on both. */
+.orbit-rail--top {
+  z-index: calc(var(--orbit-z-base) + var(--orbit-z-popover));
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) clamp(180px, 100vw - 1012px, 420px) minmax(max-content, 1fr);
+  gap: var(--orbit-space-4);
+  transform: translateY(calc(var(--orbit-rail-height) - 100vh));
+  transform: translateY(calc(var(--orbit-rail-height) - 100dvh));
+}
+
+.orbit-rail--top > .orbit-rail__group:last-of-type {
+  justify-content: flex-end;
+}
+
+.orbit-rail--top [data-orbit-slot] {
+  display: flex;
+  align-items: center;
+  gap: var(--orbit-space-1);
+  animation: orbit-slot-in var(--orbit-duration-slow) var(--orbit-ease) 120ms backwards;
+}
+
+@keyframes orbit-slot-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.orbit-rail--top .orbit-search {
+  flex: 1;
+  margin: 0;
+}
+
+.orbit-rail--top .orbit-search .orbit-input {
+  height: 34px;
+  padding-left: 36px;
+  border-radius: var(--orbit-radius-full);
+}
+
+.orbit-rail--top .orbit-search__icon {
+  left: var(--orbit-space-3);
+}
+
+/* The profile hangs from the bar, over the overview. */
+.orbit-rail--top ~ .orbit-profile {
+  top: calc(var(--orbit-rail-height) + var(--orbit-space-2));
+  bottom: auto;
+  z-index: calc(var(--orbit-z-base) + var(--orbit-z-popover));
+}
+
+@media (max-width: 1240px) {
+  .orbit-rail--top {
+    grid-template-columns: minmax(max-content, 1fr) clamp(180px, 100vw - 718px, 420px) minmax(max-content, 1fr);
+  }
+
+  .orbit-rail--top .orbit-rail__back .orbit-rail__label,
+  .orbit-rail--top .orbit-rail__item--inspector .orbit-rail__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+/* No room between the two groups: the search gets a line of its own, over the overview's head. */
+@media (max-width: 767px) {
+  .orbit-rail--top {
+    display: flex;
+  }
+
+  .orbit-rail--top [data-orbit-slot="search"] {
+    position: absolute;
+    top: calc(100% + var(--orbit-space-3));
+    right: var(--orbit-space-3);
+    left: var(--orbit-space-3);
+    z-index: 1;
+  }
 }
 
 /* The version on the Changes button: what the changes are up to, quieter than the name. */
@@ -1804,38 +1903,60 @@ const PANEL = `
   }
 }
 
-/* The panel enlarged: over the whole frame, with the rail still under it. Opaque, as there is a lot
-   to read, and with the frame's own corners. It grows out of where the panel was. */
+/* The panel enlarged: all of the window under the bar, its corners round where the frame's are above
+   one. Opaque, as the page is gone; only the opening for the preview shows it. */
 .orbit-overview {
   position: fixed;
-  inset: 0 0 var(--orbit-rail-height);
+  inset: var(--orbit-rail-height) 0 0;
   z-index: calc(var(--orbit-z-base) + var(--orbit-z-toolbar));
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 0 0 24px 24px;
+  border-radius: 24px 24px 0 0;
   color: var(--orbit-text-primary);
+  transition: transform var(--orbit-duration-stage) var(--orbit-ease-stage);
 }
 
-/* The panels' glass over the page. In the split view each pane has its own, and the page shows
-   beside them. */
+.orbit-overview--out {
+  /* Square: the page is behind its corners again. */
+  border-radius: 0;
+  transform: translateY(100%);
+}
+
+/* The page has left the opening, on its way to its place. */
+.orbit-overview--out .orbit-preview {
+  background: var(--orbit-glass-pane);
+}
+
+/* A browser without it shows the overview in place, and the bar arriving. */
+@starting-style {
+  .orbit-overview {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-root.orbit-overview {
+    transition: opacity var(--orbit-duration-slow) var(--orbit-ease) !important;
+  }
+
+  .orbit-overview--out {
+    transform: none;
+    opacity: 0;
+  }
+
+  @starting-style {
+    .orbit-overview {
+      transform: none;
+      opacity: 0;
+    }
+  }
+}
+
 .orbit-overview--board,
-.orbit-overview:not(.orbit-overview--board) > .orbit-panel__header,
 .orbit-split__list,
 .orbit-split__thread {
   background: var(--orbit-glass-pane);
-  -webkit-backdrop-filter: var(--orbit-glass-blur);
-  backdrop-filter: var(--orbit-glass-blur);
-}
-
-.orbit-overview > .orbit-panel__header {
-  gap: var(--orbit-space-3);
-  height: 64px;
-  padding: 0 var(--orbit-space-4);
-}
-
-.orbit-overview__space {
-  flex: 1;
 }
 
 /* Studio's pill: the choices side by side on one film. */
@@ -1851,20 +1972,6 @@ const PANEL = `
 .orbit-pills .orbit-tab {
   height: 28px;
   font-size: var(--orbit-text-sm);
-}
-
-.orbit-overview .orbit-search {
-  margin: 0;
-}
-
-.orbit-overview .orbit-search .orbit-input {
-  height: 36px;
-  padding-left: 36px;
-  border-radius: var(--orbit-radius-full);
-}
-
-.orbit-overview .orbit-search__icon {
-  left: var(--orbit-space-3);
 }
 
 /* A mailbox: the list, the thread, and the page it is about. */
@@ -1892,8 +1999,8 @@ const PANEL = `
   border-right: 0;
 }
 
-.orbit-split__list > .orbit-search {
-  margin: var(--orbit-space-4) var(--orbit-space-4) var(--orbit-space-1);
+.orbit-split__list > .orbit-filters {
+  padding-top: var(--orbit-space-4);
 }
 
 .orbit-split__thread {
@@ -1907,7 +2014,7 @@ const PANEL = `
   z-index: 1;
 }
 
-/* Nothing to show beside it yet: glass all over. */
+/* Nothing to show beside it yet. */
 .orbit-split:not(.orbit-split--open) .orbit-split__thread {
   grid-area: 1 / 2 / -1 / -1;
   border: 0;
@@ -1999,33 +2106,20 @@ const PANEL = `
   box-shadow: var(--orbit-glass-chip-edge);
 }
 
-/* The board: a pane for each status, side by side as long as they fit. */
-.orbit-overview__bar-row {
+/* The board: a pane for each status or type, side by side as long as they fit. */
+.orbit-overview--board > .orbit-overview__progress {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--orbit-space-3) var(--orbit-space-6);
-  padding: var(--orbit-space-4) var(--orbit-space-4) 0;
-}
-
-.orbit-overview__bar-row .orbit-search {
-  flex: 0 1 280px;
-  margin-left: auto;
-}
-
-.orbit-overview__bar-row .orbit-overview__progress {
-  display: flex;
-  flex: 1 1 200px;
   align-items: center;
   gap: var(--orbit-space-3);
-  padding: 0;
+  padding: var(--orbit-space-4) var(--orbit-space-5) 0;
 }
 
-.orbit-overview__bar-row .orbit-overview__total {
+.orbit-overview--board > .orbit-overview__progress > .orbit-overview__total {
+  flex: none;
   margin: 0;
 }
 
-.orbit-overview__bar-row .orbit-overview__bar {
+.orbit-overview--board > .orbit-overview__progress > .orbit-overview__bar {
   flex: 0 1 240px;
 }
 
@@ -2040,7 +2134,7 @@ const PANEL = `
 
 .orbit-board__column {
   display: flex;
-  flex: 1 0 264px;
+  flex: 1 0 248px;
   flex-direction: column;
   min-height: 0;
   border-radius: var(--orbit-radius-2xl);
@@ -2069,7 +2163,8 @@ const PANEL = `
   overflow-y: auto;
 }
 
-.orbit-board .orbit-comment--row {
+.orbit-board .orbit-comment--row,
+.orbit-board .orbit-card--row {
   grid-template-columns: minmax(0, 1fr);
   padding: var(--orbit-space-3);
   border-radius: var(--orbit-radius-xl);
@@ -2077,16 +2172,19 @@ const PANEL = `
   box-shadow: var(--orbit-glass-edge);
 }
 
-.orbit-board .orbit-comment--short:hover {
+.orbit-board .orbit-comment--short:hover,
+.orbit-board .orbit-card--row:hover {
   background: var(--orbit-glass-film-strong);
 }
 
 /* The column says it. */
-.orbit-board .orbit-comment--row > .orbit-row__icon {
+.orbit-board .orbit-comment--row > .orbit-row__icon,
+.orbit-board .orbit-card--row > .orbit-row__icon {
   display: none;
 }
 
-.orbit-board .orbit-comment__text {
+.orbit-board .orbit-comment__text,
+.orbit-board .orbit-card__body {
   -webkit-line-clamp: 4;
 }
 
@@ -2129,7 +2227,6 @@ const PANEL = `
 }
 
 .orbit-frame[data-orbit-preview] {
-  transform-origin: 0 0;
   border-radius: 0;
   transition:
     transform 320ms var(--orbit-ease),
@@ -2185,12 +2282,13 @@ const PANEL = `
     display: flex;
   }
 
-  .orbit-overview > .orbit-panel__header {
-    gap: var(--orbit-space-1);
-    height: auto;
-    min-height: 48px;
-    padding: var(--orbit-space-2);
-    flex-wrap: wrap;
+}
+
+/* Under the search, which hangs from the bar. */
+@media (max-width: 767px) {
+  .orbit-overview {
+    padding-top: 58px;
+    background: var(--orbit-glass-pane);
   }
 }
 
@@ -2198,11 +2296,6 @@ const PANEL = `
 @media (max-width: 480px) {
   .orbit-overview__link {
     display: none;
-  }
-
-  .orbit-overview .orbit-pills .orbit-tab {
-    padding: 0 var(--orbit-space-2);
-    font-size: var(--orbit-text-xs);
   }
 }
 

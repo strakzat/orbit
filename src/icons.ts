@@ -214,6 +214,17 @@ export const RefreshIcon = createIcon([
 ]);
 
 /** link-01: a link to the prototype in its variants. */
+export const ListIcon = createIcon([
+  ["path", { d: "M8 6h13M8 12h13M8 18h13" }],
+  ["path", { d: "M3 6h.01M3 12h.01M3 18h.01" }],
+]);
+
+export const BoardIcon = createIcon([
+  ["rect", { x: 3, y: 4, width: 5, height: 16, rx: 1.5 }],
+  ["rect", { x: 9.5, y: 4, width: 5, height: 10, rx: 1.5 }],
+  ["rect", { x: 16, y: 4, width: 5, height: 13, rx: 1.5 }],
+]);
+
 export const LinkIcon = createIcon([
   ["path", { d: "m12.708 18.364-1.415 1.414a5 5 0 1 1-7.07-7.07l1.413-1.415m12.728 1.414 1.415-1.414a5 5 0 0 0-7.071-7.071l-1.415 1.414M8.5 15.5l7-7" }],
 ]);

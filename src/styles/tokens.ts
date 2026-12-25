@@ -377,8 +377,10 @@ const SCALES = `
   --orbit-duration-fast: 100ms;
   --orbit-duration: 150ms;
   --orbit-duration-slow: 200ms;
+  --orbit-duration-stage: 480ms;
   --orbit-duration-boot: 800ms;
   --orbit-ease: cubic-bezier(0.2, 0, 0, 1);
+  --orbit-ease-stage: cubic-bezier(0.32, 0.72, 0, 1);
 
   --orbit-boot-bg: #000000;
   --orbit-star-amber: #FF9640;
@@ -497,7 +499,7 @@ const STUDIO: Vars = {
   "--orbit-border-primary": "#343436",
   "--orbit-border-secondary": "#1F1F21",
   "--orbit-border-input": "#4A4A4D",
-  "--orbit-glass-pane": "rgba(4, 4, 5, 0.88)",
+  "--orbit-glass-pane": "#0C0C0D",
   "--orbit-status-open-bg": "#29292B",
   "--orbit-status-open-fg": "#E6E6E8",
   "--orbit-type-documentation-bg": "#29292B",
@@ -526,7 +528,8 @@ ${DARK_DECLS}
 ${LIGHT_DECLS}
 }
 
-.orbit-overview {
+.orbit-overview,
+.orbit-rail--top {
 ${DARK_DECLS}
 ${declarations(STUDIO)}
 }

@@ -4,8 +4,8 @@ import { ringRadius } from "../utils/pick-element";
 import { placePreview, shownPart, type PreviewBox } from "../utils/preview";
 
 const RING_PAD = 4;
-// The frame's own, at its foot (.orbit-frame).
-const FRAME_RADIUS = 24;
+// The overview's own, at its top (.orbit-overview): the opening is in its right corner.
+const CORNER = 24;
 // A page renders a moment after it was gone to: until then nothing is missing.
 const MISSING_AFTER_MS = 800;
 
@@ -53,12 +53,12 @@ function release(frame: HTMLElement) {
 
 /**
  * The project's own page beside the thread, on the element the thread is about. Not a copy: the frame
- * itself, behind the overview, whose panes are glass and leave this part of it open. It is moved until
+ * itself, which the overview put out of the window and leaves an opening for. It is moved there until
  * the element is in the middle of the opening. So it is what the viewer has, signed in and in the
  * thread's variants, and nothing loads twice.
  */
 export function PagePreview({ frame, el }: PagePreviewProps) {
-  const { labels, currentRoute } = useAnnotations();
+  const { labels, currentRoute, panelExpanded } = useAnnotations();
   const windowRef = useRef<HTMLDivElement>(null);
   const [ring, setRing] = useState<(PreviewBox & { "--orbit-spotlight-radius": string }) | null>(null);
   const [isMissing, setIsMissing] = useState(false);
@@ -97,7 +97,7 @@ export function PagePreview({ frame, el }: PagePreviewProps) {
           page
         );
       }
-      if (!about || !box || !shell) {
+      if (!about || !box || !shell || !panelExpanded) {
         release(frame);
         setRing(null);
         return;
@@ -107,16 +107,22 @@ export function PagePreview({ frame, el }: PagePreviewProps) {
       const left = box.left - shell.left - frame.offsetLeft + x;
       const top = box.top - shell.top - frame.offsetTop + y;
       if (!frame.hasAttribute("data-orbit-preview")) {
-        // Where it is now, written so the move has a start.
-        frame.style.clipPath = `inset(0px 0px 0px 0px round 0 0 ${FRAME_RADIUS}px ${FRAME_RADIUS}px)`;
-        frame.style.transform = "translate(0px, 0px) scale(1)";
+        // From over the top, where the overview put it: written, so the move has a start.
+        frame.style.clipPath = "inset(0px 0px 0px 0px round 0px 0px 0px 0px)";
+        frame.style.transform = `translate(0px, ${-page.height}px) scale(1)`;
         frame.setAttribute("data-orbit-preview", "");
         frame.getBoundingClientRect();
       }
-      // Its place in the shell stays filled, and nothing of it gets over the rail: what the page
-      // leaves open there is painted in its own ground.
-      const inset = [-top, left + page.width * scale - page.width, top + page.height * scale - page.height, -left];
-      frame.style.clipPath = `inset(${inset.map((n) => `${n / scale}px`).join(" ")} round 0 0 ${FRAME_RADIUS / scale}px ${FRAME_RADIUS / scale}px)`;
+      // Only in the opening: what the page leaves open there is painted in its own ground.
+      const x0 = box.left - shell.left - frame.offsetLeft;
+      const y0 = box.top - shell.top - frame.offsetTop;
+      const inset = [
+        y0 - top,
+        left + page.width * scale - x0 - box.width,
+        top + page.height * scale - y0 - box.height,
+        x0 - left,
+      ];
+      frame.style.clipPath = `inset(${inset.map((n) => `${n / scale}px`).join(" ")} round 0px ${CORNER / scale}px 0px 0px)`;
       frame.style.boxShadow = `0 0 0 ${Math.ceil(Math.max(page.width, page.height) / scale)}px ${groundOf(frame)}`;
       frame.style.transform = `translate(${left}px, ${top}px) scale(${scale})`;
       const next = {
@@ -149,7 +155,7 @@ export function PagePreview({ frame, el }: PagePreviewProps) {
       window.removeEventListener("resize", again);
       if (request) cancelAnimationFrame(request);
     };
-  }, [frame, el, currentRoute]);
+  }, [frame, el, currentRoute, panelExpanded]);
 
   return React.createElement(
     "section",

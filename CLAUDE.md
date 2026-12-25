@@ -38,7 +38,7 @@ AnnotationProvider (context + state, één poller voor alle comments)
 │   │   ├── ChangesPane     — wat er veranderde, per versie (opt-in met changelog)
 │   │   ├── ProfilePane     — de avatar rechts op de rail: naam, taal en pins van de kijker
 │   │   └── OrbitTour       — de rondleiding: eenmalig per kijker, op voorbeelddata
-│   ├── Overview            — het paneel vergroot tot het hele frame: alles op elke pagina
+│   ├── Overview            — het paneel vergroot: alles op elke pagina, met de rail als bovenbalk
 │   └── AnnotationPanel     — twee panelen rechtsonder boven de rail, Annotaties en Feedback; de tabs Deze pagina / Alle pagina's zijn de bovenste rij
 ├── Inspector               — element picker met spotlight voor feedback comments (de knop staat op de rail)
 ├── FeedbackMarkers         — floating badges op elementen met comments, en de stapels: pins op dezelfde plek, annotaties erbij
@@ -134,6 +134,7 @@ src/
 │   ├── inject.ts                      — useAnnotationStyles() + useInspectorCursor()
 │   └── brand.ts                       — Luminantie: welke tekstkleur op de brandkleur past
 ├── context/
+│   ├── overview-bar-context.ts        — De vakken in de bovenbalk voor de knoppen van het overzicht
 │   ├── frame-context.ts               — FrameContext + useOrbitFrame(): het frame voor de portals van het project
 │   ├── annotation-context.tsx         — Provider: state, keyboard shortcuts, route tracking, runtime tokens
 │   ├── use-annotations.ts             — Hook (throws als buiten provider)
@@ -149,7 +150,7 @@ src/
 │   ├── tour-stars.tsx                 — De sterren van de tour: het canvas, het veld rond de kaart, de boot (uit)
 │   ├── tour-corona.ts                 — De sterren die loslaten van wat een stap aanwijst
 │   ├── annotation-panel.tsx           — Side panel: annotation list + feedback list + filters + search
-│   ├── overview.tsx                   — Het overzicht: het paneel vergroot: een postvak, en feedback als bord
+│   ├── overview.tsx                   — Het overzicht: een postvak of een bord, voor annotaties en feedback
 │   ├── page-preview.tsx               — De pagina zelf, geschoven tot haar element naast de thread staat
 │   ├── annotation-card.tsx            — Annotation card in panel
 │   ├── annotation-marker.tsx          — Wrapper component: ring + badges + popover
@@ -203,6 +204,7 @@ src/
     ├── route-matching.ts              — Route matching, waar iets staat en navigatie
     ├── overview.ts                    — Annotaties en feedback per pagina, en de link naar het overzicht
     ├── search.ts                      — Zoeken in tekst, auteur, element en paginanaam
+    ├── stage.ts                       — stageMs(): hoe lang de overgang naar het overzicht duurt
     ├── preview.ts                     — Waar de pagina heen schuift voor het voorbeeld
     ├── changelog.ts                   — CHANGELOG.md naar data, versies vergelijken, inline markdown
     ├── variants.ts                    — Groepen, standaardwaarden, beschrijving en link-serialisatie van varianten
@@ -338,16 +340,19 @@ Als `apiBase` leeg is, wordt `window.location.origin` gebruikt.
 
 ## Het overzicht
 
-Vergroten in de kop van beide panelen opent `Overview` (`overview.tsx`): dezelfde volledige pagina, op de tab van dat paneel.
+Vergroten in de kop van beide panelen opent `Overview` (`overview.tsx`), op de tab van dat paneel, op een eigen toneel: de rail gaat omhoog en wordt de bovenbalk, het prototype gaat eroverheen het beeld uit, en het overzicht komt eronder mee.
 
-- **Een postvak.** Links de lijst, die blijft staan; ernaast de thread (`ThreadPage` met `beside`) en de pagina waar hij over gaat. Onder 1100px staat de pagina boven de thread, onder 768px is het de lijst of de thread, met Terug, zonder pagina. Niets gekozen: glas over alles, zonder voorbeeld, en niets telt als gelezen. ↑ en ↓ gaan van rij naar rij.
-- **Het voorbeeld is de pagina zelf** (`page-preview.tsx`, `placePreview()` in `utils/preview.ts`): geen kopie, iframe of screenshot, maar `.orbit-frame`, dat achter het overzicht ligt. De kop, de lijst en de thread zijn glas erover; de kolom van het voorbeeld is open. Het frame schuift (`transform`, `data-orbit-preview`) tot het element in het midden van die opening staat, nooit groter dan het is, en krimpt alleen als het element er niet in past. Dus ingelogd, in de varianten van de thread, en niets laadt dubbel. Het frame houdt z'n breedte, dus de layout verandert niet. Waar de pagina niet reikt, loopt haar eigen achtergrondkleur door (`groundOf()`, een `box-shadow`), en `clip-path` houdt haar van de rail. Zonder element staat de pagina gewoon op haar plek. Bij weggaan krijgt het frame z'n stijl terug. Niet `scrollIntoView()` in het frame: dat scrolt de shell mee. Wat in het frame meet, meet verschoven of verkleind (`compose()` in `screenshot.ts` rekent terug). Met `frame={false}` is er geen voorbeeld.
+- **De overgang** is één vel (`.orbit-shell--away`): frame, rail en overzicht reizen dezelfde afstand met dezelfde tijd en curve (`--orbit-duration-stage`, `--orbit-ease-stage`), dus er komt nooit een kier. Alleen `transform`, en transitions, dus halverwege omkeren kan. De knoppen glijden mee naar hun nieuwe plek (`placesOf()` en `glide()` in `orbit-rail.tsx`, WAAPI), behalve Feedback plaatsen: die vervaagt, want anders schoof hij door de twee views. Op de terugweg blijft het overzicht gerenderd en `inert` (`.orbit-overview--out`), en `pageCovered` op de context blijft waar tot het weg is (`stageMs()`): zolang geen pins, geen picker en `inert` op het frame. Met `prefers-reduced-motion` staat alles er meteen.
+- **De bovenbalk** (`.orbit-rail--top`) is dezelfde rail, geen kopie. Links Terug naar prototype, Annotaties en Feedback (hier toggles met `aria-pressed`, met het aantal treffers); in het midden één zoekveld voor beide (`overviewSearch` op de context); rechts lijst of bord, Link kopiëren, Feedback plaatsen en het profiel, dat eronder opengaat. Varianten en Wijzigingen staan alleen onder het prototype. Wat van het overzicht zelf is, gaat met portals naar de vakken `data-orbit-slot` (`OverviewBarContext`); zonder shell is die context er niet, en dus ook geen Vergroten. De keydown van de toolbar is een native listener, want React geeft toetsen uit een portal aan het overzicht. Het zoekveld blijft gecentreerd doordat het zo breed is als de breedste kant toelaat; tot 1240px vallen de woorden van Terug en Feedback plaatsen weg, onder 768px staat het zoekveld op een eigen regel.
+
+- **Een postvak.** Links de lijst, die blijft staan; ernaast de thread (`ThreadPage` met `beside`) en de pagina waar hij over gaat. Onder 1100px staat de pagina boven de thread, onder 768px is het de lijst of de thread, met Terug, zonder pagina. Niets gekozen: geen voorbeeld, en niets telt als gelezen. ↑ en ↓ gaan van rij naar rij.
+- **Het voorbeeld is de pagina zelf** (`page-preview.tsx`, `placePreview()` in `utils/preview.ts`): geen kopie, iframe of screenshot, maar `.orbit-frame`, dat achter het overzicht ligt. De kolom van het voorbeeld is open; het frame komt daar van boven in terug, geknipt op die opening, en schuift (`transform`, `data-orbit-preview`) tot het element in het midden van die opening staat, nooit groter dan het is, en krimpt alleen als het element er niet in past. Dus ingelogd, in de varianten van de thread, en niets laadt dubbel. Het frame houdt z'n breedte, dus de layout verandert niet. Waar de pagina niet reikt, loopt haar eigen achtergrondkleur door (`groundOf()`, een `box-shadow`). Zonder element staat de pagina gewoon op haar plek. Bij weggaan krijgt het frame z'n stijl terug. Niet `scrollIntoView()` in het frame: dat scrolt de shell mee. Wat in het frame meet, meet verschoven of verkleind (`compose()` in `screenshot.ts` rekent terug). Met `frame={false}` is er geen voorbeeld.
 - **Openen op de pagina** (`onOpenThread`) leest de thread in het kleine paneel, naast het element (`asked` in `annotation-panel.tsx`). Terug en Escape gaan dan naar het overzicht, met dezelfde thread open.
-- **Bord** (alleen feedback): een kolom per status, In review en Afgewezen alleen als er iets in staat. Alleen lezen: de API van de klant schrijft geen status. Een kaart opent hetzelfde postvak; Terug en Escape gaan naar het bord.
-- **Altijd donker glas, zoals Radial Studio** (`STUDIO` in `tokens.ts`): bijna zwart zonder kleurzweem, 88% dicht zoals de panelen, ook in een licht project.
-- **Het is het paneel, groter.** `panelExpanded` op de context hoort bij `panelOpen` en `panelView`, dus de knoppen op de rail wisselen van tab.
-- **Eén uitgang: ×** (en Escape). Die sluit alles en vergeet welke thread openstond; daarna opent het kleine paneel. Er is geen Verkleinen. Al het andere legt het overzicht alleen weg: na Feedback plaatsen (verstuurd of gestopt) komt het vanzelf terug, na Varianten, Wijzigingen, het profiel of de knop op de rail bij de volgende klik, met dezelfde thread per tab (`opened`), en zo nodig op haar pagina. Ook na Openen op de pagina. Het kleine paneel is zolang weg (`PanelList` geeft niets terug), maar houdt z'n filters en plek.
-- **Niet modaal, wel de pagina eronder uit.** De rail blijft werken, dus geen `aria-modal`. `OrbitShell` zet `inert` op het frame en er zijn geen pins. Zonder frame kan dat niet: komt de focus op de pagina, dan gaat het weg.
+- **Bord**, voor beide views, en de keuze geldt voor beide. Feedback: een kolom per status, altijd alle vijf. Annotaties: een kolom per type dat voorkomt. Alleen lezen: de API van de klant schrijft geen status. Een kaart opent het postvak; Terug en Escape gaan naar het bord.
+- **Altijd donker, zoals Radial Studio** (`STUDIO` in `tokens.ts`, ook op de bovenbalk): bijna zwart zonder kleurzweem, dicht, ook in een licht project.
+- **Het is het paneel, groter.** `panelExpanded` op de context hoort bij `panelOpen` en `panelView`, dus Annotaties en Feedback in de bovenbalk wisselen van view.
+- **Eén uitgang: Terug naar prototype** (en Escape, die eerst een open profiel sluit). Die sluit alles, wist het zoekveld en vergeet welke thread openstond; daarna opent het kleine paneel. Al het andere legt het overzicht alleen weg: na Feedback plaatsen (verstuurd of gestopt) komt het vanzelf terug, na Openen op de pagina met Terug of Escape, of met C en Escape, met dezelfde thread per view (`opened`), en zo nodig op haar pagina. Het kleine paneel is zolang weg (`PanelList` geeft niets terug), maar houdt z'n filters en plek.
+- **Niet modaal, wel de pagina eronder uit.** De bovenbalk blijft werken, dus geen `aria-modal`. `OrbitShell` zet `inert` op het frame en er zijn geen pins. Met `frame={false}` schuift het overzicht over de pagina en kan dat niet: komt de focus op de pagina, dan gaat het weg.
 - **Groepen** (`utils/overview.ts`): Overal eerst (globale annotaties, feedback op een component of zonder pagina), dan de pagina's op route.
 - **Zoeken** (`utils/search.ts`, ook voor de panelen) vindt ook op paginanaam zoals die boven de groep staat (`pageName()`): elk woord moet ergens voorkomen, `-`, `/` en accenten tellen niet. In het paneel alleen onder Alle pagina's, want op Deze pagina zou de naam alles vinden.
 - **Feedback** telt comments, nooit reacties. Afgerond is Opgelost en Afgewezen (`isOpen()`). De balk is voor het oog; de filters zeggen hetzelfde in woorden. Zonder filter staat alles er, ook wat opgelost is, anders dan in het paneel.
@@ -508,7 +513,7 @@ Overschrijf ze op `:root` of op een ancestor. Hernoemen is breaking, dus dat geb
 | Component | `--orbit-component`, `--orbit-component-glass`, `--orbit-component-glass-edge`, `--orbit-text-component_on-glass` — Figma's paars `#9747FF` als accent; chip en tag zijn donkerpaars glas met lichte tekst, de naam in mono (in beide thema's, zoals de spotlight-tag). Bewust niet het paars van `suggestion` |
 | Tags | `--orbit-type-{documentation,pro,question,con,suggestion,critical,user-insight}-{bg,border,fg}` en `--orbit-status-{open,pending,review,resolved,declined}-{bg,fg}`, met `--orbit-tag-lit`. Type, status en een filter dat aanstaat zijn één soort tag, zoals de component-chip: donker glas in één tint, een dunne rand en lichte tekst, in beide thema's. Een icoon alleen heeft de tint van de pins (`--orbit-pin-*`), in light donkerder door `--orbit-hue-shade`. Een andere kleur: `format.test.ts` meet het contrast |
 | Schaal | `--orbit-space-*`, `--orbit-radius-*`, `--orbit-text-*`, `--orbit-shadow-*`, `--orbit-font-body`, `--orbit-font-mono` |
-| Motion | `--orbit-duration-fast`, `--orbit-duration`, `--orbit-duration-slow`, `--orbit-duration-boot`, `--orbit-ease` |
+| Motion | `--orbit-duration-fast`, `--orbit-duration`, `--orbit-duration-slow`, `--orbit-duration-boot`, `--orbit-duration-stage`, `--orbit-ease`, `--orbit-ease-stage` |
 | Stapeling | `--orbit-z-base` (uit `settings.zIndex`) plus vaste offsets, de hoogste `--orbit-z-tour` |
 | Chrome | `--orbit-bg-chrome`, `--orbit-glass-*` (film, chip, edge, pane, hairline, blur), `--orbit-shadow-pane`, `--orbit-rail-height`, `--orbit-frame-bg` |
 

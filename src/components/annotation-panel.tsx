@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback, useEffect, useLayoutEffect } from
 import { useAnnotations } from "../context/use-annotations";
 import { useAnnotationStyles } from "../styles/inject";
 import { useRowReplies } from "../hooks/use-row-replies";
+import { useOverviewBar } from "../context/overview-bar-context";
 import { useThreadElement } from "../hooks/use-thread-element";
 import { usePaged } from "../hooks/use-paged";
 import { pageOf, scrollFor, useRememberedScroll, type ScrollMemory } from "../hooks/use-remembered-scroll";
@@ -42,6 +43,7 @@ const scrollToElement = (el: HTMLElement) => el.scrollIntoView({ behavior: "smoo
 export function AnnotationPanel() {
   useAnnotationStyles();
   const { commentsConfig, setPanelExpanded } = useAnnotations();
+  const hasBar = useOverviewBar() !== undefined;
   // A thread opened from the overview is read in the panel, beside what it is about.
   const [asked, setAsked] = useState<AskedThread | null>(null);
   const settle = useCallback(() => setAsked(null), []);
@@ -52,7 +54,7 @@ export function AnnotationPanel() {
     null,
     list("annotations"),
     commentsConfig && list("feedback"),
-    React.createElement(Overview, {
+    hasBar && React.createElement(Overview, {
       onOpenThread: (view: PanelView, thread: PanelThread) => {
         setAsked({ view, thread });
         setPanelExpanded(false);
@@ -83,6 +85,7 @@ function PanelList({ view, asked, onSettled }: PanelListProps) {
     panelView,
     setPanelOpen,
     panelExpanded,
+    pageCovered,
     setPanelExpanded,
     activeAnnotationId,
     setActiveAnnotationId,
@@ -110,6 +113,7 @@ function PanelList({ view, asked, onSettled }: PanelListProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [typeFilter, setTypeFilter] = useState<Set<AnnotationType>>(new Set());
   const [statusFilter, setStatusFilter] = useState<Set<Comment["status"]>>(new Set(UNRESOLVED));
+  const hasBar = useOverviewBar() !== undefined;
   const panelRef = useRef<HTMLDivElement>(null);
   // Where each list stood, kept while the panel is closed: it opens there again. Each tab
   // its own, and "Deze pagina" per route, as it is another list on another page.
@@ -174,7 +178,7 @@ function PanelList({ view, asked, onSettled }: PanelListProps) {
   }, [panelOpen]);
 
   // Scrolled into view, then held in the spotlight.
-  const threadEl = useThreadElement(threadOpen ? thread : null, scrollToElement);
+  const threadEl = useThreadElement(threadOpen && !pageCovered ? thread : null, scrollToElement);
 
   const { panelWidth, panelHeight } = settings;
   const title =
@@ -286,7 +290,7 @@ function PanelList({ view, asked, onSettled }: PanelListProps) {
         )
       )
     ),
-    React.createElement(
+    hasBar && React.createElement(
       "button",
       {
         type: "button",
@@ -491,7 +495,7 @@ function PanelList({ view, asked, onSettled }: PanelListProps) {
     (view === "annotations"
       ? filtered.some((a) => `a:${a.id}` === hover.key)
       : filteredFeedback.some((c) => `f:${c.id}` === hover.key));
-  const lit = inspectorActive ? null : threadOpen ? threadEl : hovered ? hover.el : null;
+  const lit = inspectorActive || pageCovered ? null : threadOpen ? threadEl : hovered ? hover.el : null;
   return React.createElement(
     React.Fragment,
     null,

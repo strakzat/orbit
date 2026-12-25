@@ -29,6 +29,7 @@ import { visibleComments } from "../utils/threads";
 import { SEND_TIMEOUT_MS } from "../utils/post-comment";
 import { withOwnEmoji } from "../utils/emoji";
 import { useEmojiKey } from "../hooks/use-emoji-key";
+import { stageMs } from "../utils/stage";
 import { tourAnchors, tourSample, type TourAnchor } from "../utils/tour";
 
 /** The names of the components on the page now. */
@@ -190,6 +191,20 @@ export function AnnotationProvider({
   touringRef.current = touring;
   // Closing the panel leaves it enlarged for the next time; the tour shows the small one.
   const panelExpanded = panelOpen && expanded && overviewMounted && !touring;
+  const [overviewSearch, setOverviewSearch] = useState("");
+  // Closed, the page still has to come back to its place: until then nothing on it can be measured.
+  const [wasExpanded, setWasExpanded] = useState(false);
+  const [isReturning, setIsReturning] = useState(false);
+  if (wasExpanded !== panelExpanded) {
+    setWasExpanded(panelExpanded);
+    setIsReturning(wasExpanded);
+  }
+  useEffect(() => {
+    if (!isReturning) return;
+    const timer = window.setTimeout(() => setIsReturning(false), stageMs());
+    return () => window.clearTimeout(timer);
+  }, [isReturning]);
+  const pageCovered = panelExpanded || isReturning;
 
   const leaveEverything = useCallback(() => {
     setPanelOpen(false);
@@ -833,6 +848,9 @@ export function AnnotationProvider({
       setPanelOpen,
       panelExpanded,
       setPanelExpanded,
+      pageCovered,
+      overviewSearch,
+      setOverviewSearch,
       setOverviewMounted,
       activeAnnotationId,
       setActiveAnnotationId,
@@ -907,6 +925,8 @@ export function AnnotationProvider({
       panelOpen,
       panelView,
       panelExpanded,
+      pageCovered,
+      overviewSearch,
       activeAnnotationId,
       openStack,
       stackedIds,

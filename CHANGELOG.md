@@ -2,25 +2,27 @@
 
 ## 4.20.0
 
-- **An overview of the whole prototype.** Both panels have an Enlarge button: the panel grows over the whole frame, with
-  everything on every page, grouped by page. It reads as a mailbox: the list stays on the left, with the open thread and
-  the page it is about beside it. Escape or × closes it.
+- **An overview of the whole prototype.** Both panels have an Enlarge button: the rail moves up to become the top
+  bar and takes the prototype out of the way, for everything on every page, grouped by page. It reads as a mailbox: the
+  list stays on the left, with the open thread and the page it is about beside it. Back to prototype or Escape closes it.
 - **The page beside the thread is the real one,** moved until the element is in view and lit: signed in, in the variants
   the feedback was written in. A button opens the thread on the page itself.
-- **Feedback as a board,** a column for each status. It has how much is done, and a count on each status.
-- The overview is dark glass over the page, in the look of Radial Studio, also in a project with the light theme.
+- **Both as a board:** a column for each status of the feedback, with how much is done, or for each type of annotation.
+- **One search for annotations and feedback,** in the middle of the bar, with the number of hits on each.
+- The overview is dark, in the look of Radial Studio, also in a project with the light theme.
 - **A link to it:** `?orbit.overview=feedback` or `=annotations`, or Copy link in the overview. Someone's first visit
   has the tour first. `overview` is no longer available as the id of a `useVariant()` variant.
 - **Orbit remembers what you had open.** After placing feedback, or stopping halfway, the overview is back with the same
-  thread, and so is the small panel. Opening Variants, the profile or a thread on the page doesn't lose it either: the
-  overview is there again on the next click, until you close it with ×.
+  thread, and so is the small panel. Opening a thread on the page doesn't lose it either: Back returns to the
+  overview.
 - **Search finds pages too:** "klanten" or "jan de vries" gives everything on that page, in the overview and under All
   pages in the panels. Words go together: a page and a word from the feedback.
 - **A reply from Strakzat has our logo** for an avatar, in place of an S.
 - With `frame={false}` there is no preview: the page can't be moved there.
 - New labels: `overview`, `overviewEnlarge`, `overviewEverywhere`, `overviewDone`, `overviewFeedback`,
-  `overviewList`, `overviewBoard`, `overviewLayout`, `overviewPick`, `overviewNone`, `preview`, `previewOpen`,
-  `previewMissing`. New on the context: `panelExpanded`, `setPanelExpanded`.
+  `overviewBack`, `overviewSearch`, `overviewList`, `overviewBoard`, `overviewLayout`, `overviewPick`, `overviewNone`, `preview`, `previewOpen`,
+  `previewMissing`. New on the context: `panelExpanded`, `setPanelExpanded`, `pageCovered`,
+  `overviewSearch`, `setOverviewSearch`.
 
 ## 4.19.0
 
