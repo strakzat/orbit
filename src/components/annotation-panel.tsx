@@ -8,6 +8,7 @@ import { pageOf, scrollFor, useRememberedScroll, type ScrollMemory } from "../ho
 import { cx } from "../utils/cx";
 import { useStableId } from "../utils/use-stable-id";
 import { findElementByAnnotationId } from "../utils/find-element";
+import { findsAnnotation, findsComment } from "../utils/search";
 import { isOnPage, matchRoute, navigateTo } from "../utils/route-matching";
 import { STATUS_SLUGS } from "../styles/tokens";
 import { MaximizeIcon, XIcon, SearchIcon } from "../icons";
@@ -221,29 +222,18 @@ function PanelList({ view, asked, onSettled }: PanelListProps) {
 
   if (!mounted || !panelOpen) return null;
 
+  // On one page its name would find everything.
+  const places = tab === "all" ? labels : undefined;
   const sourceAnnotations = tab === "page" ? currentAnnotations : allAnnotations;
   const filtered = sourceAnnotations.filter((a) => {
     if (typeFilter.size > 0 && !typeFilter.has(a.type ?? "documentation")) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      if (!a.title.toLowerCase().includes(q) && !a.body.toLowerCase().includes(q)) return false;
-    }
-    return true;
+    return findsAnnotation(searchQuery, a, places);
   });
 
   const pageFeedback = allFeedback.filter((c) => isOnPage(c, currentRoute, componentsOnPage));
   const sourceFeedback = tab === "page" ? pageFeedback : allFeedback;
   const filteredFeedback = sourceFeedback.filter((c) => {
-    if (!passesStatus(c)) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      if (
-        !c.comment.toLowerCase().includes(q) &&
-        !c.auteur.toLowerCase().includes(q) &&
-        !(c.label ?? "").toLowerCase().includes(q)
-      ) return false;
-    }
-    return true;
+    return passesStatus(c) && findsComment(searchQuery, c, places);
   });
 
   const tabs = [

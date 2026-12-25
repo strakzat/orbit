@@ -202,6 +202,7 @@ src/
     ├── popover-position.ts            — Smart popover positioning (fixed + absolute varianten)
     ├── route-matching.ts              — Route matching, waar iets staat en navigatie
     ├── overview.ts                    — Annotaties en feedback per pagina, en de link naar het overzicht
+    ├── search.ts                      — Zoeken in tekst, auteur, element en paginanaam
     ├── preview.ts                     — Waar de pagina heen schuift voor het voorbeeld
     ├── changelog.ts                   — CHANGELOG.md naar data, versies vergelijken, inline markdown
     ├── variants.ts                    — Groepen, standaardwaarden, beschrijving en link-serialisatie van varianten
@@ -348,6 +349,7 @@ Vergroten in de kop van beide panelen opent `Overview` (`overview.tsx`): dezelfd
 - **Eén uitgang: ×** (en Escape). Die sluit alles en vergeet welke thread openstond; daarna opent het kleine paneel. Er is geen Verkleinen. Al het andere legt het overzicht alleen weg: na Feedback plaatsen (verstuurd of gestopt) komt het vanzelf terug, na Varianten, Wijzigingen, het profiel of de knop op de rail bij de volgende klik, met dezelfde thread per tab (`opened`), en zo nodig op haar pagina. Ook na Openen op de pagina. Het kleine paneel is zolang weg (`PanelList` geeft niets terug), maar houdt z'n filters en plek.
 - **Niet modaal, wel de pagina eronder uit.** De rail blijft werken, dus geen `aria-modal`. `OrbitShell` zet `inert` op het frame en er zijn geen pins. Zonder frame kan dat niet: komt de focus op de pagina, dan gaat het weg.
 - **Groepen** (`utils/overview.ts`): Overal eerst (globale annotaties, feedback op een component of zonder pagina), dan de pagina's op route.
+- **Zoeken** (`utils/search.ts`, ook voor de panelen) vindt ook op paginanaam zoals die boven de groep staat (`pageName()`): elk woord moet ergens voorkomen, `-`, `/` en accenten tellen niet. In het paneel alleen onder Alle pagina's, want op Deze pagina zou de naam alles vinden.
 - **Feedback** telt comments, nooit reacties. Afgerond is Opgelost en Afgewezen (`isOpen()`). De balk is voor het oog; de filters zeggen hetzelfde in woorden. Zonder filter staat alles er, ook wat opgelost is, anders dan in het paneel.
 - **De link** `?orbit.overview=feedback` (of `annotations`) wordt in de eerste render gelezen (een redirect bij het laden neemt de query mee) en daarna van het adres gehaald. `useVariant()` slaat hem over (`OVERVIEW_PARAM`). Bij een eerste bezoek gaat de rondleiding voor, daarna opent het overzicht. In de rondleiding is Vergroten `disabled`.
 

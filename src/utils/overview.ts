@@ -1,5 +1,5 @@
 import { isComponentWide } from "./route-matching";
-import type { Annotation, Comment, PanelView } from "../types";
+import type { Annotation, AnnotationLabels, Comment, PanelView } from "../types";
 
 /** Opens the overview from a link: `?orbit.overview=feedback`. Not a variant, though it looks it. */
 export const OVERVIEW_PARAM = "orbit.overview";
@@ -17,8 +17,17 @@ function normalize(route: string): string {
 }
 
 /** Its page without the query, which says how the page stood. Null: on every page. */
-function pageOfComment(comment: Comment): string | null {
+export function pageOfComment(comment: Comment): string | null {
   return isComponentWide(comment) || !comment.pagina ? null : normalize(comment.pagina.split("?")[0]);
+}
+
+/** By target, which can be a pattern (`/klanten/:id`) or have a query (`?panel=planning`). */
+export const pageOfAnnotation = (a: Annotation): string | null => (a.target === "global" ? null : normalize(a.target));
+
+/** A page as it is called above its group, and as it is searched for. */
+export function pageName(page: string | null, labels: Pick<AnnotationLabels, "placeHome" | "overviewEverywhere">): string {
+  if (page === null) return labels.overviewEverywhere;
+  return page === "/" ? labels.placeHome : page.slice(1).replace(/\//g, " / ");
 }
 
 /** What is everywhere first, then the pages by their route: home, and each next to what is under it. */
@@ -37,9 +46,7 @@ function byPage<T>(items: readonly T[], pageOf: (item: T) => string | null): Pag
 
 export const feedbackByPage = (comments: readonly Comment[]) => byPage(comments, pageOfComment);
 
-/** By target, which can be a pattern (`/klanten/:id`) or have a query (`?panel=planning`). */
-export const annotationsByPage = (annotations: readonly Annotation[]) =>
-  byPage(annotations, (a) => (a.target === "global" ? null : normalize(a.target)));
+export const annotationsByPage = (annotations: readonly Annotation[]) => byPage(annotations, pageOfAnnotation);
 
 let linked: PanelView | null = null;
 let isRead = false;

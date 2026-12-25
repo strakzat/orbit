@@ -9,7 +9,8 @@ import { CheckIcon, ExternalLinkIcon, LinkIcon, SearchIcon, XIcon } from "../ico
 import { fill } from "../labels";
 import { STATUS_SLUGS } from "../styles/tokens";
 import { cx } from "../utils/cx";
-import { annotationsByPage, clearOverviewParam, feedbackByPage, overviewLink, takeOverviewLink } from "../utils/overview";
+import { annotationsByPage, clearOverviewParam, feedbackByPage, overviewLink, pageName, takeOverviewLink } from "../utils/overview";
+import { findsAnnotation, findsComment } from "../utils/search";
 import { isOnPage, matchRoute, navigateTo } from "../utils/route-matching";
 import { isOpen } from "../utils/threads";
 import { useStableId } from "../utils/use-stable-id";
@@ -189,8 +190,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
     return () => window.clearTimeout(timer);
   }, [copied]);
 
-  const query = search[panelView].trim().toLowerCase();
-  const has = (...texts: (string | undefined)[]) => !query || texts.some((t) => t?.toLowerCase().includes(query));
+  const query = search[panelView].trim();
 
   const annotationGroups = useMemo(
     () => (panelExpanded ? annotationsByPage(allAnnotations) : []),
@@ -239,21 +239,18 @@ export function Overview({ onOpenThread }: OverviewProps) {
       })
     );
 
-  const group = (page: string | null, count: number, children: React.ReactNode) => {
-    const name =
-      page === null ? labels.overviewEverywhere : page.replace(/^\/(?=.)/, "").replace(/\//g, " / ").replace(/^ \/ $/, "");
-    return React.createElement(
+  const group = (page: string | null, count: number, children: React.ReactNode) =>
+    React.createElement(
       "section",
       { key: page ?? "*", className: "orbit-overview__group" },
       React.createElement(
         "h2",
         { className: "orbit-overview__page" },
-        page === "/" ? labels.placeHome : name,
+        pageName(page, labels),
         count > 0 && React.createElement("span", { className: "orbit-tab__count", "aria-hidden": true }, count)
       ),
       children
     );
-  };
 
   const empty = (text: string, isError?: boolean) =>
     React.createElement(
@@ -268,7 +265,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
     const groups = annotationGroups
       .map((g) => ({
         ...g,
-        items: g.items.filter((a) => (types.size === 0 || types.has(typeOf(a))) && has(a.title, a.body, a.author)),
+        items: g.items.filter((a) => (types.size === 0 || types.has(typeOf(a))) && findsAnnotation(query, a, labels)),
       }))
       .filter((g) => g.items.length > 0);
     if (!groups.length) return empty(labels.noResults);
@@ -299,7 +296,7 @@ export function Overview({ onOpenThread }: OverviewProps) {
   // ── Feedback ──
   const count = (status: CommentStatus) => allComments.filter((c) => statusOf(c) === status).length;
   const done = allComments.filter((c) => !isOpen(c.status)).length;
-  const found = allComments.filter((c) => has(c.comment, c.auteur, c.label, c.component));
+  const found = allComments.filter((c) => findsComment(query, c, labels));
   const feedbackSections = () => {
     const shown = found.filter((c) => statuses.size === 0 || statuses.has(statusOf(c)));
     if (shown.length) return feedbackByPage(shown).map((g) => group(g.page, g.items.length, g.items.map((c) => feedbackRow(c))));

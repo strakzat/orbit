@@ -14,6 +14,8 @@
 - **Orbit remembers what you had open.** After placing feedback, or stopping halfway, the overview is back with the same
   thread, and so is the small panel. Opening Variants, the profile or a thread on the page doesn't lose it either: the
   overview is there again on the next click, until you close it with ×.
+- **Search finds pages too:** "klanten" or "jan de vries" gives everything on that page, in the overview and under All
+  pages in the panels. Words go together: a page and a word from the feedback.
 - **A reply from Strakzat has our logo** for an avatar, in place of an S.
 - With `frame={false}` there is no preview: the page can't be moved there.
 - New labels: `overview`, `overviewEnlarge`, `overviewEverywhere`, `overviewDone`, `overviewFeedback`,
