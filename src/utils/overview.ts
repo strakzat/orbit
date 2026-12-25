@@ -59,7 +59,7 @@ export function readOverviewLink(): void {
   if (isRead || typeof window === "undefined") return;
   isRead = true;
   const value = new URL(window.location.href).searchParams.get(OVERVIEW_PARAM);
-  if (value === "feedback" || value === "annotations") linked = value;
+  if (value === "feedback" || value === "annotations" || value === "changes") linked = value;
 }
 
 /** Off the address, so a reload doesn't open it again. */

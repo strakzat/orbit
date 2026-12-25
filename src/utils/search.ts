@@ -1,4 +1,5 @@
-import type { Annotation, AnnotationLabels, Comment } from "../types";
+import { plainText, sectionEntries } from "./changelog";
+import type { Annotation, AnnotationLabels, Comment, OrbitRelease } from "../types";
 import { pageName, pageOfAnnotation, pageOfComment } from "./overview";
 
 type PlaceLabels = Pick<AnnotationLabels, "placeHome" | "overviewEverywhere">;
@@ -26,3 +27,10 @@ export const findsComment = (query: string, c: Comment, places?: PlaceLabels) =>
 
 export const findsAnnotation = (query: string, a: Annotation, places?: PlaceLabels) =>
   matchesSearch(query, [a.title, a.body, a.author, places && pageName(pageOfAnnotation(a), places)]);
+
+/** In all of a version: its number and what changed, with the titles over it. */
+export const findsRelease = (query: string, r: OrbitRelease) =>
+  matchesSearch(query, [
+    r.version,
+    ...r.sections.flatMap((s) => [s.title, ...sectionEntries(s).map(plainText), ...(s.groups ?? []).map((g) => plainText(g.title))]),
+  ]);

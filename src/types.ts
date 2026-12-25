@@ -66,6 +66,7 @@ export interface AnnotationLabels {
   changesClose: string;
   /** On a version the viewer has not opened. */
   changesNew: string;
+  changesSearch: string;
   /** A version's name: "Version 1.1.0". */
   changesVersion: string;
   /** Keep a Changelog's sections. */
@@ -454,7 +455,7 @@ export interface OrbitShellProps {
 }
 
 /** The two panels on the rail: the annotations, and the feedback. */
-export type PanelView = "annotations" | "feedback";
+export type PanelView = "annotations" | "feedback" | "changes";
 
 export interface AnnotationContextValue {
   /**
